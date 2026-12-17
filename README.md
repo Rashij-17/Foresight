@@ -8,10 +8,10 @@
 
 ## Current Status
 
-**Phase 4 (Submission Dashboard & Verdict Analytics) is complete.**  
-- Backend: `GET /api/submissions/analytics/` providing acceptance vs. distinct solve rates, 1st-attempt AC rate, `NULL`-excluding runtime/memory averages, daily activity timeline, tag counts, and Codeforces contest rating history.
-- Frontend: Recharts-powered **Overview** analytics dashboard with time-window/platform filters and honest empty states.
-- Next up: **Phase 5 (C++ Static Analysis & 6-Layer Mistake Taxonomy)**.
+**Phase 5 (C++ Static Analysis Engine & 6-Layer Mistake Taxonomy) is complete.**  
+- Backend: In-process `tree-sitter-cpp` AST parser, isolated optional Cppcheck/Clang SA runners, 12 C++ DSA rules, conservative complexity estimator, 18-category taxonomy, and 6 epistemic layers with user feedback endpoints.
+- Frontend: Live **Mistake Intelligence** tab (layer/category/status filters + Confirm/Dismiss/Reclassify) and inline **Analyze C++ / Verdict** inspector inside **Submissions**.
+- Next up: **Phase 6 (Mistake Fingerprinting & Persistent Personal Mistake Memory)**.
 
 ---
 

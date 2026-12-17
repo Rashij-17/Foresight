@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, Code2, ExternalLink, FilePlus2, Search } from "lucide-react";
+import { AlertCircle, BrainCircuit, Code2, ExternalLink, FilePlus2, Search } from "lucide-react";
+import { getSubmissionAnalysis, runSubmissionAnalysis } from "../api/analysis";
 import { parseProblemUrl } from "../api/platforms";
 import {
   attachSourceCode,
@@ -8,6 +9,7 @@ import {
   listSubmissions,
   uploadSubmissionWithFile,
 } from "../api/submissions";
+import type { SubmissionAnalysisResponse } from "../types/analysis";
 import type {
   PlatformId,
   SubmissionDetail,
@@ -16,15 +18,15 @@ import type {
   SubmissionVerdict,
 } from "../types/submissions";
 
-const VERDICT_COLORS: Record<SubmissionVerdict, string> = {
-  AC: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-  WA: "bg-rose-500/15 text-rose-300 border-rose-500/30",
-  TLE: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-  MLE: "bg-orange-500/15 text-orange-300 border-orange-500/30",
-  RE: "bg-red-500/15 text-red-300 border-red-500/30",
-  CE: "bg-purple-500/15 text-purple-300 border-purple-500/30",
-  PARTIAL: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-  UNKNOWN: "bg-slate-500/15 text-slate-300 border-slate-500/30",
+const VERDICT_STYLES: Record<SubmissionVerdict, { color: string; bg: string; border: string }> = {
+  AC: { color: "var(--color-success)", bg: "rgba(131, 201, 180, 0.12)", border: "rgba(131, 201, 180, 0.35)" },
+  WA: { color: "var(--color-error)", bg: "rgba(217, 142, 154, 0.12)", border: "rgba(217, 142, 154, 0.35)" },
+  TLE: { color: "var(--color-warning)", bg: "rgba(226, 184, 131, 0.12)", border: "rgba(226, 184, 131, 0.35)" },
+  MLE: { color: "var(--color-warning)", bg: "rgba(226, 184, 131, 0.12)", border: "rgba(226, 184, 131, 0.35)" },
+  RE: { color: "var(--color-error)", bg: "rgba(217, 142, 154, 0.12)", border: "rgba(217, 142, 154, 0.35)" },
+  CE: { color: "var(--accent-primary)", bg: "rgba(167, 139, 250, 0.12)", border: "rgba(167, 139, 250, 0.35)" },
+  PARTIAL: { color: "var(--color-info)", bg: "rgba(126, 165, 214, 0.12)", border: "rgba(126, 165, 214, 0.35)" },
+  UNKNOWN: { color: "var(--text-secondary)", bg: "rgba(145, 153, 173, 0.12)", border: "rgba(145, 153, 173, 0.25)" },
 };
 
 function formatOptionalMetric(value: number | null, unit: string): string {
@@ -48,12 +50,10 @@ export function SubmissionsView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters
   const [search, setSearch] = useState("");
   const [verdictFilter, setVerdictFilter] = useState("");
   const [platformFilter, setPlatformFilter] = useState("");
 
-  // Importer toggle & form
   const [showImporter, setShowImporter] = useState(autoOpenImporter);
   const [problemUrl, setProblemUrl] = useState("");
   const [platform, setPlatform] = useState<PlatformId>(initialPlatform ?? "codeforces");
@@ -70,8 +70,9 @@ export function SubmissionsView({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Detail inspector
   const [selectedDetail, setSelectedDetail] = useState<SubmissionDetail | null>(null);
+  const [analysisData, setAnalysisData] = useState<SubmissionAnalysisResponse | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
   const [attachDraft, setAttachDraft] = useState("");
   const [attaching, setAttaching] = useState(false);
 
@@ -179,12 +180,31 @@ export function SubmissionsView({
 
   async function openDetail(id: number) {
     setError(null);
+    setAnalysisData(null);
     try {
-      const detail = await getSubmissionDetail(id);
+      const [detail, existingAnalysis] = await Promise.all([
+        getSubmissionDetail(id),
+        getSubmissionAnalysis(id).catch(() => null),
+      ]);
       setSelectedDetail(detail);
+      setAnalysisData(existingAnalysis);
       setAttachDraft("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load submission detail.");
+    }
+  }
+
+  async function handleRunAnalysis(id: number) {
+    setAnalyzing(true);
+    setError(null);
+    try {
+      const result = await runSubmissionAnalysis(id);
+      setAnalysisData(result);
+      await loadSubmissions();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Static analysis failed.");
+    } finally {
+      setAnalyzing(false);
     }
   }
 
@@ -205,12 +225,29 @@ export function SubmissionsView({
     }
   }
 
+  const flaggedLines = new Set<number>();
+  if (analysisData?.findings) {
+    for (const f of analysisData.findings) {
+      if (f.start_line) {
+        const end = f.end_line ?? f.start_line;
+        for (let ln = f.start_line; ln <= end; ln++) {
+          flaggedLines.add(ln);
+        }
+      }
+    }
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 aurora-enter">
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 flex items-start gap-2 text-xs text-rose-300"
+          className="aurora-enter rounded-xl border p-3.5 flex items-start gap-2.5 text-xs"
+          style={{
+            borderColor: "rgba(217, 142, 154, 0.35)",
+            backgroundColor: "rgba(217, 142, 154, 0.10)",
+            color: "var(--color-error)",
+          }}
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{error}</span>
@@ -230,11 +267,7 @@ export function SubmissionsView({
               placeholder="Search problem..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 pr-3 py-1.5 rounded-lg border text-xs"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor: "var(--border-subtle)",
-              }}
+              className="aurora-input pl-8 pr-3 py-2 text-xs"
             />
           </div>
 
@@ -242,11 +275,7 @@ export function SubmissionsView({
             aria-label="Filter by platform"
             value={platformFilter}
             onChange={(e) => setPlatformFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg border text-xs"
-            style={{
-              backgroundColor: "var(--bg-surface)",
-              borderColor: "var(--border-subtle)",
-            }}
+            className="aurora-input px-3 py-2 text-xs"
           >
             <option value="">All Platforms</option>
             <option value="codeforces">Codeforces</option>
@@ -261,11 +290,7 @@ export function SubmissionsView({
             aria-label="Filter by verdict"
             value={verdictFilter}
             onChange={(e) => setVerdictFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg border text-xs"
-            style={{
-              backgroundColor: "var(--bg-surface)",
-              borderColor: "var(--border-subtle)",
-            }}
+            className="aurora-input px-3 py-2 text-xs"
           >
             <option value="">All Verdicts</option>
             <option value="AC">AC</option>
@@ -280,8 +305,7 @@ export function SubmissionsView({
         <button
           type="button"
           onClick={() => setShowImporter((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-white"
-          style={{ backgroundColor: "var(--accent-primary)" }}
+          className="aurora-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
         >
           <FilePlus2 className="w-3.5 h-3.5" />
           <span>{showImporter ? "Close Importer" : "Add Submission / Upload Code"}</span>
@@ -290,14 +314,10 @@ export function SubmissionsView({
 
       {/* Manual / File / URL Importer */}
       {showImporter && (
-        <section
-          className="rounded-xl border p-5 space-y-4"
-          style={{
-            backgroundColor: "var(--bg-surface)",
-            borderColor: "var(--border-subtle)",
-          }}
-        >
-          <h2 className="text-sm font-semibold">Manual Submission &amp; C++ Source Upload</h2>
+        <section className="aurora-card aurora-enter p-5 sm:p-6 space-y-4">
+          <h2 className="font-display text-sm font-semibold">
+            Manual Submission &amp; C++ Source Upload
+          </h2>
           <form onSubmit={(e) => void handleManualSubmit(e)} className="space-y-4">
             <div className="flex flex-wrap gap-2">
               <input
@@ -305,20 +325,12 @@ export function SubmissionsView({
                 placeholder="Optional Problem URL (auto-detects platform & ID)"
                 value={problemUrl}
                 onChange={(e) => setProblemUrl(e.target.value)}
-                className="flex-1 min-w-60 rounded-lg border px-3 py-2 text-xs"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input flex-1 min-w-60 px-3.5 py-2 text-xs"
               />
               <button
                 type="button"
                 onClick={() => void handleUrlParse()}
-                className="px-3 py-2 rounded-lg border text-xs font-medium"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-btn-secondary px-3.5 py-2 text-xs font-medium"
               >
                 Parse URL
               </button>
@@ -328,11 +340,7 @@ export function SubmissionsView({
               <select
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value as PlatformId)}
-                className="rounded-lg border px-3 py-2 text-xs"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input px-3 py-2 text-xs"
               >
                 <option value="codeforces">Codeforces</option>
                 <option value="leetcode">LeetCode</option>
@@ -348,11 +356,7 @@ export function SubmissionsView({
                 placeholder="Problem ID (e.g. 1900A)"
                 value={externalId}
                 onChange={(e) => setExternalId(e.target.value)}
-                className="rounded-lg border px-3 py-2 text-xs"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input px-3 py-2 text-xs"
               />
 
               <input
@@ -360,11 +364,7 @@ export function SubmissionsView({
                 placeholder="Problem Title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="rounded-lg border px-3 py-2 text-xs"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input px-3 py-2 text-xs"
               />
 
               <input
@@ -372,11 +372,7 @@ export function SubmissionsView({
                 placeholder="Difficulty (e.g. 1400 or medium)"
                 value={difficulty}
                 onChange={(e) => setDifficulty(e.target.value)}
-                className="rounded-lg border px-3 py-2 text-xs"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input px-3 py-2 text-xs"
               />
             </div>
 
@@ -384,11 +380,7 @@ export function SubmissionsView({
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as SubmissionLanguage)}
-                className="rounded-lg border px-3 py-2 text-xs"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input px-3 py-2 text-xs"
               >
                 <option value="cpp">C++</option>
                 <option value="python">Python</option>
@@ -399,11 +391,7 @@ export function SubmissionsView({
               <select
                 value={verdict}
                 onChange={(e) => setVerdict(e.target.value as SubmissionVerdict)}
-                className="rounded-lg border px-3 py-2 text-xs"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input px-3 py-2 text-xs"
               >
                 <option value="WA">Wrong Answer (WA)</option>
                 <option value="TLE">Time Limit Exceeded (TLE)</option>
@@ -419,11 +407,7 @@ export function SubmissionsView({
                 placeholder="Runtime ms (optional)"
                 value={runtimeInput}
                 onChange={(e) => setRuntimeInput(e.target.value)}
-                className="rounded-lg border px-3 py-2 text-xs"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input px-3 py-2 text-xs"
               />
               <input
                 type="number"
@@ -431,11 +415,7 @@ export function SubmissionsView({
                 placeholder="Memory KB (optional)"
                 value={memoryInput}
                 onChange={(e) => setMemoryInput(e.target.value)}
-                className="rounded-lg border px-3 py-2 text-xs"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input px-3 py-2 text-xs"
               />
               <input
                 type="number"
@@ -443,11 +423,7 @@ export function SubmissionsView({
                 placeholder="Passed tests (optional)"
                 value={passedInput}
                 onChange={(e) => setPassedInput(e.target.value)}
-                className="rounded-lg border px-3 py-2 text-xs"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input px-3 py-2 text-xs"
               />
             </div>
 
@@ -456,11 +432,7 @@ export function SubmissionsView({
               placeholder="Tags (comma-separated, e.g. binary search, arrays)"
               value={tagsInput}
               onChange={(e) => setTagsInput(e.target.value)}
-              className="w-full rounded-lg border px-3 py-2 text-xs"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-              }}
+              className="aurora-input w-full px-3.5 py-2 text-xs"
             />
 
             <div className="space-y-2">
@@ -479,11 +451,7 @@ export function SubmissionsView({
                   value={sourceCode}
                   onChange={(e) => setSourceCode(e.target.value)}
                   placeholder="// Paste untrusted C++ source code here..."
-                  className="w-full rounded-lg border p-3 text-xs font-mono"
-                  style={{
-                    backgroundColor: "var(--bg-elevated)",
-                    borderColor: "var(--border-subtle)",
-                  }}
+                  className="aurora-input w-full p-3.5 text-xs font-mono"
                 />
               )}
             </div>
@@ -491,8 +459,7 @@ export function SubmissionsView({
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 rounded-lg text-xs font-medium text-white disabled:opacity-60"
-              style={{ backgroundColor: "var(--accent-primary)" }}
+              className="aurora-btn-primary px-5 py-2 text-xs disabled:opacity-60"
             >
               {submitting ? "Saving..." : "Save Submission"}
             </button>
@@ -501,15 +468,9 @@ export function SubmissionsView({
       )}
 
       {/* Submission Table */}
-      <section
-        className="rounded-xl border overflow-hidden"
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
-        }}
-      >
+      <section className="aurora-card overflow-hidden">
         <div
-          className="px-5 py-3 border-b flex items-center justify-between text-xs"
+          className="px-5 py-3 border-b flex flex-wrap items-center justify-between gap-2 text-xs"
           style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}
         >
           <span>Showing {items.length} of {totalCount} submissions</span>
@@ -517,11 +478,13 @@ export function SubmissionsView({
         </div>
 
         {loading ? (
-          <p className="p-5 text-xs" style={{ color: "var(--text-secondary)" }}>
-            Loading submissions...
-          </p>
+          <div className="p-5 space-y-2.5">
+            {[1, 2, 3].map((row) => (
+              <div key={row} className="aurora-skeleton h-9 w-full" />
+            ))}
+          </div>
         ) : items.length === 0 ? (
-          <p className="p-6 text-xs" style={{ color: "var(--text-secondary)" }}>
+          <p className="p-6 text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
             No submissions yet. Connect Codeforces in Integrations or click &ldquo;Add Submission /
             Upload Code&rdquo; above.
           </p>
@@ -537,108 +500,200 @@ export function SubmissionsView({
                 }}
               >
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Problem</th>
-                  <th className="px-4 py-2.5 font-medium">Platform</th>
-                  <th className="px-4 py-2.5 font-medium">Attempt</th>
-                  <th className="px-4 py-2.5 font-medium">Verdict</th>
-                  <th className="px-4 py-2.5 font-medium">Lang</th>
-                  <th className="px-4 py-2.5 font-medium">Runtime</th>
-                  <th className="px-4 py-2.5 font-medium">Memory</th>
-                  <th className="px-4 py-2.5 font-medium">Source</th>
+                  <th className="px-4 py-3 font-medium">Problem</th>
+                  <th className="px-4 py-3 font-medium">Platform</th>
+                  <th className="px-4 py-3 font-medium">Attempt</th>
+                  <th className="px-4 py-3 font-medium">Verdict</th>
+                  <th className="px-4 py-3 font-medium">Lang</th>
+                  <th className="px-4 py-3 font-medium">Runtime</th>
+                  <th className="px-4 py-3 font-medium">Memory</th>
+                  <th className="px-4 py-3 font-medium">Source</th>
                 </tr>
               </thead>
               <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
-                {items.map((sub) => (
-                  <tr
-                    key={sub.id}
-                    onClick={() => void openDetail(sub.id)}
-                    className="cursor-pointer hover:bg-indigo-500/5 transition-colors"
-                  >
-                    <td className="px-4 py-2.5 font-medium">
-                      {sub.problem.external_id ? `${sub.problem.external_id} — ` : ""}
-                      {sub.problem.title}
-                    </td>
-                    <td className="px-4 py-2.5 uppercase">{sub.platform}</td>
-                    <td className="px-4 py-2.5">#{sub.attempt_sequence}</td>
-                    <td className="px-4 py-2.5">
-                      <span
-                        className={`inline-block px-2 py-0.5 rounded border text-[11px] font-semibold ${VERDICT_COLORS[sub.verdict]}`}
-                      >
-                        {sub.verdict}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 uppercase">{sub.language}</td>
-                    <td className="px-4 py-2.5" style={{ color: "var(--text-secondary)" }}>
-                      {formatOptionalMetric(sub.runtime_ms, "ms")}
-                    </td>
-                    <td className="px-4 py-2.5" style={{ color: "var(--text-secondary)" }}>
-                      {formatOptionalMetric(sub.memory_kb, "KB")}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      {sub.has_source_code ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-400">
-                          <Code2 className="w-3.5 h-3.5" />
-                          Attached
+                {items.map((sub) => {
+                  const vStyle = VERDICT_STYLES[sub.verdict];
+                  const isSelected = selectedDetail?.id === sub.id;
+                  return (
+                    <tr
+                      key={sub.id}
+                      onClick={() => void openDetail(sub.id)}
+                      className="cursor-pointer transition-colors duration-150 hover:bg-[#A78BFA]/[0.06]"
+                      style={{
+                        backgroundColor: isSelected ? "var(--accent-soft)" : "transparent",
+                      }}
+                    >
+                      <td className="px-4 py-3 font-medium">
+                        {sub.problem.external_id ? `${sub.problem.external_id} — ` : ""}
+                        {sub.problem.title}
+                      </td>
+                      <td className="px-4 py-3 uppercase font-mono text-[11px]">{sub.platform}</td>
+                      <td className="px-4 py-3 font-mono">#{sub.attempt_sequence}</td>
+                      <td className="px-4 py-3">
+                        <span
+                          className="inline-block px-2.5 py-0.5 rounded-full border text-[11px] font-semibold"
+                          style={{
+                            color: vStyle.color,
+                            backgroundColor: vStyle.bg,
+                            borderColor: vStyle.border,
+                          }}
+                        >
+                          {sub.verdict}
                         </span>
-                      ) : (
-                        <span style={{ color: "var(--text-secondary)" }}>Metadata only</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-4 py-3 uppercase font-mono text-[11px]">{sub.language}</td>
+                      <td className="px-4 py-3 font-mono" style={{ color: "var(--text-secondary)" }}>
+                        {formatOptionalMetric(sub.runtime_ms, "ms")}
+                      </td>
+                      <td className="px-4 py-3 font-mono" style={{ color: "var(--text-secondary)" }}>
+                        {formatOptionalMetric(sub.memory_kb, "KB")}
+                      </td>
+                      <td className="px-4 py-3">
+                        {sub.has_source_code ? (
+                          <span
+                            className="inline-flex items-center gap-1 font-medium"
+                            style={{ color: "var(--color-success)" }}
+                          >
+                            <Code2 className="w-3.5 h-3.5" />
+                            Attached
+                          </span>
+                        ) : (
+                          <span style={{ color: "var(--text-secondary)" }}>Metadata only</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </section>
 
-      {/* Submission Detail & Code Attachment */}
+      {/* Submission Detail, Static Analysis & Code Line Highlighting */}
       {selectedDetail && (
-        <section
-          className="rounded-xl border p-5 space-y-4"
-          style={{
-            backgroundColor: "var(--bg-surface)",
-            borderColor: "var(--border-subtle)",
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <section className="aurora-card aurora-enter p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold">
+              <h3 className="font-display text-sm font-semibold">
                 {selectedDetail.problem.title} (Attempt #{selectedDetail.attempt_sequence})
               </h3>
               <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                Passed tests: {formatOptionalMetric(selectedDetail.passed_test_count, "")} •
-                Analysis status: <code>{selectedDetail.analysis_status}</code>
+                Passed tests:{" "}
+                <span className="font-mono">
+                  {formatOptionalMetric(selectedDetail.passed_test_count, "")}
+                </span>{" "}
+                • Analysis status: <code>{selectedDetail.analysis_status}</code>
               </p>
             </div>
-            {selectedDetail.problem.canonical_url && (
-              <a
-                href={selectedDetail.problem.canonical_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-indigo-400 hover:underline"
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                disabled={analyzing}
+                onClick={() => void handleRunAnalysis(selectedDetail.id)}
+                className="aurora-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs disabled:opacity-60"
               >
-                <span>Open Problem</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
+                <BrainCircuit className="w-3.5 h-3.5" />
+                <span>
+                  {analyzing
+                    ? "Analyzing..."
+                    : selectedDetail.source_code
+                      ? "Analyze C++ / Verdict"
+                      : "Analyze Verdict"}
+                </span>
+              </button>
+              {selectedDetail.problem.canonical_url && (
+                <a
+                  href={selectedDetail.problem.canonical_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs hover:underline"
+                  style={{ color: "var(--color-info)" }}
+                >
+                  <span>Open Problem</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+            </div>
           </div>
 
+          {analysisData?.analysis && (
+            <div className="aurora-elevated aurora-enter p-4 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <strong>Time Estimate:</strong>{" "}
+                  <span className="font-mono">
+                    {analysisData.analysis.estimated_time_complexity}
+                  </span>{" "}
+                  • <strong>Space:</strong>{" "}
+                  <span className="font-mono">
+                    {analysisData.analysis.estimated_space_complexity}
+                  </span>
+                </span>
+                <span className="font-mono text-[11px]" style={{ color: "var(--text-secondary)" }}>
+                  Tools:{" "}
+                  {analysisData.analysis.tools_used.length
+                    ? analysisData.analysis.tools_used.join(", ")
+                    : "verdict_only"}
+                </span>
+              </div>
+              <p className="leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                {analysisData.analysis.complexity_reason}
+              </p>
+              {analysisData.findings.length > 0 && (
+                <div
+                  className="space-y-2 pt-2.5 border-t"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  {analysisData.findings.map((f) => (
+                    <div key={f.id} className="flex flex-wrap items-start justify-between gap-2">
+                      <span>
+                        <code style={{ color: "var(--accent-primary)" }}>
+                          [{f.epistemic_layer}]
+                        </code>{" "}
+                        <strong>{f.category_code}</strong>
+                        {f.start_line ? ` (Line ${f.start_line})` : ""}: {f.explanation}
+                      </span>
+                      <span className="font-mono" style={{ color: "var(--text-secondary)" }}>
+                        {Math.round(f.confidence * 100)}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {selectedDetail.source_code ? (
-            <pre
-              className="rounded-lg border p-3.5 text-xs font-mono overflow-x-auto max-h-80"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-              }}
-            >
-              <code>{selectedDetail.source_code}</code>
-            </pre>
+            <div className="aurora-elevated overflow-x-auto max-h-96 p-2 text-xs font-mono">
+              {selectedDetail.source_code.split("\n").map((lineText, idx) => {
+                const lineNum = idx + 1;
+                const isFlagged = flaggedLines.has(lineNum);
+                return (
+                  <div
+                    key={lineNum}
+                    className={`flex gap-3 px-2.5 py-0.5 rounded-md ${
+                      isFlagged ? "aurora-code-line-flagged" : ""
+                    }`}
+                  >
+                    <span
+                      className="select-none w-8 text-right shrink-0"
+                      style={{
+                        color: isFlagged ? "var(--accent-primary)" : "var(--text-secondary)",
+                      }}
+                    >
+                      {lineNum}
+                    </span>
+                    <pre className="whitespace-pre-wrap break-all">{lineText || " "}</pre>
+                  </div>
+                );
+              })}
+            </div>
           ) : (
             <form onSubmit={(e) => void handleAttachCode(e)} className="space-y-3">
               <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                 No source code attached to this synced submission yet. Paste code below to prepare
-                it for Phase 5 static analysis:
+                it for static analysis:
               </p>
               <textarea
                 rows={4}
@@ -646,17 +701,12 @@ export function SubmissionsView({
                 value={attachDraft}
                 onChange={(e) => setAttachDraft(e.target.value)}
                 placeholder="// Paste C++ source code..."
-                className="w-full rounded-lg border p-3 text-xs font-mono"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input w-full p-3.5 text-xs font-mono"
               />
               <button
                 type="submit"
                 disabled={attaching}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-white disabled:opacity-60"
-                style={{ backgroundColor: "var(--accent-primary)" }}
+                className="aurora-btn-primary px-4 py-2 text-xs disabled:opacity-60"
               >
                 {attaching ? "Attaching..." : "Attach Source Code"}
               </button>

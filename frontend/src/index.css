@@ -2,30 +2,264 @@
 
 @layer base {
   :root {
-    --bg-canvas: #f8fafc;
+    --bg-canvas: #f3f5fa;
     --bg-surface: #ffffff;
-    --bg-elevated: #f1f5f9;
-    --border-subtle: #e2e8f0;
-    --text-primary: #0f172a;
-    --text-secondary: #475569;
-    --accent-primary: #4f46e5;
-    --accent-soft: rgba(79, 70, 229, 0.1);
+    --bg-elevated: #e9edf5;
+    --border-subtle: rgba(15, 23, 42, 0.1);
+    --border-accent: rgba(109, 91, 208, 0.32);
+    --text-primary: #111827;
+    --text-secondary: #525c73;
+    --accent-primary: #7c5dfa;
+    --accent-soft: rgba(124, 93, 250, 0.12);
+    --color-success: #2f856e;
+    --color-info: #3f6ea6;
+    --color-warning: #a87634;
+    --color-error: #b54d63;
+    --shadow-card: 0 8px 24px -12px rgba(15, 23, 42, 0.12);
+    --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
   .dark {
-    --bg-canvas: #0b0f17;
-    --bg-surface: #111827;
-    --bg-elevated: #172033;
-    --border-subtle: #1f2937;
-    --text-primary: #f1f5f9;
-    --text-secondary: #94a3b8;
-    --accent-primary: #6366f1;
-    --accent-soft: rgba(99, 102, 241, 0.14);
+    --bg-canvas: #0d1117;
+    --bg-surface: #161b26;
+    --bg-elevated: #202735;
+    --border-subtle: rgba(145, 153, 173, 0.14);
+    --border-accent: rgba(167, 139, 250, 0.32);
+    --text-primary: #e6eaf2;
+    --text-secondary: #9199ad;
+    --accent-primary: #a78bfa;
+    --accent-soft: rgba(167, 139, 250, 0.13);
+    --color-success: #83c9b4;
+    --color-info: #7ea5d6;
+    --color-warning: #e2b883;
+    --color-error: #d98e9a;
+    --shadow-card: 0 12px 30px -16px rgba(0, 0, 0, 0.65);
+  }
+
+  html {
+    scroll-behavior: smooth;
   }
 
   body {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--font-sans);
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* Midnight Aurora Ambient Glow (subtle, calm, non-distracting) */
+.aurora-backdrop {
+  position: relative;
+  overflow-x: hidden;
+}
+
+.aurora-backdrop::before {
+  content: "";
+  position: fixed;
+  inset: -15% -10% auto -10%;
+  height: 58vh;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(45% 60% at 22% 25%, rgba(167, 139, 250, 0.11), transparent 70%),
+    radial-gradient(40% 55% at 78% 18%, rgba(126, 165, 214, 0.10), transparent 70%),
+    radial-gradient(35% 45% at 52% 45%, rgba(131, 201, 180, 0.05), transparent 72%);
+  animation: auroraDrift 22s ease-in-out infinite alternate;
+}
+
+@keyframes auroraDrift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(1.5%, -1.5%, 0) scale(1.03);
+    opacity: 1;
+  }
+}
+
+/* Layered Card & Interactive Surfaces */
+.aurora-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color 200ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms ease,
+    box-shadow 200ms ease;
+}
+
+.aurora-card-interactive:hover {
+  border-color: var(--border-accent);
+  transform: translateY(-1px);
+}
+
+.aurora-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  transition: background-color 220ms ease, border-color 180ms ease;
+}
+
+/* Buttons */
+.aurora-btn-primary {
+  background-color: var(--accent-primary);
+  color: #0d1117;
+  font-weight: 600;
+  border-radius: 12px;
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease,
+    opacity 160ms ease;
+}
+
+.aurora-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.aurora-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.aurora-btn-secondary {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aurora-btn-secondary:hover:not(:disabled) {
+  border-color: var(--border-accent);
+}
+
+.aurora-btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Form Inputs & Selects */
+.aurora-input {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 220ms ease;
+}
+
+.aurora-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Page & Staggered Entrance Animations (150-300ms) */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.aurora-enter {
+  animation: fadeSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.aurora-stagger-1 {
+  animation: fadeSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+}
+
+.aurora-stagger-2 {
+  animation: fadeSlideUp 240ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.aurora-stagger-3 {
+  animation: fadeSlideUp 260ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.aurora-stagger-4 {
+  animation: fadeSlideUp 280ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+}
+
+/* Skeleton Loader */
+@keyframes shimmerPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.aurora-skeleton {
+  background-color: var(--bg-elevated);
+  border-radius: 12px;
+  animation: shimmerPulse 1.4s ease-in-out infinite;
+}
+
+/* Animated Diagnostic Code Line Highlight */
+@keyframes lineGlow {
+  0% {
+    background-color: rgba(167, 139, 250, 0.22);
+  }
+  100% {
+    background-color: rgba(167, 139, 250, 0.10);
+  }
+}
+
+.aurora-code-line-flagged {
+  background-color: rgba(167, 139, 250, 0.10);
+  border-left: 2px solid var(--accent-primary);
+  animation: lineGlow 280ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .aurora-backdrop::before,
+  .aurora-enter,
+  .aurora-stagger-1,
+  .aurora-stagger-2,
+  .aurora-stagger-3,
+  .aurora-stagger-4,
+  .aurora-skeleton,
+  .aurora-code-line-flagged {
+    animation: none !important;
+  }
+  * {
+    transition-duration: 0.01ms !important;
   }
 }

@@ -1,6 +1,6 @@
 # Foresight — Progress Log
 
-**Current Phase:** Phase 4 — Submission Dashboard & Verdict Analytics (**Complete**) → Ready for **Phase 5: C++ Static Analysis & 6-Layer Mistake Taxonomy**
+**Current Phase:** Phase 5 — C++ Static Analysis & 6-Layer Mistake Taxonomy (**Complete**) → Ready for **Phase 6: Mistake Fingerprinting & Persistent Personal Mistake Memory**
 
 ---
 
@@ -12,9 +12,9 @@
 | **Phase 1** | Project Init, Custom User Model, Django/React Skeleton & `/api/health/` | **Done** | `.venv` + Django `6.1.4` + `accounts.User` initial migrations + React/Vite/Tailwind shell |
 | **Phase 2** | Authentication & Personalized User Onboarding | **Done** | `SimpleJWT` rotation/blacklist, `UserProfile`, onboarding, `IsOwner` isolation |
 | **Phase 3** | Codeforces Official Sync + Authorized Fallback Imports | **Done** | `CodeforcesAdapter`, encrypted keys, C++/CSV/JSON/URL import, `NULL` vs `0` fidelity |
-| **Phase 4** | Submission Dashboard & Verdict Analytics | **Done** | `GET /api/submissions/analytics/` + Recharts Overview (verdicts, timeline, tags, CF rating); 21 backend + 3 frontend tests passing |
-| **Phase 5** | C++ Static Analysis (Tree-sitter, Cppcheck, Clang SA, Rules) & Taxonomy | Next | Modules D & E (6 epistemic layers, AST rules, isolated static analyzers) |
-| **Phase 6** | Mistake Fingerprinting & Persistent Personal Mistake Memory | Pending | Modules F & G (PoC Core) |
+| **Phase 4** | Submission Dashboard & Verdict Analytics | **Done** | `GET /api/submissions/analytics/` + Recharts Overview |
+| **Phase 5** | C++ Static Analysis (Tree-sitter, Cppcheck, Clang SA, Rules) & Taxonomy | **Done** | `tree-sitter-cpp`, isolated Cppcheck/Clang SA runners, 12 DSA rules, 6 epistemic layers, Mistake Intelligence UI; 31 backend + 5 frontend tests passing |
+| **Phase 6** | Mistake Fingerprinting & Persistent Personal Mistake Memory | Next | Modules F & G (PoC Core — AST fingerprints, cosine matching, lifecycle states) |
 | **Phase 7** | Knowledge Mapping & Proficiency Estimation | Pending | Module H |
 | **Phase 8** | Personalized Recommendation Engine (Zero-LLM) | Pending | Module I |
 | **Phase 9** | Intelligent Revision Scheduler | Pending | Module J |
@@ -30,6 +30,11 @@
 
 ## Log Entries
 
+- **2026-12-17 (Phase 5):** Implemented C++ static analysis engine and 6-layer mistake taxonomy:
+  - Installed `tree-sitter==0.27.0` and `tree-sitter-cpp==0.23.4` (`cp314-win_amd64` verified).
+  - Built in-process Tree-sitter AST parser (`<= 100 KB`, `<= 5000` lines, zero execution), isolated `cppcheck` & `clang++ --analyze` wrappers (with include-path sanitization, `shell=False`, `5s` timeout, and graceful fallback when absent), 12 C++ DSA rules, and conservative complexity estimation.
+  - Created `MistakeCategory` (18 seeded categories), `SubmissionAnalysis`, and `SubmissionMistake` (`analysis.0001_initial`) separating 6 epistemic layers with user `Confirm / Dismiss / Reclassify` feedback.
+  - Added `MistakeIntelligenceView` and inline analysis inside `SubmissionsView` (`31` backend `pytest` tests and `5` frontend `vitest` tests passing; Vite build verified).
 - **2026-12-17 (Phase 4):** Implemented submission & verdict analytics dashboard:
   - Added deterministic `compute_user_submission_analytics` (`GET /api/submissions/analytics/?days=&platform=`) computing submission acceptance vs. distinct problem solve rate, 1st-attempt AC rate, `NULL`-safe runtime/memory averages with sample counts, verdict distribution, daily timeline, top tags, and Codeforces contest rating history.
   - Added `recharts` to `frontend/` and built `OverviewAnalytics` with dark-first interactive charts and honest empty states (`21` backend `pytest` tests and `3` frontend `vitest` tests passing; Vite production build verified).

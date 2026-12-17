@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Shield } from "lucide-react";
 import { updateProfile } from "../api/auth";
 import type {
   AuthUser,
@@ -69,25 +69,25 @@ export function SettingsView({ user, profile, onProfileUpdated }: SettingsViewPr
   }
 
   return (
-    <form onSubmit={(e) => void handleSave(e)} className="space-y-6">
-      <section
-        className="rounded-xl border p-5 space-y-4"
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
-        }}
-      >
+    <form onSubmit={(e) => void handleSave(e)} className="space-y-6 aurora-enter">
+      <section className="aurora-card p-6 space-y-5">
         <div>
-          <h2 className="text-sm font-semibold">Account &amp; Learning Profile</h2>
-          <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-            Signed in as <strong>{user.username}</strong> ({user.email})
+          <h2 className="font-display text-base font-semibold">Account &amp; Learning Profile</h2>
+          <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
+            Signed in as <strong style={{ color: "var(--text-primary)" }}>{user.username}</strong>{" "}
+            (<span className="font-mono">{user.email}</span>)
           </p>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 flex items-center gap-2 text-xs text-rose-300"
+            className="aurora-enter rounded-xl border p-3.5 flex items-center gap-2.5 text-xs"
+            style={{
+              borderColor: "rgba(217, 142, 154, 0.35)",
+              backgroundColor: "rgba(217, 142, 154, 0.10)",
+              color: "var(--color-error)",
+            }}
           >
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
@@ -95,7 +95,14 @@ export function SettingsView({ user, profile, onProfileUpdated }: SettingsViewPr
         )}
 
         {savedMsg && (
-          <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 flex items-center gap-2 text-xs text-emerald-300">
+          <div
+            className="aurora-enter rounded-xl border p-3.5 flex items-center gap-2.5 text-xs"
+            style={{
+              borderColor: "rgba(131, 201, 180, 0.35)",
+              backgroundColor: "rgba(131, 201, 180, 0.10)",
+              color: "var(--color-success)",
+            }}
+          >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{savedMsg}</span>
           </div>
@@ -111,10 +118,11 @@ export function SettingsView({ user, profile, onProfileUpdated }: SettingsViewPr
                   key={lang}
                   type="button"
                   onClick={() => toggleLang(lang)}
-                  className="px-3 py-1.5 rounded-lg border text-xs font-medium uppercase"
+                  className="px-3.5 py-1.5 rounded-xl border text-xs font-semibold uppercase transition-all duration-150"
                   style={{
                     backgroundColor: selected ? "var(--accent-soft)" : "var(--bg-elevated)",
                     borderColor: selected ? "var(--accent-primary)" : "var(--border-subtle)",
+                    color: selected ? "var(--accent-primary)" : "var(--text-secondary)",
                   }}
                 >
                   {lang}
@@ -133,11 +141,7 @@ export function SettingsView({ user, profile, onProfileUpdated }: SettingsViewPr
               id="settings-experience"
               value={experienceLevel}
               onChange={(e) => setExperienceLevel(e.target.value as ExperienceLevel)}
-              className="w-full rounded-lg border px-3 py-2 text-sm"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-              }}
+              className="aurora-input w-full px-3.5 py-2.5 text-sm"
             >
               <option value="beginner">Beginner</option>
               <option value="intermediate">Intermediate</option>
@@ -154,11 +158,7 @@ export function SettingsView({ user, profile, onProfileUpdated }: SettingsViewPr
               id="settings-learning-goal"
               value={learningGoal}
               onChange={(e) => setLearningGoal(e.target.value as LearningGoal)}
-              className="w-full rounded-lg border px-3 py-2 text-sm"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-              }}
+              className="aurora-input w-full px-3.5 py-2.5 text-sm"
             >
               <option value="mistake_reduction">Reduce Recurring Mistakes</option>
               <option value="dsa_fundamentals">DSA Fundamentals</option>
@@ -175,11 +175,7 @@ export function SettingsView({ user, profile, onProfileUpdated }: SettingsViewPr
               id="settings-interview-goal"
               value={interviewGoal}
               onChange={(e) => setInterviewGoal(e.target.value as InterviewGoal)}
-              className="w-full rounded-lg border px-3 py-2 text-sm"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-              }}
+              className="aurora-input w-full px-3.5 py-2.5 text-sm"
             >
               <option value="none">Not Targeting Interviews Right Now</option>
               <option value="internship">Software Engineering Internship</option>
@@ -200,11 +196,7 @@ export function SettingsView({ user, profile, onProfileUpdated }: SettingsViewPr
                 max={600}
                 value={dailyMinutes}
                 onChange={(e) => setDailyMinutes(Number(e.target.value))}
-                className="w-full rounded-lg border px-3 py-2 text-sm"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
             <div className="space-y-1.5">
@@ -218,57 +210,50 @@ export function SettingsView({ user, profile, onProfileUpdated }: SettingsViewPr
                 max={50}
                 value={dailyProblems}
                 onChange={(e) => setDailyProblems(Number(e.target.value))}
-                className="w-full rounded-lg border px-3 py-2 text-sm"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
           </div>
         </div>
       </section>
 
-      <section
-        className="rounded-xl border p-5 space-y-3"
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
-        }}
-      >
-        <h2 className="text-sm font-semibold">Privacy &amp; AI Consent Controls</h2>
-        <label className="flex items-start gap-2.5 text-xs cursor-pointer">
+      <section className="aurora-card p-6 space-y-4">
+        <div className="flex items-center gap-2">
+          <Shield className="w-4 h-4" style={{ color: "var(--color-info)" }} />
+          <h2 className="font-display text-base font-semibold">Privacy &amp; AI Consent Controls</h2>
+        </div>
+
+        <label className="aurora-elevated p-3.5 flex items-start gap-3 text-xs cursor-pointer">
           <input
             type="checkbox"
             checked={mlConsent}
             onChange={(e) => setMlConsent(e.target.checked)}
-            className="mt-0.5"
+            className="mt-0.5 accent-[#A78BFA]"
           />
-          <span>
+          <span className="leading-relaxed">
             Allow my <strong>user-confirmed mistake labels</strong> to be used for training
             Foresight&apos;s local Scikit-learn classifier (Phase 12, off by default).
           </span>
         </label>
 
-        <label className="flex items-start gap-2.5 text-xs cursor-pointer">
+        <label className="aurora-elevated p-3.5 flex items-start gap-3 text-xs cursor-pointer">
           <input
             type="checkbox"
             checked={externalLlmConsent}
             onChange={(e) => setExternalLlmConsent(e.target.checked)}
-            className="mt-0.5"
+            className="mt-0.5 accent-[#A78BFA]"
           />
-          <span>
+          <span className="leading-relaxed">
             Allow optional external LLM provider calls if configured (off by default; local Ollama
             does not require external transmission).
           </span>
         </label>
 
-        <div className="pt-2">
+        <div className="pt-1">
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-2 rounded-lg text-xs font-medium text-white disabled:opacity-60"
-            style={{ backgroundColor: "var(--accent-primary)" }}
+            className="aurora-btn-primary px-5 py-2.5 text-xs disabled:opacity-60"
           >
             {saving ? "Saving..." : "Save Settings"}
           </button>

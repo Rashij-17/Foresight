@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     "core",
     "platforms",
     "submissions",
+    "analysis",
 ]
 
 MIDDLEWARE = [

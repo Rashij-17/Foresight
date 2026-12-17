@@ -75,23 +75,22 @@ export function OnboardingWizard({
 
   return (
     <div
-      className="min-h-screen px-4 py-10 flex items-center justify-center"
+      className="aurora-backdrop min-h-screen px-4 py-10 flex items-center justify-center"
       style={{ backgroundColor: "var(--bg-canvas)", color: "var(--text-primary)" }}
     >
-      <div
-        className="max-w-xl w-full rounded-xl border p-6 space-y-6"
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
-        }}
-      >
+      <div className="aurora-card aurora-enter relative z-10 max-w-xl w-full rounded-2xl p-6 sm:p-7 space-y-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-indigo-400">
+            <p
+              className="text-xs font-semibold uppercase tracking-wider"
+              style={{ color: "var(--accent-primary)" }}
+            >
               Learner Onboarding
             </p>
-            <h1 className="text-xl font-semibold mt-1">Welcome to Foresight, {username}</h1>
-            <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
+            <h1 className="font-display text-xl font-bold mt-1">
+              Welcome to Foresight, {username}
+            </h1>
+            <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
               Configure your baseline targets so diagnostics and future recommendations match your
               goals.
             </p>
@@ -99,8 +98,8 @@ export function OnboardingWizard({
           <button
             type="button"
             onClick={onLogout}
-            className="text-xs px-2.5 py-1 rounded border"
-            style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}
+            className="aurora-btn-secondary text-xs px-3 py-1.5"
+            style={{ color: "var(--text-secondary)" }}
           >
             Sign out
           </button>
@@ -109,7 +108,12 @@ export function OnboardingWizard({
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 flex items-start gap-2 text-xs text-rose-300"
+            className="aurora-enter rounded-xl border p-3.5 flex items-start gap-2.5 text-xs"
+            style={{
+              borderColor: "rgba(217, 142, 154, 0.35)",
+              backgroundColor: "rgba(217, 142, 154, 0.10)",
+              color: "var(--color-error)",
+            }}
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
@@ -119,7 +123,7 @@ export function OnboardingWizard({
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
           <div className="space-y-2">
             <span className="block text-xs font-medium">Preferred Programming Languages</span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               {LANGUAGE_OPTIONS.map((option) => {
                 const selected = languages.includes(option.id);
                 return (
@@ -127,17 +131,19 @@ export function OnboardingWizard({
                     key={option.id}
                     type="button"
                     onClick={() => toggleLanguage(option.id)}
-                    className="flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs"
+                    className="flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs transition-all duration-150"
                     style={{
                       backgroundColor: selected ? "var(--accent-soft)" : "var(--bg-elevated)",
                       borderColor: selected ? "var(--accent-primary)" : "var(--border-subtle)",
                     }}
                   >
                     <div>
-                      <p className="font-medium">{option.label}</p>
+                      <p className="font-semibold">{option.label}</p>
                       <p style={{ color: "var(--text-secondary)" }}>{option.note}</p>
                     </div>
-                    {selected && <Check className="w-4 h-4 text-indigo-400 shrink-0" />}
+                    {selected && (
+                      <Check className="w-4 h-4 shrink-0" style={{ color: "var(--accent-primary)" }} />
+                    )}
                   </button>
                 );
               })}
@@ -153,11 +159,7 @@ export function OnboardingWizard({
                 id="onboard-experience"
                 value={experienceLevel}
                 onChange={(e) => setExperienceLevel(e.target.value as ExperienceLevel)}
-                className="w-full rounded-lg border px-3 py-2 text-sm"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input w-full px-3.5 py-2.5 text-sm"
               >
                 <option value="beginner">Beginner</option>
                 <option value="intermediate">Intermediate</option>
@@ -174,11 +176,7 @@ export function OnboardingWizard({
                 id="onboard-learning-goal"
                 value={learningGoal}
                 onChange={(e) => setLearningGoal(e.target.value as LearningGoal)}
-                className="w-full rounded-lg border px-3 py-2 text-sm"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input w-full px-3.5 py-2.5 text-sm"
               >
                 <option value="mistake_reduction">Reduce Recurring Mistakes</option>
                 <option value="dsa_fundamentals">DSA Fundamentals</option>
@@ -196,11 +194,7 @@ export function OnboardingWizard({
               id="onboard-interview-goal"
               value={interviewGoal}
               onChange={(e) => setInterviewGoal(e.target.value as InterviewGoal)}
-              className="w-full rounded-lg border px-3 py-2 text-sm"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-              }}
+              className="aurora-input w-full px-3.5 py-2.5 text-sm"
             >
               <option value="none">Not Targeting Interviews Right Now</option>
               <option value="internship">Software Engineering Internship</option>
@@ -221,11 +215,7 @@ export function OnboardingWizard({
                 max={600}
                 value={dailyMinutes}
                 onChange={(e) => setDailyMinutes(Number(e.target.value))}
-                className="w-full rounded-lg border px-3 py-2 text-sm"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
 
@@ -240,11 +230,7 @@ export function OnboardingWizard({
                 max={50}
                 value={dailyProblems}
                 onChange={(e) => setDailyProblems(Number(e.target.value))}
-                className="w-full rounded-lg border px-3 py-2 text-sm"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
           </div>
@@ -252,8 +238,7 @@ export function OnboardingWizard({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-2.5 rounded-lg text-sm font-medium text-white disabled:opacity-60"
-            style={{ backgroundColor: "var(--accent-primary)" }}
+            className="aurora-btn-primary w-full py-2.5 text-sm disabled:opacity-60"
           >
             {submitting ? "Saving Profile..." : "Complete Onboarding"}
           </button>

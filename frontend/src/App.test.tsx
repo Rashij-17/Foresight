@@ -321,4 +321,114 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
       ).toBeInTheDocument();
     });
   });
+
+  it("renders Mistake Intelligence findings and supports user confirmation", async () => {
+    localStorage.setItem("foresight_access_token", "acc-token");
+    localStorage.setItem("foresight_refresh_token", "ref-token");
+
+    const sampleFinding = {
+      id: 77,
+      submission_id: 10,
+      problem_title: "Line Trip",
+      problem_external_id: "1901A",
+      platform: "codeforces",
+      verdict: "WA",
+      category_code: "INTEGER_OVERFLOW",
+      category_name: "Integer Overflow",
+      epistemic_layer: "INFERRED_ROOT_CAUSE",
+      source_tool: "dsa_rule_engine",
+      rule_code: "CPP_INT_MUL_OVERFLOW",
+      confidence: 0.83,
+      evidence_level: "high",
+      start_line: 6,
+      end_line: 6,
+      evidence_payload: { snippet: "long long res = a * b;" },
+      explanation: "Multiplying two 32-bit ints overflows before widening.",
+      corrective_action: "Use 1LL * a * b.",
+      user_feedback_status: "pending",
+      reclassified_category_code: null,
+      created_at: "2026-12-17T18:00:00Z",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me/")) {
+        return Promise.resolve(
+          jsonResponse({
+            user: {
+              id: 1,
+              username: "rashij",
+              email: "rashijohari17@gmail.com",
+              onboarding_completed: true,
+              date_joined: "2026-12-17T18:00:00Z",
+            },
+            profile: SAMPLE_PROFILE,
+          })
+        );
+      }
+      if (url.includes("/api/health/")) {
+        return Promise.resolve(
+          jsonResponse({
+            status: "ok",
+            service: "foresight-api",
+            database: "ok",
+            phase: 5,
+            ai_mode: "deterministic_core",
+          })
+        );
+      }
+      if (url.includes("/api/submissions/analytics/")) {
+        return Promise.resolve(jsonResponse(EMPTY_ANALYTICS));
+      }
+      if (url.includes("/api/analysis/taxonomy/")) {
+        return Promise.resolve(
+          jsonResponse({
+            epistemic_layers: [],
+            categories: [
+              {
+                id: 1,
+                code: "INTEGER_OVERFLOW",
+                name: "Integer Overflow",
+                default_layer: "INFERRED_ROOT_CAUSE",
+                is_verdict_category: false,
+                description: "Overflow",
+              },
+            ],
+          })
+        );
+      }
+      if (url.includes("/api/mistakes/findings/77/feedback/") && init?.method === "PATCH") {
+        return Promise.resolve(
+          jsonResponse({
+            ...sampleFinding,
+            epistemic_layer: "USER_CONFIRMED",
+            confidence: 1.0,
+            user_feedback_status: "confirmed",
+          })
+        );
+      }
+      if (url.includes("/api/mistakes/findings/")) {
+        return Promise.resolve(jsonResponse({ count: 1, results: [sampleFinding] }));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("Phase 5")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Mistake Intelligence" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("long long res = a * b;")).toBeInTheDocument();
+      expect(screen.getAllByText("Inferred Hypothesis").length).toBeGreaterThanOrEqual(2);
+      expect(screen.getByText("pending")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText("User Confirmed").length).toBeGreaterThanOrEqual(2);
+      expect(screen.getByText("confirmed")).toBeInTheDocument();
+    });
+  });
 });

@@ -66,7 +66,6 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Connect account form state
   const [platform, setPlatform] = useState<PlatformId>("codeforces");
   const [handle, setHandle] = useState("");
   const [includeSourcesConsent, setIncludeSourcesConsent] = useState(false);
@@ -74,11 +73,9 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
   const [apiSecret, setApiSecret] = useState("");
   const [connecting, setConnecting] = useState(false);
 
-  // Sync state
   const [syncingId, setSyncingId] = useState<number | null>(null);
   const [syncResult, setSyncResult] = useState<SyncSummary | null>(null);
 
-  // CSV bulk import state
   const [csvText, setCsvText] = useState("");
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [importingCsv, setImportingCsv] = useState(false);
@@ -176,11 +173,16 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 aurora-enter">
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 flex items-start gap-2 text-xs text-rose-300"
+          className="aurora-enter rounded-xl border p-3.5 flex items-start gap-2.5 text-xs"
+          style={{
+            borderColor: "rgba(217, 142, 154, 0.35)",
+            backgroundColor: "rgba(217, 142, 154, 0.10)",
+            color: "var(--color-error)",
+          }}
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{error}</span>
@@ -188,7 +190,14 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
       )}
 
       {syncResult && (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3.5 flex items-start gap-2 text-xs text-emerald-300">
+        <div
+          className="aurora-enter rounded-xl border p-3.5 flex items-start gap-2.5 text-xs"
+          style={{
+            borderColor: "rgba(131, 201, 180, 0.35)",
+            backgroundColor: "rgba(131, 201, 180, 0.10)",
+            color: "var(--color-success)",
+          }}
+        >
           <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
           <span>
             Synced <strong>{syncResult.handle}</strong>: fetched {syncResult.fetched_count}, added{" "}
@@ -203,15 +212,9 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
       )}
 
       {/* Connect Platform Handle */}
-      <section
-        className="rounded-xl border p-5 space-y-4"
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
-        }}
-      >
+      <section className="aurora-card p-6 space-y-4">
         <div>
-          <h2 className="text-sm font-semibold">Connect Coding Platform</h2>
+          <h2 className="font-display text-sm font-semibold">Connect Coding Platform</h2>
           <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
             Foresight never asks for third-party passwords or browser session cookies.
           </p>
@@ -227,11 +230,7 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
                 id="plat-select"
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value as PlatformId)}
-                className="w-full rounded-lg border px-3 py-2 text-sm"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input w-full px-3.5 py-2.5 text-sm"
               >
                 {Object.entries(PLATFORM_LABELS).map(([id, label]) => (
                   <option key={id} value={id}>
@@ -252,47 +251,33 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
                 placeholder="e.g. username or full profile URL (CF / LeetCode / GfG)"
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
-                className="w-full rounded-lg border px-3 py-2 text-sm"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className="aurora-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
           </div>
 
           {platform !== "codeforces" && (
             <p
-              className="text-xs rounded-lg border p-3"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-secondary)",
-              }}
+              className="aurora-elevated text-xs p-3.5 leading-relaxed"
+              style={{ color: "var(--text-secondary)" }}
             >
-              <strong>{PLATFORM_LABELS[platform]}:</strong> This platform does not provide an
-              official public submission/source API. Linking your handle tracks your profile cleanly,
-              and you can import submissions via URL/file paste or CSV without sharing passwords or
-              browser cookies.
+              <strong style={{ color: "var(--text-primary)" }}>{PLATFORM_LABELS[platform]}:</strong>{" "}
+              This platform does not provide an official public submission/source API. Linking your
+              handle tracks your profile cleanly, and you can import submissions via URL/file paste
+              or CSV without sharing passwords or browser cookies.
             </p>
           )}
 
           {platform === "codeforces" && (
-            <div
-              className="rounded-lg border p-3.5 space-y-3"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-              }}
-            >
+            <div className="aurora-elevated p-4 space-y-3">
               <label className="flex items-start gap-2.5 text-xs cursor-pointer">
                 <input
                   type="checkbox"
                   checked={includeSourcesConsent}
                   onChange={(e) => setIncludeSourcesConsent(e.target.checked)}
-                  className="mt-0.5"
+                  className="mt-0.5 accent-[#A78BFA]"
                 />
-                <span>
+                <span className="leading-relaxed">
                   Optional: Enable authorized <code>includeSources=true</code> with my own
                   Codeforces API Key &amp; Secret (encrypted at rest). Leave unchecked to sync
                   metadata only and paste/upload C++ code manually.
@@ -311,11 +296,7 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
                       required
                       value={apiKey}
                       onChange={(e) => setApiKey(e.target.value)}
-                      className="w-full rounded-lg border px-3 py-1.5 text-xs"
-                      style={{
-                        backgroundColor: "var(--bg-surface)",
-                        borderColor: "var(--border-subtle)",
-                      }}
+                      className="aurora-input w-full px-3 py-2 text-xs font-mono"
                     />
                   </div>
                   <div className="space-y-1">
@@ -328,11 +309,7 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
                       required
                       value={apiSecret}
                       onChange={(e) => setApiSecret(e.target.value)}
-                      className="w-full rounded-lg border px-3 py-1.5 text-xs"
-                      style={{
-                        backgroundColor: "var(--bg-surface)",
-                        borderColor: "var(--border-subtle)",
-                      }}
+                      className="aurora-input w-full px-3 py-2 text-xs font-mono"
                     />
                   </div>
                 </div>
@@ -343,8 +320,7 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
           <button
             type="submit"
             disabled={connecting}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium text-white disabled:opacity-60"
-            style={{ backgroundColor: "var(--accent-primary)" }}
+            className="aurora-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs disabled:opacity-60"
           >
             <Link2 className="w-3.5 h-3.5" />
             <span>{connecting ? "Connecting..." : "Connect Handle"}</span>
@@ -353,21 +329,16 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
       </section>
 
       {/* Connected Accounts List */}
-      <section
-        className="rounded-xl border p-5 space-y-4"
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
-        }}
-      >
-        <h2 className="text-sm font-semibold">Connected Accounts</h2>
+      <section className="aurora-card p-6 space-y-4">
+        <h2 className="font-display text-sm font-semibold">Connected Accounts</h2>
 
         {loading ? (
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            Loading connected accounts...
-          </p>
+          <div className="space-y-2.5">
+            <div className="aurora-skeleton h-16 w-full" />
+            <div className="aurora-skeleton h-16 w-full" />
+          </div>
         ) : accounts.length === 0 ? (
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+          <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
             No platform accounts connected yet. Add a Codeforces handle above or import submissions
             via CSV/manual entry.
           </p>
@@ -378,31 +349,37 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
               return (
                 <div
                   key={acc.id}
-                  className="rounded-lg border p-3.5 flex flex-wrap items-center justify-between gap-3"
-                  style={{
-                    backgroundColor: "var(--bg-elevated)",
-                    borderColor: "var(--border-subtle)",
-                  }}
+                  className="aurora-elevated p-4 flex flex-wrap items-center justify-between gap-3 transition-colors duration-150 hover:border-[#A78BFA]/30"
                 >
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold uppercase text-indigo-400">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="text-xs font-semibold uppercase"
+                        style={{ color: "var(--accent-primary)" }}
+                      >
                         {acc.platform}
                       </span>
-                      <span className="text-sm font-medium">{acc.handle}</span>
+                      <span className="font-display text-sm font-semibold">{acc.handle}</span>
                       {profileUrl && (
                         <a
                           href={profileUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] text-indigo-400 hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] hover:underline"
+                          style={{ color: "var(--color-info)" }}
                         >
                           <span>Profile</span>
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       )}
                       {acc.has_api_credentials && (
-                        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">
+                        <span
+                          className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full"
+                          style={{
+                            backgroundColor: "var(--accent-soft)",
+                            color: "var(--accent-primary)",
+                          }}
+                        >
                           <KeyRound className="w-3 h-3" />
                           Authorized Sources
                         </span>
@@ -410,7 +387,7 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
                     </div>
                     <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                       Status:{" "}
-                      <span className="uppercase">
+                      <span className="uppercase font-mono text-[11px]">
                         {acc.sync_status === "idle"
                           ? "Ready — click Sync Codeforces"
                           : acc.sync_status === "manual_only"
@@ -429,8 +406,7 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
                         type="button"
                         disabled={syncingId === acc.id}
                         onClick={() => void handleSync(acc)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white disabled:opacity-60"
-                        style={{ backgroundColor: "var(--accent-primary)" }}
+                        className="aurora-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs disabled:opacity-60"
                       >
                         <RefreshCw
                           className={`w-3.5 h-3.5 ${syncingId === acc.id ? "animate-spin" : ""}`}
@@ -442,13 +418,12 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
                         <button
                           type="button"
                           onClick={() => onAddSubmissionForPlatform(acc.platform)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium"
-                          style={{
-                            backgroundColor: "var(--bg-surface)",
-                            borderColor: "var(--border-subtle)",
-                          }}
+                          className="aurora-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
                         >
-                          <FilePlus2 className="w-3.5 h-3.5 text-indigo-400" />
+                          <FilePlus2
+                            className="w-3.5 h-3.5"
+                            style={{ color: "var(--accent-primary)" }}
+                          />
                           <span>Add Submission</span>
                         </button>
                       )
@@ -457,11 +432,8 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
                       type="button"
                       onClick={() => void handleDelete(acc.id)}
                       aria-label={`Disconnect ${acc.handle}`}
-                      className="p-1.5 rounded-lg border text-xs"
-                      style={{
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--text-secondary)",
-                      }}
+                      className="aurora-btn-secondary p-2 text-xs"
+                      style={{ color: "var(--text-secondary)" }}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -474,16 +446,10 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
       </section>
 
       {/* CSV Bulk Import */}
-      <section
-        className="rounded-xl border p-5 space-y-4"
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
-        }}
-      >
+      <section className="aurora-card p-6 space-y-4">
         <div>
-          <h2 className="text-sm font-semibold">CSV Bulk Import</h2>
-          <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+          <h2 className="font-display text-sm font-semibold">CSV Bulk Import</h2>
+          <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
             Columns:{" "}
             <code>
               platform,problem_id,problem_title,difficulty,tags,language,verdict,runtime_ms,memory_kb,passed_test_count,submitted_at
@@ -505,11 +471,7 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
                 setCsvFile(null);
                 setCsvText(SAMPLE_MULTIPLATFORM_CSV);
               }}
-              className="px-2.5 py-1 rounded border text-xs"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-              }}
+              className="aurora-btn-secondary px-3 py-1.5 text-xs font-medium"
             >
               Load Sample LeetCode / GfG CSV
             </button>
@@ -520,18 +482,13 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
               placeholder="platform,problem_id,problem_title,difficulty,tags,language,verdict,runtime_ms,memory_kb,passed_test_count,submitted_at"
-              className="w-full rounded-lg border p-3 text-xs font-mono"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-              }}
+              className="aurora-input w-full p-3.5 text-xs font-mono"
             />
           )}
           <button
             type="submit"
             disabled={importingCsv || (!csvFile && !csvText.trim())}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium text-white disabled:opacity-60"
-            style={{ backgroundColor: "var(--accent-primary)" }}
+            className="aurora-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs disabled:opacity-60"
           >
             <Upload className="w-3.5 h-3.5" />
             <span>{importingCsv ? "Importing..." : "Import CSV Rows"}</span>
@@ -539,7 +496,7 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
         </form>
 
         {csvSummary && (
-          <p className="text-xs text-emerald-300">
+          <p className="text-xs" style={{ color: "var(--color-success)" }}>
             Imported {csvSummary.created_count} submissions, skipped {csvSummary.skipped_duplicates}{" "}
             duplicates, errors: {csvSummary.error_count}.
           </p>
