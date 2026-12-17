@@ -24,8 +24,11 @@ import { fetchMe, logoutUser } from "./api/auth";
 import { clearStoredTokens, getStoredTokens } from "./api/client";
 import { fetchApiHealth, type HealthResponse } from "./api/health";
 import { AuthScreen } from "./components/AuthScreen";
+import { IntegrationsView } from "./components/IntegrationsView";
 import { OnboardingWizard } from "./components/OnboardingWizard";
+import { OverviewAnalytics } from "./components/OverviewAnalytics";
 import { SettingsView } from "./components/SettingsView";
+import { SubmissionsView } from "./components/SubmissionsView";
 import type { AuthUser, UserProfile } from "./types/auth";
 import { NAV_ITEMS, type NavSectionId } from "./types/navigation";
 
@@ -245,7 +248,7 @@ export function App() {
             <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
             <span>Zero-Paid-API Core</span>
           </div>
-          <p>Phase 2: Auth &amp; Profile</p>
+          <p>Phase 4: Verdict Analytics</p>
         </div>
       </aside>
 
@@ -504,6 +507,8 @@ export function App() {
                 )}
               </section>
 
+              <OverviewAnalytics onNavigate={(section) => setActiveNav(section)} />
+
               <section
                 className="rounded-xl border p-5 space-y-2"
                 style={{
@@ -513,14 +518,20 @@ export function App() {
               >
                 <div className="flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-indigo-400" />
-                  <h2 className="text-sm font-semibold">Next Up: Submission Ingestion (Phase 3)</h2>
+                  <h2 className="text-sm font-semibold">
+                    Next Up: C++ Static Analysis &amp; Mistake Taxonomy (Phase 5)
+                  </h2>
                 </div>
                 <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                  No synthetic submissions or placeholder charts are shown here. Next, Phase 3 adds
-                  Codeforces official API sync and C++ / CSV / manual submission imports.
+                  Next, Phase 5 adds Tree-sitter, Cppcheck/Clang Static Analyzer, and custom DSA
+                  rules to diagnose code-level mistakes with 6-layer epistemic separation.
                 </p>
               </section>
             </>
+          ) : activeNav === "submissions" ? (
+            <SubmissionsView />
+          ) : activeNav === "integrations" ? (
+            <IntegrationsView />
           ) : activeNav === "settings" ? (
             <SettingsView
               user={user}

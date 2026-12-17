@@ -58,6 +58,8 @@ INSTALLED_APPS = [
     # Foresight modular monolith apps
     "accounts",
     "core",
+    "platforms",
+    "submissions",
 ]
 
 MIDDLEWARE = [

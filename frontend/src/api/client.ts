@@ -112,8 +112,24 @@ export async function apiRequest<T>(
     }
   }
 
+  const contentType = response.headers.get("content-type") ?? "";
   const text = await response.text();
-  const payload = text ? (JSON.parse(text) as unknown) : null;
+  let payload: unknown = null;
+  if (text) {
+    if (contentType.includes("application/json")) {
+      try {
+        payload = JSON.parse(text) as unknown;
+      } catch {
+        payload = null;
+      }
+    } else if (!response.ok) {
+      throw new ApiError(
+        `Server returned HTTP ${response.status} (non-JSON response). Check that Django runserver is up to date and running.`,
+        response.status,
+        text.slice(0, 200)
+      );
+    }
+  }
 
   if (!response.ok) {
     throw new ApiError(extractErrorMessage(payload, response.status), response.status, payload);

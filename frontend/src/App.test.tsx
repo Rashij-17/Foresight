@@ -23,7 +23,39 @@ const SAMPLE_PROFILE = {
   updated_at: "2026-12-17T18:00:00Z",
 };
 
-describe("Foresight Phase 2 Auth, Onboarding & Profile", () => {
+const EMPTY_ANALYTICS = {
+  summary: {
+    total_submissions: 0,
+    accepted_submissions: 0,
+    submission_acceptance_rate: null,
+    distinct_problems_attempted: 0,
+    distinct_problems_solved: 0,
+    distinct_solve_rate: null,
+    first_attempt_total: 0,
+    first_attempt_ac_count: 0,
+    first_attempt_ac_rate: null,
+    source_attached_count: 0,
+    avg_runtime_ms: null,
+    runtime_sample_count: 0,
+    avg_memory_kb: null,
+    memory_sample_count: 0,
+  },
+  verdict_distribution: [],
+  platform_breakdown: [],
+  language_breakdown: [],
+  daily_timeline: [],
+  tag_breakdown: [],
+  rating_history: [],
+};
+
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
@@ -31,20 +63,17 @@ describe("Foresight Phase 2 Auth, Onboarding & Profile", () => {
 
   it("renders login screen when unauthenticated and logs in to onboarding", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          user: {
-            id: 1,
-            username: "rashij",
-            email: "rashijohari17@gmail.com",
-            onboarding_completed: false,
-            date_joined: "2026-12-17T18:00:00Z",
-          },
-          profile: SAMPLE_PROFILE,
-          tokens: { access: "acc-token", refresh: "ref-token" },
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      )
+      jsonResponse({
+        user: {
+          id: 1,
+          username: "rashij",
+          email: "rashijohari17@gmail.com",
+          onboarding_completed: false,
+          date_joined: "2026-12-17T18:00:00Z",
+        },
+        profile: SAMPLE_PROFILE,
+        tokens: { access: "acc-token", refresh: "ref-token" },
+      })
     );
 
     render(<App />);
@@ -62,14 +91,15 @@ describe("Foresight Phase 2 Auth, Onboarding & Profile", () => {
     });
   });
 
-  it("restores onboarded session, renders 9 nav items, and updates settings", async () => {
+  it("renders honest empty analytics state and updates Settings", async () => {
     localStorage.setItem("foresight_access_token", "acc-token");
     localStorage.setItem("foresight_refresh_token", "ref-token");
 
-    vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me/")) {
+        return Promise.resolve(
+          jsonResponse({
             user: {
               id: 1,
               username: "rashij",
@@ -78,41 +108,39 @@ describe("Foresight Phase 2 Auth, Onboarding & Profile", () => {
               date_joined: "2026-12-17T18:00:00Z",
             },
             profile: SAMPLE_PROFILE,
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        )
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
+          })
+        );
+      }
+      if (url.includes("/api/health/")) {
+        return Promise.resolve(
+          jsonResponse({
             status: "ok",
             service: "foresight-api",
             database: "ok",
-            phase: 2,
+            phase: 4,
             ai_mode: "deterministic_core",
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        )
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            ...SAMPLE_PROFILE,
-            daily_practice_target_minutes: 60,
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        )
-      );
+          })
+        );
+      }
+      if (url.includes("/api/submissions/analytics/")) {
+        return Promise.resolve(jsonResponse(EMPTY_ANALYTICS));
+      }
+      if (url.includes("/api/profile/")) {
+        return Promise.resolve(
+          jsonResponse({ ...SAMPLE_PROFILE, daily_practice_target_minutes: 60 })
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
 
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText("Phase 2")).toBeInTheDocument();
+      expect(screen.getByText("Phase 4")).toBeInTheDocument();
+      expect(screen.getByText("No submissions recorded in this window yet")).toBeInTheDocument();
     });
 
-    expect(screen.getByRole("button", { name: "Mistake Intelligence" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-
     fireEvent.change(screen.getByLabelText("Daily Target (min)"), {
       target: { value: "60" },
     });
@@ -120,6 +148,177 @@ describe("Foresight Phase 2 Auth, Onboarding & Profile", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Profile settings saved.")).toBeInTheDocument();
+    });
+  });
+
+  it("renders populated KPIs and Submissions distinguishing null Unavailable from 0 ms", async () => {
+    localStorage.setItem("foresight_access_token", "acc-token");
+    localStorage.setItem("foresight_refresh_token", "ref-token");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me/")) {
+        return Promise.resolve(
+          jsonResponse({
+            user: {
+              id: 1,
+              username: "rashij",
+              email: "rashijohari17@gmail.com",
+              onboarding_completed: true,
+              date_joined: "2026-12-17T18:00:00Z",
+            },
+            profile: SAMPLE_PROFILE,
+          })
+        );
+      }
+      if (url.includes("/api/health/")) {
+        return Promise.resolve(
+          jsonResponse({
+            status: "ok",
+            service: "foresight-api",
+            database: "ok",
+            phase: 4,
+            ai_mode: "deterministic_core",
+          })
+        );
+      }
+      if (url.includes("/api/submissions/analytics/")) {
+        return Promise.resolve(
+          jsonResponse({
+            summary: {
+              total_submissions: 2,
+              accepted_submissions: 1,
+              submission_acceptance_rate: 50.0,
+              distinct_problems_attempted: 1,
+              distinct_problems_solved: 1,
+              distinct_solve_rate: 100.0,
+              first_attempt_total: 1,
+              first_attempt_ac_count: 0,
+              first_attempt_ac_rate: 0.0,
+              source_attached_count: 1,
+              avg_runtime_ms: 15.0,
+              runtime_sample_count: 2,
+              avg_memory_kb: null,
+              memory_sample_count: 0,
+            },
+            verdict_distribution: [
+              { verdict: "AC", count: 1, percentage: 50.0 },
+              { verdict: "WA", count: 1, percentage: 50.0 },
+            ],
+            platform_breakdown: [{ platform: "codeforces", total: 2, accepted: 1, non_accepted: 1 }],
+            language_breakdown: [{ language: "cpp", total: 2, accepted: 1 }],
+            daily_timeline: [{ date: "2026-12-17", total: 2, accepted: 1, failed: 1 }],
+            tag_breakdown: [{ tag: "greedy", attempts: 2, accepted: 1, failed: 1 }],
+            rating_history: [],
+          })
+        );
+      }
+      if (url.includes("/api/submissions/")) {
+        return Promise.resolve(
+          jsonResponse({
+            count: 1,
+            results: [
+              {
+                id: 10,
+                platform: "codeforces",
+                external_submission_id: "555",
+                import_source: "codeforces_api",
+                problem: {
+                  id: 1,
+                  platform: "codeforces",
+                  external_id: "1900A",
+                  title: "Cover in Water",
+                  canonical_url: "https://codeforces.com/contest/1900/problem/A",
+                  difficulty_label: "800",
+                  difficulty_numeric: 800,
+                  constraints_summary: "",
+                  raw_tags: ["greedy"],
+                  solved_count: null,
+                },
+                raw_language: "GNU C++20",
+                language: "cpp",
+                raw_verdict: "OK",
+                verdict: "AC",
+                passed_test_count: 5,
+                runtime_ms: 0,
+                memory_kb: null,
+                attempt_sequence: 1,
+                is_contest_submission: false,
+                has_source_code: false,
+                analysis_status: "metadata_only",
+                submitted_at: "2026-12-17T18:00:00Z",
+                created_at: "2026-12-17T18:00:00Z",
+              },
+            ],
+          })
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByText("15 ms (2)")).toBeInTheDocument();
+      expect(screen.getByText("Memory unavailable")).toBeInTheDocument();
+      expect(screen.getByText("Verdict Distribution")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Submissions" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Cover in Water/)).toBeInTheDocument();
+      expect(screen.getByText("0 ms")).toBeInTheDocument();
+      expect(screen.getByText("Unavailable")).toBeInTheDocument();
+    });
+  });
+
+  it("handles non-JSON HTML error responses cleanly without JSON SyntaxError", async () => {
+    localStorage.setItem("foresight_access_token", "acc-token");
+    localStorage.setItem("foresight_refresh_token", "ref-token");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me/")) {
+        return Promise.resolve(
+          jsonResponse({
+            user: {
+              id: 1,
+              username: "rashij",
+              email: "rashijohari17@gmail.com",
+              onboarding_completed: true,
+              date_joined: "2026-12-17T18:00:00Z",
+            },
+            profile: SAMPLE_PROFILE,
+          })
+        );
+      }
+      if (url.includes("/api/health/")) {
+        return Promise.resolve(
+          jsonResponse({
+            status: "ok",
+            service: "foresight-api",
+            database: "ok",
+            phase: 4,
+            ai_mode: "deterministic_core",
+          })
+        );
+      }
+      if (url.includes("/api/submissions/analytics/")) {
+        return Promise.resolve(
+          new Response("<!DOCTYPE html><html><body>404 Not Found</body></html>", {
+            status: 404,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          })
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    render(<App />);
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Server returned HTTP 404 \(non-JSON response\)/i)
+      ).toBeInTheDocument();
     });
   });
 });

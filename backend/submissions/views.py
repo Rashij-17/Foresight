@@ -1,0 +1,292 @@
+"""API views for normalized submissions and authorized fallback imports."""
+
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from accounts.permissions import IsOwner
+from platforms.url_parser import parse_problem_url
+
+from .analytics import compute_user_submission_analytics
+from .models import MAX_SOURCE_CODE_BYTES, Submission, compute_source_sha256
+from .serializers import (
+    AttachSourceCodeSerializer,
+    ManualSubmissionSerializer,
+    SubmissionDetailSerializer,
+    SubmissionListSerializer,
+)
+from .services import (
+    _parse_difficulty_numeric,
+    ingest_structured_rows,
+    ingest_submission,
+    parse_csv_to_rows,
+    upsert_problem,
+    validate_source_code_size,
+)
+
+
+class SubmissionListView(APIView):
+    """List authenticated user's submissions with filtering."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        qs = Submission.objects.filter(user=request.user).select_related("problem")
+
+        platform = request.query_params.get("platform", "").strip().lower()
+        verdict = request.query_params.get("verdict", "").strip().upper()
+        language = request.query_params.get("language", "").strip().lower()
+        has_source = request.query_params.get("has_source", "").strip().lower()
+        search = request.query_params.get("search", "").strip()
+
+        if platform:
+            qs = qs.filter(platform=platform)
+        if verdict:
+            qs = qs.filter(verdict=verdict)
+        if language:
+            qs = qs.filter(language=language)
+        if has_source == "true":
+            qs = qs.exclude(source_code__isnull=True).exclude(source_code="")
+        elif has_source == "false":
+            qs = qs.filter(Q(source_code__isnull=True) | Q(source_code=""))
+        if search:
+            qs = qs.filter(
+                Q(problem__title__icontains=search) | Q(problem__external_id__icontains=search)
+            )
+
+        total_count = qs.count()
+        items = qs[:200]
+        return Response(
+            {
+                "count": total_count,
+                "results": SubmissionListSerializer(items, many=True).data,
+            }
+        )
+
+
+class SubmissionDetailView(APIView):
+    """Retrieve a single submission owned by the authenticated user."""
+
+    permission_classes = [IsAuthenticated, IsOwner]
+
+    def get(self, request: Request, pk: int) -> Response:
+        submission = get_object_or_404(
+            Submission.objects.select_related("problem"),
+            pk=pk,
+        )
+        self.check_object_permissions(request, submission)
+        return Response(SubmissionDetailSerializer(submission).data)
+
+
+class ManualSubmissionCreateView(APIView):
+    """Create a submission via manual form, URL metadata, or uploaded source file."""
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def post(self, request: Request) -> Response:
+        data = request.data.copy()
+        uploaded = request.FILES.get("source_file")
+        import_source = Submission.ImportSource.MANUAL_ENTRY
+
+        if uploaded is not None:
+            if uploaded.size > MAX_SOURCE_CODE_BYTES:
+                return Response(
+                    {"detail": f"Uploaded file exceeds {MAX_SOURCE_CODE_BYTES // 1024} KB limit."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            try:
+                data["source_code"] = uploaded.read().decode("utf-8")
+            except UnicodeDecodeError:
+                return Response(
+                    {"detail": "Uploaded source file must be valid UTF-8 text."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            import_source = Submission.ImportSource.FILE_UPLOAD
+        elif data.get("problem_url") and not data.get("external_id"):
+            import_source = Submission.ImportSource.URL_IMPORT
+
+        # Handle tags passed as comma-separated string in multipart forms
+        if isinstance(data.get("tags"), str):
+            raw_tags_str = data.get("tags", "")
+            if hasattr(data, "setlist"):
+                data.setlist(
+                    "tags",
+                    [t.strip() for t in raw_tags_str.split(",") if t.strip()],
+                )
+
+        serializer = ManualSubmissionSerializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        v = serializer.validated_data
+
+        parsed = parse_problem_url(v.get("problem_url", "")) if v.get("problem_url") else None
+        platform = v.get("platform") or (parsed.platform if parsed else "other")
+        ext_id = v.get("external_id") or (parsed.external_id if parsed else "")
+        title = v.get("title") or (parsed.title_hint if parsed else "") or ext_id
+        diff_label, diff_num = _parse_difficulty_numeric(v.get("difficulty"))
+
+        problem = upsert_problem(
+            platform=platform,
+            external_id=ext_id,
+            title=title,
+            canonical_url=parsed.canonical_url if parsed else v.get("problem_url", ""),
+            difficulty_label=diff_label,
+            difficulty_numeric=diff_num,
+            constraints_summary=v.get("constraints_summary", ""),
+            raw_tags=v.get("tags", []),
+        )
+
+        res = ingest_submission(
+            user=request.user,
+            problem=problem,
+            platform=platform,
+            import_source=import_source,
+            language=v["language"],
+            verdict=v["verdict"],
+            submitted_at=v["submitted_at"],
+            external_submission_id=v.get("external_submission_id", ""),
+            passed_test_count=v.get("passed_test_count"),
+            runtime_ms=v.get("runtime_ms"),
+            memory_kb=v.get("memory_kb"),
+            source_code=v.get("source_code"),
+            is_contest_submission=v.get("is_contest_submission", False),
+        )
+
+        http_status = status.HTTP_201_CREATED if res.created else status.HTTP_200_OK
+        return Response(
+            {
+                "created": res.created,
+                "duplicate": res.duplicate,
+                "submission": SubmissionDetailSerializer(res.submission).data,
+            },
+            status=http_status,
+        )
+
+
+class AttachSourceCodeView(APIView):
+    """Attach source code onto an existing synced submission owned by the user."""
+
+    permission_classes = [IsAuthenticated, IsOwner]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def patch(self, request: Request, pk: int) -> Response:
+        submission = get_object_or_404(Submission.objects.select_related("problem"), pk=pk)
+        self.check_object_permissions(request, submission)
+
+        code_text = request.data.get("source_code")
+        uploaded = request.FILES.get("source_file")
+        if uploaded is not None:
+            if uploaded.size > MAX_SOURCE_CODE_BYTES:
+                return Response(
+                    {"detail": f"Uploaded file exceeds {MAX_SOURCE_CODE_BYTES // 1024} KB limit."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            try:
+                code_text = uploaded.read().decode("utf-8")
+            except UnicodeDecodeError:
+                return Response(
+                    {"detail": "Uploaded source file must be valid UTF-8 text."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        serializer = AttachSourceCodeSerializer(data={"source_code": code_text or ""})
+        serializer.is_valid(raise_exception=True)
+
+        clean_code = validate_source_code_size(serializer.validated_data["source_code"])
+        submission.source_code = clean_code
+        submission.source_code_sha256 = compute_source_sha256(clean_code)
+        submission.analysis_status = Submission.AnalysisStatus.PENDING
+        submission.save(update_fields=["source_code", "source_code_sha256", "analysis_status"])
+
+        return Response(SubmissionDetailSerializer(submission).data, status=status.HTTP_200_OK)
+
+
+class CsvImportView(APIView):
+    """Bulk import submissions from a CSV upload or csv_text payload."""
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def post(self, request: Request) -> Response:
+        csv_text = request.data.get("csv_text", "")
+        uploaded = request.FILES.get("file")
+        if uploaded is not None:
+            if uploaded.size > 1024 * 1024:  # 1 MB CSV cap
+                return Response(
+                    {"detail": "CSV file exceeds 1 MB limit."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            try:
+                csv_text = uploaded.read().decode("utf-8")
+            except UnicodeDecodeError:
+                return Response(
+                    {"detail": "CSV file must be valid UTF-8."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        if not csv_text.strip():
+            return Response(
+                {"detail": "Provide a CSV file or non-empty csv_text."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            rows = parse_csv_to_rows(csv_text)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        summary = ingest_structured_rows(
+            user=request.user,
+            rows=rows,
+            import_source=Submission.ImportSource.CSV_IMPORT,
+        )
+        return Response(summary, status=status.HTTP_200_OK)
+
+
+class JsonImportView(APIView):
+    """Bulk import user-authorized JSON submission records."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        rows = request.data.get("submissions")
+        if not isinstance(rows, list) or not rows:
+            return Response(
+                {"detail": "Provide a non-empty 'submissions' list."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(rows) > 500:
+            return Response(
+                {"detail": "Maximum 500 submissions per JSON import batch."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        summary = ingest_structured_rows(
+            user=request.user,
+            rows=rows,
+            import_source=Submission.ImportSource.JSON_IMPORT,
+        )
+        return Response(summary, status=status.HTTP_200_OK)
+
+
+class SubmissionAnalyticsView(APIView):
+    """Return owner-scoped submission, verdict, telemetry, and rating analytics."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        raw_days = request.query_params.get("days", "").strip()
+        days = int(raw_days) if raw_days.isdigit() and int(raw_days) > 0 else None
+        platform = request.query_params.get("platform", "").strip().lower()
+
+        data = compute_user_submission_analytics(
+            user=request.user,
+            days=days,
+            platform=platform,
+        )
+        return Response(data, status=status.HTTP_200_OK)

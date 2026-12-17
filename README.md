@@ -8,10 +8,10 @@
 
 ## Current Status
 
-**Phase 2 (Authentication & Personalized User Onboarding) is complete.**  
-- Backend: JWT auth (`SimpleJWT` rotation + logout blacklisting), `UserProfile` onboarding & privacy settings, `AuthRateThrottle`, and `IsOwner` multi-tenant isolation.
-- Frontend: Login/Register screen, Learner Onboarding flow, personalized Overview summary, and Settings editor.
-- Next up: **Phase 3 (Codeforces Integration & Submission Ingestion)**.
+**Phase 4 (Submission Dashboard & Verdict Analytics) is complete.**  
+- Backend: `GET /api/submissions/analytics/` providing acceptance vs. distinct solve rates, 1st-attempt AC rate, `NULL`-excluding runtime/memory averages, daily activity timeline, tag counts, and Codeforces contest rating history.
+- Frontend: Recharts-powered **Overview** analytics dashboard with time-window/platform filters and honest empty states.
+- Next up: **Phase 5 (C++ Static Analysis & 6-Layer Mistake Taxonomy)**.
 
 ---
 
