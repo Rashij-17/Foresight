@@ -1,6 +1,6 @@
 # Foresight — Progress Log
 
-**Current Phase:** Phase 1 — Project Initialization & Health Check (**Complete**) → Ready for **Phase 2: Authentication & Personalized Onboarding**
+**Current Phase:** Phase 2 — Authentication & Personalized User Onboarding (**Complete**) → Ready for **Phase 3: Codeforces Integration & Submission Ingestion**
 
 ---
 
@@ -9,9 +9,9 @@
 | Phase | Milestone | Status | Notes |
 | :--- | :--- | :--- | :--- |
 | **Phase 0** | Research, Feasibility, Architecture, Schema, Agent & Planning Docs | **Done** | All 19 `docs/*.md` + `README.md` complete |
-| **Phase 1** | Project Init, Custom User Model, Django/React Skeleton & `/api/health/` | **Done** | `.venv` + Django `6.1.4` + `accounts.User` initial migrations + React/Vite/Tailwind shell; 4 backend + 2 frontend tests passing |
-| **Phase 2** | Authentication & Personalized User Onboarding | Next | Modules A (JWT auth, registration/login/logout, onboarding profile, tenant isolation) |
-| **Phase 3** | Codeforces Official Sync + Authorized Fallback Imports | Pending | Modules B & C |
+| **Phase 1** | Project Init, Custom User Model, Django/React Skeleton & `/api/health/` | **Done** | `.venv` + Django `6.1.4` + `accounts.User` initial migrations + React/Vite/Tailwind shell |
+| **Phase 2** | Authentication & Personalized User Onboarding | **Done** | `SimpleJWT` rotation/blacklist, `UserProfile`, onboarding, `IsOwner` isolation; 10 backend + 2 frontend tests passing |
+| **Phase 3** | Codeforces Official Sync + Authorized Fallback Imports | Next | Modules B & C (`BasePlatformAdapter`, Codeforces API client, C++/CSV/manual import) |
 | **Phase 4** | Submission Dashboard & Verdict Analytics | Pending | Modules C & O |
 | **Phase 5** | C++ Static Analysis (Tree-sitter, Cppcheck, Clang SA, Rules) & Taxonomy | Pending | Modules D & E |
 | **Phase 6** | Mistake Fingerprinting & Persistent Personal Mistake Memory | Pending | Modules F & G (PoC Core) |
@@ -30,6 +30,11 @@
 
 ## Log Entries
 
+- **2026-12-17 (Phase 2):** Implemented authentication, onboarding, and personalized settings:
+  - Added `djangorestframework-simplejwt==5.5.1` with access/refresh rotation and server-side token blacklisting on logout.
+  - Added `UserProfile` (`accounts.0002_userprofile`) with preferred languages, experience level, learning/interview goals, daily targets, ranking weights, and opt-in privacy consent flags.
+  - Implemented `/api/auth/{register,login,refresh,logout,me}/`, `/api/profile/`, `/api/profile/onboarding/`, and `/api/profiles/<pk>/` with `IsOwner` isolation and `AuthRateThrottle`.
+  - Built React `AuthScreen`, `OnboardingWizard`, `SettingsView`, and session-aware `App` shell (`10` backend `pytest` tests and `2` frontend `vitest` tests passing; Vite production build verified).
 - **2026-12-17 (Phase 1):** Initialized backend & frontend foundation:
   - Created `.gitignore`, `.env.example`, and Python `3.14.0` virtual environment (`.venv`).
   - Configured Django `6.1.4` + DRF `3.18.3` with custom `accounts.User` model (`AUTH_USER_MODEL = "accounts.User"`) prior to initial migrations (`accounts.0001_initial`).

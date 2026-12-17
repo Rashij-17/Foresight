@@ -8,10 +8,10 @@
 
 ## Current Status
 
-**Phase 1 (Project Initialization & Health Check) is complete.**  
-- Backend: Django `6.1.4` + DRF `3.18.3` with custom `accounts.User` model migrated onto local SQLite and `GET /api/health/`.
-- Frontend: React + TypeScript + Vite + Tailwind v4 dark-first 9-section shell (with light mode toggle).
-- Next up: **Phase 2 (Authentication & Personalized User Onboarding)**.
+**Phase 2 (Authentication & Personalized User Onboarding) is complete.**  
+- Backend: JWT auth (`SimpleJWT` rotation + logout blacklisting), `UserProfile` onboarding & privacy settings, `AuthRateThrottle`, and `IsOwner` multi-tenant isolation.
+- Frontend: Login/Register screen, Learner Onboarding flow, personalized Overview summary, and Settings editor.
+- Next up: **Phase 3 (Codeforces Integration & Submission Ingestion)**.
 
 ---
 

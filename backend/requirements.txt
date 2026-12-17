@@ -1,6 +1,8 @@
-# Phase 1 Backend Dependencies (installed incrementally by phase)
+# Phase 1–2 Backend Dependencies (installed incrementally by phase)
 Django==6.1.4
 djangorestframework==3.18.3
+djangorestframework_simplejwt==5.5.1
+PyJWT==2.15.1
 django-cors-headers==4.9.0
 python-dotenv==1.2.4
 pytest==9.2.0

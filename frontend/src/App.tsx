@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  AlertTriangle,
   BookOpen,
   BrainCircuit,
   CalendarClock,
@@ -8,6 +9,7 @@ import {
   Compass,
   FileCode2,
   Link2,
+  LogOut,
   Map,
   Menu,
   MessageSquareCode,
@@ -17,9 +19,14 @@ import {
   ShieldCheck,
   Sun,
   X,
-  AlertTriangle,
 } from "lucide-react";
+import { fetchMe, logoutUser } from "./api/auth";
+import { clearStoredTokens, getStoredTokens } from "./api/client";
 import { fetchApiHealth, type HealthResponse } from "./api/health";
+import { AuthScreen } from "./components/AuthScreen";
+import { OnboardingWizard } from "./components/OnboardingWizard";
+import { SettingsView } from "./components/SettingsView";
+import type { AuthUser, UserProfile } from "./types/auth";
 import { NAV_ITEMS, type NavSectionId } from "./types/navigation";
 
 const ICON_MAP: Record<NavSectionId, typeof Activity> = {
@@ -39,6 +46,10 @@ export function App() {
   const [darkMode, setDarkMode] = useState<boolean>(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
+  const [sessionLoading, setSessionLoading] = useState<boolean>(true);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState<boolean>(true);
   const [healthError, setHealthError] = useState<string | null>(null);
@@ -51,6 +62,32 @@ export function App() {
       root.classList.remove("dark");
     }
   }, [darkMode]);
+
+  useEffect(() => {
+    let active = true;
+    async function restoreSession() {
+      const tokens = getStoredTokens();
+      if (!tokens) {
+        if (active) setSessionLoading(false);
+        return;
+      }
+      try {
+        const me = await fetchMe();
+        if (active) {
+          setUser(me.user);
+          setProfile(me.profile);
+        }
+      } catch {
+        clearStoredTokens();
+      } finally {
+        if (active) setSessionLoading(false);
+      }
+    }
+    void restoreSession();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const loadHealth = useCallback(async () => {
     const controller = new AbortController();
@@ -77,8 +114,55 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    void loadHealth();
-  }, [loadHealth]);
+    if (user?.onboarding_completed) {
+      void loadHealth();
+    }
+  }, [user?.onboarding_completed, loadHealth]);
+
+  async function handleLogout() {
+    await logoutUser();
+    setUser(null);
+    setProfile(null);
+    setActiveNav("overview");
+  }
+
+  if (sessionLoading) {
+    return (
+      <div
+        className="min-h-screen flex items-center justify-center text-sm"
+        style={{ backgroundColor: "var(--bg-canvas)", color: "var(--text-secondary)" }}
+      >
+        Restoring session...
+      </div>
+    );
+  }
+
+  if (!user || !profile) {
+    return (
+      <AuthScreen
+        darkMode={darkMode}
+        onToggleTheme={() => setDarkMode((prev) => !prev)}
+        onAuthenticated={(session) => {
+          setUser(session.user);
+          setProfile(session.profile);
+        }}
+      />
+    );
+  }
+
+  if (!user.onboarding_completed) {
+    return (
+      <OnboardingWizard
+        username={user.username}
+        initialProfile={profile}
+        onComplete={(updated) => {
+          setUser(updated.user);
+          setProfile(updated.profile);
+        }}
+        onLogout={() => void handleLogout()}
+      />
+    );
+  }
 
   const activeItem = NAV_ITEMS.find((item) => item.id === activeNav) ?? NAV_ITEMS[0];
 
@@ -87,7 +171,6 @@ export function App() {
       className="min-h-screen flex"
       style={{ backgroundColor: "var(--bg-canvas)", color: "var(--text-primary)" }}
     >
-      {/* Mobile Sidebar Backdrop */}
       {mobileMenuOpen && (
         <button
           type="button"
@@ -97,7 +180,6 @@ export function App() {
         />
       )}
 
-      {/* Sidebar Navigation */}
       <aside
         className={`fixed inset-y-0 left-0 z-30 w-64 transform transition-transform duration-150 lg:static lg:translate-x-0 flex flex-col border-r ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
@@ -163,11 +245,10 @@ export function App() {
             <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
             <span>Zero-Paid-API Core</span>
           </div>
-          <p>Phase 1 Foundation</p>
+          <p>Phase 2: Auth &amp; Profile</p>
         </div>
       </aside>
 
-      {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
         <header
           className="h-16 px-4 sm:px-6 flex items-center justify-between border-b"
@@ -194,26 +275,131 @@ export function App() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setDarkMode((prev) => !prev)}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors"
-            style={{
-              backgroundColor: "var(--bg-elevated)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
-            }}
-            aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
-          >
-            {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-            <span>{darkMode ? "Light" : "Dark"}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <span className="text-xs hidden md:inline" style={{ color: "var(--text-secondary)" }}>
+              {user.username}
+            </span>
+            <button
+              type="button"
+              onClick={() => setDarkMode((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: "var(--border-subtle)",
+                color: "var(--text-primary)",
+              }}
+              aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              <span>{darkMode ? "Light" : "Dark"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: "var(--border-subtle)",
+                color: "var(--text-primary)",
+              }}
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign out</span>
+            </button>
+          </div>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-6">
           {activeNav === "overview" ? (
             <>
-              {/* Live Backend Health Panel */}
+              <section
+                className="rounded-xl border p-5 space-y-4"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-semibold">Learner Profile Summary</h2>
+                    <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                      Active targets configured for <strong>{user.username}</strong>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav("settings")}
+                    className="px-3 py-1.5 rounded-lg border text-xs font-medium"
+                    style={{
+                      backgroundColor: "var(--bg-elevated)",
+                      borderColor: "var(--border-subtle)",
+                    }}
+                  >
+                    Edit Preferences
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div
+                    className="rounded-lg border p-3"
+                    style={{
+                      backgroundColor: "var(--bg-elevated)",
+                      borderColor: "var(--border-subtle)",
+                    }}
+                  >
+                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                      Languages
+                    </p>
+                    <p className="mt-1 text-sm font-semibold uppercase">
+                      {profile.preferred_languages.join(", ")}
+                    </p>
+                  </div>
+                  <div
+                    className="rounded-lg border p-3"
+                    style={{
+                      backgroundColor: "var(--bg-elevated)",
+                      borderColor: "var(--border-subtle)",
+                    }}
+                  >
+                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                      Experience
+                    </p>
+                    <p className="mt-1 text-sm font-semibold capitalize">
+                      {profile.experience_level}
+                    </p>
+                  </div>
+                  <div
+                    className="rounded-lg border p-3"
+                    style={{
+                      backgroundColor: "var(--bg-elevated)",
+                      borderColor: "var(--border-subtle)",
+                    }}
+                  >
+                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                      Daily Target
+                    </p>
+                    <p className="mt-1 text-sm font-semibold">
+                      {profile.daily_practice_target_minutes} min / {profile.daily_problem_target}{" "}
+                      problems
+                    </p>
+                  </div>
+                  <div
+                    className="rounded-lg border p-3"
+                    style={{
+                      backgroundColor: "var(--bg-elevated)",
+                      borderColor: "var(--border-subtle)",
+                    }}
+                  >
+                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                      Primary Focus
+                    </p>
+                    <p className="mt-1 text-sm font-semibold capitalize">
+                      {profile.learning_goal.replace(/_/g, " ")}
+                    </p>
+                  </div>
+                </div>
+              </section>
+
               <section
                 className="rounded-xl border p-5 space-y-4"
                 style={{
@@ -225,7 +411,7 @@ export function App() {
                   <div>
                     <h2 className="text-sm font-semibold">Backend Health Status</h2>
                     <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                      Live verification of Django REST API &amp; SQLite database connectivity (
+                      Live verification of Django REST API &amp; SQLite connectivity (
                       <code>GET /api/health/</code>)
                     </p>
                   </div>
@@ -242,20 +428,13 @@ export function App() {
                   </button>
                 </div>
 
-                {healthLoading && !health && !healthError && (
-                  <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                    Checking backend service...
-                  </p>
-                )}
-
                 {healthError && (
                   <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 flex items-start gap-2.5 text-sm">
                     <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                     <div>
                       <p className="font-medium text-amber-300">Backend Unreachable</p>
                       <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
-                        {healthError}. Start the Django server with{" "}
-                        <code>python manage.py runserver</code> inside <code>backend/</code>.
+                        {healthError}.
                       </p>
                     </div>
                   </div>
@@ -325,9 +504,8 @@ export function App() {
                 )}
               </section>
 
-              {/* Honest Phase 1 Architecture Summary */}
               <section
-                className="rounded-xl border p-5 space-y-3"
+                className="rounded-xl border p-5 space-y-2"
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-subtle)",
@@ -335,16 +513,20 @@ export function App() {
               >
                 <div className="flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-indigo-400" />
-                  <h2 className="text-sm font-semibold">Phase 1 Workspace Initialized</h2>
+                  <h2 className="text-sm font-semibold">Next Up: Submission Ingestion (Phase 3)</h2>
                 </div>
                 <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                  No synthetic submissions or placeholder charts are displayed here. Analytics,
-                  mistake recurrence trends, and problem recommendations populate only after real
-                  authentication (Phase 2), Codeforces/manual ingestion (Phase 3), and C++ static
-                  analysis (Phase 5) are implemented.
+                  No synthetic submissions or placeholder charts are shown here. Next, Phase 3 adds
+                  Codeforces official API sync and C++ / CSV / manual submission imports.
                 </p>
               </section>
             </>
+          ) : activeNav === "settings" ? (
+            <SettingsView
+              user={user}
+              profile={profile}
+              onProfileUpdated={(updated) => setProfile(updated)}
+            />
           ) : (
             <section
               className="rounded-xl border p-6 space-y-3"
