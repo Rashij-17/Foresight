@@ -31,6 +31,7 @@ import { SettingsView } from "./components/SettingsView";
 import { SubmissionsView } from "./components/SubmissionsView";
 import type { AuthUser, UserProfile } from "./types/auth";
 import { NAV_ITEMS, type NavSectionId } from "./types/navigation";
+import type { PlatformId } from "./types/submissions";
 
 const ICON_MAP: Record<NavSectionId, typeof Activity> = {
   overview: Activity,
@@ -56,6 +57,8 @@ export function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState<boolean>(true);
   const [healthError, setHealthError] = useState<string | null>(null);
+  const [importerPlatform, setImporterPlatform] = useState<PlatformId | undefined>(undefined);
+  const [openImporterOnNav, setOpenImporterOnNav] = useState<boolean>(false);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -529,9 +532,18 @@ export function App() {
               </section>
             </>
           ) : activeNav === "submissions" ? (
-            <SubmissionsView />
+            <SubmissionsView
+              initialPlatform={importerPlatform}
+              autoOpenImporter={openImporterOnNav}
+            />
           ) : activeNav === "integrations" ? (
-            <IntegrationsView />
+            <IntegrationsView
+              onAddSubmissionForPlatform={(targetPlatform) => {
+                setImporterPlatform(targetPlatform);
+                setOpenImporterOnNav(true);
+                setActiveNav("submissions");
+              }}
+            />
           ) : activeNav === "settings" ? (
             <SettingsView
               user={user}

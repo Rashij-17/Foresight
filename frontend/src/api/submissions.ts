@@ -81,3 +81,28 @@ export async function importCsvText(csvText: string): Promise<BatchImportSummary
     body: JSON.stringify({ csv_text: csvText }),
   });
 }
+
+export async function importCsvFile(file: File): Promise<BatchImportSummary> {
+  const tokens = getStoredTokens();
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch(`${API_BASE}/api/submissions/import-csv/`, {
+    method: "POST",
+    headers: tokens?.access ? { Authorization: `Bearer ${tokens.access}` } : {},
+    body: fd,
+  });
+  const payload = await res.json();
+  if (!res.ok) {
+    throw new Error(payload.detail ?? "CSV file import failed.");
+  }
+  return payload as BatchImportSummary;
+}
+
+export async function importJsonSubmissions(
+  submissions: unknown[]
+): Promise<BatchImportSummary> {
+  return apiRequest<BatchImportSummary>("/api/submissions/import-json/", {
+    method: "POST",
+    body: JSON.stringify({ submissions }),
+  });
+}

@@ -34,7 +34,15 @@ function formatOptionalMetric(value: number | null, unit: string): string {
   return `${value} ${unit}`.trim();
 }
 
-export function SubmissionsView() {
+interface SubmissionsViewProps {
+  initialPlatform?: PlatformId;
+  autoOpenImporter?: boolean;
+}
+
+export function SubmissionsView({
+  initialPlatform,
+  autoOpenImporter = false,
+}: SubmissionsViewProps) {
   const [items, setItems] = useState<SubmissionItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -46,9 +54,9 @@ export function SubmissionsView() {
   const [platformFilter, setPlatformFilter] = useState("");
 
   // Importer toggle & form
-  const [showImporter, setShowImporter] = useState(false);
+  const [showImporter, setShowImporter] = useState(autoOpenImporter);
   const [problemUrl, setProblemUrl] = useState("");
-  const [platform, setPlatform] = useState<PlatformId>("codeforces");
+  const [platform, setPlatform] = useState<PlatformId>(initialPlatform ?? "codeforces");
   const [externalId, setExternalId] = useState("");
   const [title, setTitle] = useState("");
   const [difficulty, setDifficulty] = useState("");
@@ -88,6 +96,15 @@ export function SubmissionsView() {
   useEffect(() => {
     void loadSubmissions();
   }, [loadSubmissions]);
+
+  useEffect(() => {
+    if (initialPlatform) {
+      setPlatform(initialPlatform);
+    }
+    if (autoOpenImporter) {
+      setShowImporter(true);
+    }
+  }, [initialPlatform, autoOpenImporter]);
 
   async function handleUrlParse() {
     if (!problemUrl.trim()) return;

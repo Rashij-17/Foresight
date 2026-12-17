@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
+  ExternalLink,
+  FilePlus2,
   KeyRound,
   Link2,
   RefreshCw,
@@ -14,7 +16,7 @@ import {
   listPlatformAccounts,
   syncPlatformAccount,
 } from "../api/platforms";
-import { importCsvText } from "../api/submissions";
+import { importCsvFile, importCsvText } from "../api/submissions";
 import type {
   BatchImportSummary,
   PlatformAccount,
@@ -25,14 +27,41 @@ import type {
 const PLATFORM_LABELS: Record<PlatformId, string> = {
   codeforces: "Codeforces (Official REST API)",
   leetcode: "LeetCode (Authorized Manual / CSV Import)",
+  geeksforgeeks: "GeeksforGeeks (Authorized Manual / CSV Import)",
   atcoder: "AtCoder (Manual / CSV Import)",
   codechef: "CodeChef (Manual / CSV Import)",
-  geeksforgeeks: "GeeksforGeeks (Manual / CSV Import)",
   hackerrank: "HackerRank (Manual / CSV Import)",
   other: "Other Platform",
 };
 
-export function IntegrationsView() {
+function getProfileUrl(platform: PlatformId, handle: string): string | null {
+  switch (platform) {
+    case "codeforces":
+      return `https://codeforces.com/profile/${handle}`;
+    case "leetcode":
+      return `https://leetcode.com/u/${handle}/`;
+    case "geeksforgeeks":
+      return `https://www.geeksforgeeks.org/user/${handle}/`;
+    case "atcoder":
+      return `https://atcoder.jp/users/${handle}`;
+    case "codechef":
+      return `https://www.codechef.com/users/${handle}`;
+    case "hackerrank":
+      return `https://www.hackerrank.com/profile/${handle}`;
+    default:
+      return null;
+  }
+}
+
+const SAMPLE_MULTIPLATFORM_CSV = `platform,problem_id,problem_title,difficulty,tags,language,verdict,runtime_ms,memory_kb,passed_test_count,submitted_at
+leetcode,two-sum,Two Sum,1000,"arrays,hashing",cpp,AC,4,10240,57,2026-12-17T10:00:00Z
+geeksforgeeks,kadanes-algorithm-1587115620,Kadane's Algorithm,1200,"arrays,dp",cpp,WA,,,101,2026-12-17T10:15:00Z`;
+
+interface IntegrationsViewProps {
+  onAddSubmissionForPlatform?: (platform: PlatformId) => void;
+}
+
+export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsViewProps) {
   const [accounts, setAccounts] = useState<PlatformAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +80,7 @@ export function IntegrationsView() {
 
   // CSV bulk import state
   const [csvText, setCsvText] = useState("");
+  const [csvFile, setCsvFile] = useState<File | null>(null);
   const [importingCsv, setImportingCsv] = useState(false);
   const [csvSummary, setCsvSummary] = useState<BatchImportSummary | null>(null);
 
@@ -127,15 +157,16 @@ export function IntegrationsView() {
 
   async function handleCsvImport(event: FormEvent) {
     event.preventDefault();
-    if (!csvText.trim()) return;
+    if (!csvFile && !csvText.trim()) return;
     setImportingCsv(true);
     setError(null);
     setCsvSummary(null);
     try {
-      const res = await importCsvText(csvText);
+      const res = csvFile ? await importCsvFile(csvFile) : await importCsvText(csvText);
       setCsvSummary(res);
       if (res.created_count > 0) {
         setCsvText("");
+        setCsvFile(null);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "CSV import failed.");
@@ -218,7 +249,7 @@ export function IntegrationsView() {
                 id="plat-handle"
                 type="text"
                 required
-                placeholder="e.g. rashijohari89 (or Codeforces profile URL)"
+                placeholder="e.g. username or full profile URL (CF / LeetCode / GfG)"
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
                 className="w-full rounded-lg border px-3 py-2 text-sm"
@@ -229,6 +260,22 @@ export function IntegrationsView() {
               />
             </div>
           </div>
+
+          {platform !== "codeforces" && (
+            <p
+              className="text-xs rounded-lg border p-3"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: "var(--border-subtle)",
+                color: "var(--text-secondary)",
+              }}
+            >
+              <strong>{PLATFORM_LABELS[platform]}:</strong> This platform does not provide an
+              official public submission/source API. Linking your handle tracks your profile cleanly,
+              and you can import submissions via URL/file paste or CSV without sharing passwords or
+              browser cookies.
+            </p>
+          )}
 
           {platform === "codeforces" && (
             <div
@@ -326,71 +373,102 @@ export function IntegrationsView() {
           </p>
         ) : (
           <div className="space-y-3">
-            {accounts.map((acc) => (
-              <div
-                key={acc.id}
-                className="rounded-lg border p-3.5 flex flex-wrap items-center justify-between gap-3"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold uppercase text-indigo-400">
-                      {acc.platform}
-                    </span>
-                    <span className="text-sm font-medium">{acc.handle}</span>
-                    {acc.has_api_credentials && (
-                      <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">
-                        <KeyRound className="w-3 h-3" />
-                        Authorized Sources
+            {accounts.map((acc) => {
+              const profileUrl = getProfileUrl(acc.platform, acc.handle);
+              return (
+                <div
+                  key={acc.id}
+                  className="rounded-lg border p-3.5 flex flex-wrap items-center justify-between gap-3"
+                  style={{
+                    backgroundColor: "var(--bg-elevated)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold uppercase text-indigo-400">
+                        {acc.platform}
                       </span>
-                    )}
+                      <span className="text-sm font-medium">{acc.handle}</span>
+                      {profileUrl && (
+                        <a
+                          href={profileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] text-indigo-400 hover:underline"
+                        >
+                          <span>Profile</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                      {acc.has_api_credentials && (
+                        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">
+                          <KeyRound className="w-3 h-3" />
+                          Authorized Sources
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                      Status:{" "}
+                      <span className="uppercase">
+                        {acc.sync_status === "idle"
+                          ? "Ready — click Sync Codeforces"
+                          : acc.sync_status === "manual_only"
+                            ? "Linked (Manual / CSV Import — no official public API)"
+                            : acc.sync_status}
+                      </span>
+                      {acc.profile_metadata?.rating != null &&
+                        ` • Rating: ${acc.profile_metadata.rating} (${acc.profile_metadata.rank ?? ""})`}
+                      {acc.last_error && ` • Error: ${acc.last_error}`}
+                    </p>
                   </div>
-                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                    Status:{" "}
-                    <span className="uppercase">
-                      {acc.sync_status === "idle"
-                        ? "Ready — click Sync Codeforces"
-                        : acc.sync_status}
-                    </span>
-                    {acc.profile_metadata?.rating != null &&
-                      ` • Rating: ${acc.profile_metadata.rating} (${acc.profile_metadata.rank ?? ""})`}
-                    {acc.last_error && ` • Error: ${acc.last_error}`}
-                  </p>
-                </div>
 
-                <div className="flex items-center gap-2">
-                  {acc.platform === "codeforces" && (
+                  <div className="flex items-center gap-2">
+                    {acc.platform === "codeforces" ? (
+                      <button
+                        type="button"
+                        disabled={syncingId === acc.id}
+                        onClick={() => void handleSync(acc)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white disabled:opacity-60"
+                        style={{ backgroundColor: "var(--accent-primary)" }}
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${syncingId === acc.id ? "animate-spin" : ""}`}
+                        />
+                        <span>{syncingId === acc.id ? "Syncing..." : "Sync Codeforces"}</span>
+                      </button>
+                    ) : (
+                      onAddSubmissionForPlatform && (
+                        <button
+                          type="button"
+                          onClick={() => onAddSubmissionForPlatform(acc.platform)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium"
+                          style={{
+                            backgroundColor: "var(--bg-surface)",
+                            borderColor: "var(--border-subtle)",
+                          }}
+                        >
+                          <FilePlus2 className="w-3.5 h-3.5 text-indigo-400" />
+                          <span>Add Submission</span>
+                        </button>
+                      )
+                    )}
                     <button
                       type="button"
-                      disabled={syncingId === acc.id}
-                      onClick={() => void handleSync(acc)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white disabled:opacity-60"
-                      style={{ backgroundColor: "var(--accent-primary)" }}
+                      onClick={() => void handleDelete(acc.id)}
+                      aria-label={`Disconnect ${acc.handle}`}
+                      className="p-1.5 rounded-lg border text-xs"
+                      style={{
+                        borderColor: "var(--border-subtle)",
+                        color: "var(--text-secondary)",
+                      }}
                     >
-                      <RefreshCw
-                        className={`w-3.5 h-3.5 ${syncingId === acc.id ? "animate-spin" : ""}`}
-                      />
-                      <span>{syncingId === acc.id ? "Syncing..." : "Sync Codeforces"}</span>
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(acc.id)}
-                    aria-label={`Disconnect ${acc.handle}`}
-                    className="p-1.5 rounded-lg border text-xs"
-                    style={{
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--text-secondary)",
-                    }}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -414,20 +492,44 @@ export function IntegrationsView() {
         </div>
 
         <form onSubmit={(e) => void handleCsvImport(e)} className="space-y-3">
-          <textarea
-            rows={4}
-            value={csvText}
-            onChange={(e) => setCsvText(e.target.value)}
-            placeholder="platform,problem_id,problem_title,difficulty,tags,language,verdict,runtime_ms,memory_kb,passed_test_count,submitted_at"
-            className="w-full rounded-lg border p-3 text-xs font-mono"
-            style={{
-              backgroundColor: "var(--bg-elevated)",
-              borderColor: "var(--border-subtle)",
-            }}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(e) => setCsvFile(e.target.files?.[0] ?? null)}
+              className="text-xs"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setCsvFile(null);
+                setCsvText(SAMPLE_MULTIPLATFORM_CSV);
+              }}
+              className="px-2.5 py-1 rounded border text-xs"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: "var(--border-subtle)",
+              }}
+            >
+              Load Sample LeetCode / GfG CSV
+            </button>
+          </div>
+          {!csvFile && (
+            <textarea
+              rows={4}
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+              placeholder="platform,problem_id,problem_title,difficulty,tags,language,verdict,runtime_ms,memory_kb,passed_test_count,submitted_at"
+              className="w-full rounded-lg border p-3 text-xs font-mono"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: "var(--border-subtle)",
+              }}
+            />
+          )}
           <button
             type="submit"
-            disabled={importingCsv || !csvText.trim()}
+            disabled={importingCsv || (!csvFile && !csvText.trim())}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium text-white disabled:opacity-60"
             style={{ backgroundColor: "var(--accent-primary)" }}
           >

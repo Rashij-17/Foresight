@@ -252,6 +252,40 @@ def test_handle_normalizes_codeforces_profile_url():
     assert res.status_code == 201
     assert res.json()["handle"] == "rashijohari89"
 
+    lc = client.post(
+        "/api/platforms/accounts/",
+        {
+            "platform": "leetcode",
+            "handle": "https://leetcode.com/u/rashij_lc/",
+        },
+        format="json",
+    )
+    assert lc.status_code == 201
+    assert lc.json()["handle"] == "rashij_lc"
+    assert lc.json()["sync_status"] == "manual_only"
+
+    gfg = client.post(
+        "/api/platforms/accounts/",
+        {
+            "platform": "geeksforgeeks",
+            "handle": "https://www.geeksforgeeks.org/user/rashij_gfg/",
+        },
+        format="json",
+    )
+    assert gfg.status_code == 201
+    assert gfg.json()["handle"] == "rashij_gfg"
+    assert gfg.json()["sync_status"] == "manual_only"
+
+    bad_lc = client.post(
+        "/api/platforms/accounts/",
+        {
+            "platform": "leetcode",
+            "handle": "https://leetcode.com/problems/two-sum/",
+        },
+        format="json",
+    )
+    assert bad_lc.status_code == 400
+
     bad = client.post(
         "/api/platforms/accounts/",
         {

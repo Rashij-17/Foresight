@@ -7,10 +7,49 @@ from rest_framework import serializers
 from .crypto import encrypt_secret
 from .models import PlatformAccount, PlatformChoice, Problem
 
-_CF_PROFILE_URL_RE = re.compile(
-    r"^(?:https?://)?(?:www\.)?codeforces\.com/profile/([^/?#]+)",
-    re.IGNORECASE,
-)
+_PROFILE_URL_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    (
+        "codeforces",
+        re.compile(r"^(?:https?://)?(?:www\.)?codeforces\.com/profile/([^/?#]+)", re.IGNORECASE),
+    ),
+    (
+        "leetcode",
+        re.compile(r"^(?:https?://)?(?:www\.)?leetcode\.com/(?:u/)?([^/?#]+)", re.IGNORECASE),
+    ),
+    (
+        "geeksforgeeks",
+        re.compile(
+            r"^(?:https?://)?(?:www\.|auth\.)?geeksforgeeks\.org/user/([^/?#]+)",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "atcoder",
+        re.compile(r"^(?:https?://)?(?:www\.)?atcoder\.jp/users/([^/?#]+)", re.IGNORECASE),
+    ),
+    (
+        "codechef",
+        re.compile(r"^(?:https?://)?(?:www\.)?codechef\.com/users/([^/?#]+)", re.IGNORECASE),
+    ),
+    (
+        "hackerrank",
+        re.compile(
+            r"^(?:https?://)?(?:www\.)?hackerrank\.com/(?:profile/)?([^/?#]+)",
+            re.IGNORECASE,
+        ),
+    ),
+]
+
+_LEETCODE_RESERVED_SLUGS = {
+    "problems",
+    "problemset",
+    "contest",
+    "explore",
+    "discuss",
+    "studyplan",
+    "interview",
+    "u",
+}
 
 
 class ProblemSerializer(serializers.ModelSerializer):
@@ -73,11 +112,18 @@ class PlatformAccountSerializer(serializers.ModelSerializer):
 
     def validate_handle(self, value: str) -> str:
         clean = value.strip().rstrip("/")
-        if match := _CF_PROFILE_URL_RE.match(clean):
-            clean = match.group(1).strip()
+        for expected_platform, pattern in _PROFILE_URL_PATTERNS:
+            if match := pattern.match(clean):
+                extracted = match.group(1).strip()
+                if expected_platform == "leetcode" and extracted.lower() in _LEETCODE_RESERVED_SLUGS:
+                    raise serializers.ValidationError(
+                        "Enter a LeetCode profile URL (e.g. https://leetcode.com/u/username/) or username."
+                    )
+                clean = extracted
+                break
         if not clean or "://" in clean or "/" in clean:
             raise serializers.ValidationError(
-                "Enter your username/handle only (e.g. rashijohari89), not a full URL."
+                "Enter your username/handle only (or a valid profile URL), e.g. rashijohari89."
             )
         return clean
 
