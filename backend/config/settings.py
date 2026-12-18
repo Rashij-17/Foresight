@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "submissions",
     "analysis",
     "knowledge",
+    "recommendations",
 ]
 
 MIDDLEWARE = [

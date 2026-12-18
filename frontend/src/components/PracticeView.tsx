@@ -7,6 +7,7 @@ import type { ConceptMasteryItem } from "../types/knowledge";
 import type { SyncCaptureResponse } from "../types/submissions";
 import { getCategoryCoach } from "./mistakeCoachMeta";
 import { PracticeWorkspacePanel } from "./PracticeWorkspacePanel";
+import { RecommendationsSection } from "./RecommendationsSection";
 
 interface PracticeViewProps {
   onOpenSubmissions: (submissionId?: number) => void;
@@ -122,6 +123,9 @@ export function PracticeView({ onOpenSubmissions, onOpenKnowledgeMap }: Practice
           <span>{error}</span>
         </div>
       )}
+
+      {/* Personalized Zero-LLM Problem Recommendations (Phase 8) */}
+      <RecommendationsSection />
 
       {/* Active Revision Queue + Weak Topics Split */}
       <section className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-10">

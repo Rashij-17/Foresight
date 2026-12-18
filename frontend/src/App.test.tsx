@@ -1046,4 +1046,108 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
       expect(screen.getByText(/Arrays & Prefix Techniques: 77% \(PROFICIENT\)/i)).toBeInTheDocument();
     });
   });
+
+  it("renders Phase 8 zero-LLM recommendations and supports dismiss feedback", async () => {
+    localStorage.setItem("foresight_access_token", "fake-access");
+    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+
+    const sampleRec = {
+      id: 42,
+      problem: {
+        id: 77,
+        platform: "leetcode",
+        external_id: "koko-eating-bananas",
+        title: "Koko Eating Bananas",
+        canonical_url: "https://leetcode.com/problems/koko-eating-bananas/",
+        difficulty_label: "medium",
+        difficulty_numeric: 1400,
+        constraints_summary: "",
+        raw_tags: ["arrays", "binary search"],
+        solved_count: null,
+      },
+      score: 0.78,
+      score_breakdown: {
+        mistake_match: 0.9,
+        weakness_urgency: 0.8,
+        difficulty_fit: 0.85,
+        content_sim: 0.7,
+        revision_priority: 0.75,
+        recency_penalty: 0.0,
+        prerequisite_boost: 0.0,
+        target_difficulty: 1350,
+        weighted_total: 0.78,
+      },
+      target_concepts: ["arrays", "binary-search"],
+      matched_fingerprint_ids: [11],
+      prerequisite_redirect_from: "",
+      reason: "Targets your recurring Boundary Conditions pattern (3x across 2 problem(s)); matches your target difficulty zone (~1350) at 1400.",
+      status: "pending",
+      generated_at: "2026-12-18T12:00:00Z",
+      created_at: "2026-12-18T12:00:00Z",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me/")) {
+        return Promise.resolve(
+          jsonResponse({
+            user: {
+              id: 1,
+              username: "rashij",
+              email: "rashijohari17@gmail.com",
+              onboarding_completed: true,
+              date_joined: "2026-12-17T18:00:00Z",
+            },
+            profile: SAMPLE_PROFILE,
+          })
+        );
+      }
+      if (url.includes("/api/health/")) {
+        return Promise.resolve(
+          jsonResponse({
+            status: "ok",
+            service: "foresight-api",
+            database: "ok",
+            phase: 8,
+            ai_mode: "deterministic_core",
+          })
+        );
+      }
+      if (url.includes("/api/submissions/analytics/")) {
+        return Promise.resolve(jsonResponse(EMPTY_ANALYTICS));
+      }
+      if (url.includes("/api/recommendations/42/feedback/") && init?.method === "PATCH") {
+        return Promise.resolve(jsonResponse({ ...sampleRec, status: "dismissed" }));
+      }
+      if (url.includes("/api/recommendations/")) {
+        return Promise.resolve(
+          jsonResponse({
+            count: 1,
+            formula: "w1*MistakeMatch + w2*WeaknessUrgency + w3*DifficultyFit + w4*ContentSim + w5*RevisionPriority - w6*RecencyPenalty",
+            ranking_weights: SAMPLE_PROFILE.ranking_weights,
+            summary: { pending: 1, accepted: 0, completed: 0, dismissed: 0 },
+            results: [sampleRec],
+          })
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("Phase 8")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Practice" }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Personalized Problem Recommendations")).toBeInTheDocument();
+      expect(screen.getByText("Koko Eating Bananas")).toBeInTheDocument();
+      expect(screen.getByText(/Boundary Conditions pattern/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss Koko Eating Bananas" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
+    });
+  });
 });

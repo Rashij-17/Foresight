@@ -1,6 +1,6 @@
 # Foresight — Progress Log
 
-**Current Phase:** Phase 7 — Knowledge Mapping & Proficiency Estimation (**Complete**) → Ready for **Phase 8: Personalized Recommendation Engine (Zero-LLM)**
+**Current Phase:** Phase 8 — Personalized Recommendation Engine (Zero-LLM) (**Complete**) → Ready for **Phase 9: Intelligent Revision Scheduler**
 
 ---
 
@@ -16,8 +16,8 @@
 | **Phase 5** | C++ Static Analysis (Tree-sitter, Cppcheck, Clang SA, Rules) & Taxonomy | **Done** | `tree-sitter-cpp`, isolated Cppcheck/Clang SA runners, 12 DSA rules, 6 epistemic layers, Mistake Intelligence UI; 31 backend + 5 frontend tests passing |
 | **Phase 6** | Mistake Fingerprinting & Persistent Personal Mistake Memory | **Done** | `MistakeFingerprint`, `MistakeHistorySnapshot`, canonical AST tokens, cosine similarity (`>= 0.82`), anti-premature-resolution lifecycle; 36 backend + 8 frontend tests passing |
 | **Phase 7** | Knowledge Mapping & Proficiency Estimation | **Done** | `knowledge` app (18 concepts, prerequisite DAG, Bayesian smoothing, `C_c` confidence, conceptual vs implementation weakness typology); 39 backend + 9 frontend tests passing |
-| **Phase 8** | Personalized Recommendation Engine (Zero-LLM) | Next | Module I |
-| **Phase 9** | Intelligent Revision Scheduler | Pending | Module J |
+| **Phase 8** | Personalized Recommendation Engine (Zero-LLM) | **Done** | `recommendations` app (24 metadata-only starter problems, prerequisite DAG boost, cosine similarity, Gaussian difficulty fit, heapq diversification, feedback API) + `RecommendationsSection` UI; 43 backend + 10 frontend tests passing |
+| **Phase 9** | Intelligent Revision Scheduler | Next | Module J |
 | **Phase 10** | Custom Deterministic Foresight Intelligence Agent | Pending | Module L (Full Zero-Cost MVP) |
 | **Phase 11** | Optional Local AI Mentor (Ollama `Qwen2.5-Coder`) | Post-MVP | Module M |
 | **Phase 12** | Custom Trained ML Mistake Classification Model | Post-MVP | Module N |
@@ -29,6 +29,11 @@
 ---
 
 ## Log Entries
+
+- **2026-12-18 (Phase 8):** Implemented Zero-LLM Personalized Recommendation Engine (Module I):
+  - Added `recommendations` Django app (`RecommendationItem`, `recommendations.0001_initial`) with weighted composite scoring (`w1*MistakeMatch + w2*WeaknessUrgency + w3*DifficultyFit + w4*ContentSim + w5*RevisionPriority - w6*RecencyPenalty`), `heapq` ranking + primary-concept diversification, prerequisite DAG boosting (`CONCEPTUAL_WEAKNESS` + prerequisite `< 55`), cosine similarity, and deterministic template explanations.
+  - Seeded 24 metadata-only canonical starter problems across all 18 concepts (`backend/recommendations/catalog.py`) with real public URLs, difficulty bands, and normalized tags (zero scraped problem statements).
+  - Exposed `GET /api/recommendations/`, `POST /api/recommendations/refresh/`, and `PATCH /api/recommendations/<id>/feedback/`, bumped `/api/health/` to `phase: 8`, and added `RecommendationsSection` inside `PracticeView` (`43` backend `pytest` tests and `10` frontend `vitest` tests passing).
 
 - **2026-12-18 (Phase 7):** Implemented Dynamic Knowledge Mapping & Proficiency Estimation:
   - Added `knowledge` Django app (`Concept`, `ConceptPrerequisite`, `ProblemConcept`, `UserConceptMastery`, `knowledge.0001_initial`) seeding all 18 canonical DSA concepts across Tiers 1–4, 21 prerequisite DAG edges, and deterministic platform tag aliases.
