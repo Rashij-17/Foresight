@@ -1,6 +1,6 @@
 # Foresight — Progress Log
 
-**Current Phase:** Phase 8 — Personalized Recommendation Engine (Zero-LLM) (**Complete**) → Ready for **Phase 9: Intelligent Revision Scheduler**
+**Current Phase:** Phase 9 — Intelligent Revision Scheduler (**Complete**) → Ready for **Phase 10: Custom Deterministic Foresight Intelligence Agent (Full Zero-Cost MVP)**
 
 ---
 
@@ -17,8 +17,8 @@
 | **Phase 6** | Mistake Fingerprinting & Persistent Personal Mistake Memory | **Done** | `MistakeFingerprint`, `MistakeHistorySnapshot`, canonical AST tokens, cosine similarity (`>= 0.82`), anti-premature-resolution lifecycle; 36 backend + 8 frontend tests passing |
 | **Phase 7** | Knowledge Mapping & Proficiency Estimation | **Done** | `knowledge` app (18 concepts, prerequisite DAG, Bayesian smoothing, `C_c` confidence, conceptual vs implementation weakness typology); 39 backend + 9 frontend tests passing |
 | **Phase 8** | Personalized Recommendation Engine (Zero-LLM) | **Done** | `recommendations` app (24 metadata-only starter problems, prerequisite DAG boost, cosine similarity, Gaussian difficulty fit, heapq diversification, feedback API) + `RecommendationsSection` UI; 43 backend + 10 frontend tests passing |
-| **Phase 9** | Intelligent Revision Scheduler | Next | Module J |
-| **Phase 10** | Custom Deterministic Foresight Intelligence Agent | Pending | Module L (Full Zero-Cost MVP) |
+| **Phase 9** | Intelligent Revision Scheduler | **Done** | `revision` app (SM-2 intervals `1→3→7→14→30`, 3 auto triggers, FSRS-ready columns) + `RevisionQueueSection` UI; 46 backend + 11 frontend tests passing |
+| **Phase 10** | Custom Deterministic Foresight Intelligence Agent | Next | Module L (Full Zero-Cost MVP) |
 | **Phase 11** | Optional Local AI Mentor (Ollama `Qwen2.5-Coder`) | Post-MVP | Module M |
 | **Phase 12** | Custom Trained ML Mistake Classification Model | Post-MVP | Module N |
 | **Phase 13** | Predictive Mistake Prevention (Contest-Gated) | Post-MVP | Module K |
@@ -29,6 +29,11 @@
 ---
 
 ## Log Entries
+
+- **2026-12-18 (Phase 9):** Implemented Intelligent Spaced Revision Scheduler (Module J):
+  - Added `revision` Django app (`RevisionItem`, `revision.0001_initial`) with reserved nullable `fsrs_stability` / `fsrs_difficulty` columns for seamless future `py-fsrs` upgrade.
+  - Built `backend/revision/scheduler.py` auto-triggering items for failed problems (> 24h without AC or AC after >= 3 attempts), recurring/under-revision mistake fingerprints, and decaying weak concepts (> 21 days idle, proficiency < 70), using SM-2-inspired intervals (`1 → 3 → 7 → 14 → 30`) and ease clamping `[1.3, 2.8]`.
+  - Exposed `GET /api/revision/`, `POST /api/revision/sync/`, `POST /api/revision/<id>/review/`, and `POST /api/revision/<id>/snooze/`, bumped `/api/health/` to `phase: 9`, and built `RevisionQueueSection` inside `PracticeView` (`46` backend `pytest` tests and `11` frontend `vitest` tests passing).
 
 - **2026-12-18 (Phase 8):** Implemented Zero-LLM Personalized Recommendation Engine (Module I):
   - Added `recommendations` Django app (`RecommendationItem`, `recommendations.0001_initial`) with weighted composite scoring (`w1*MistakeMatch + w2*WeaknessUrgency + w3*DifficultyFit + w4*ContentSim + w5*RevisionPriority - w6*RecencyPenalty`), `heapq` ranking + primary-concept diversification, prerequisite DAG boosting (`CONCEPTUAL_WEAKNESS` + prerequisite `< 55`), cosine similarity, and deterministic template explanations.

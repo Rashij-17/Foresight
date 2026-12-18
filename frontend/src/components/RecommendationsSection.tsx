@@ -251,7 +251,7 @@ export function RecommendationsSection() {
             <div key={slot} className="fs-skeleton h-20 w-full" />
           ))}
         </div>
-      ) : !data || data.results.length === 0 ? (
+      ) : !data || !Array.isArray(data.results) || data.results.length === 0 ? (
         <div className="py-8 fs-rule-bottom space-y-2">
           <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
             No recommendations match this filter right now. Try clearing filters or refreshing the

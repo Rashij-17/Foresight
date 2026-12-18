@@ -8,6 +8,7 @@ import type { SyncCaptureResponse } from "../types/submissions";
 import { getCategoryCoach } from "./mistakeCoachMeta";
 import { PracticeWorkspacePanel } from "./PracticeWorkspacePanel";
 import { RecommendationsSection } from "./RecommendationsSection";
+import { RevisionQueueSection } from "./RevisionQueueSection";
 
 interface PracticeViewProps {
   onOpenSubmissions: (submissionId?: number) => void;
@@ -126,6 +127,9 @@ export function PracticeView({ onOpenSubmissions, onOpenKnowledgeMap }: Practice
 
       {/* Personalized Zero-LLM Problem Recommendations (Phase 8) */}
       <RecommendationsSection />
+
+      {/* SM-2 Spaced Repetition Revision Queue (Phase 9) */}
+      <RevisionQueueSection />
 
       {/* Active Revision Queue + Weak Topics Split */}
       <section className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-10">

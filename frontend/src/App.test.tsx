@@ -1150,4 +1150,104 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
       expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
     });
   });
+
+  it("renders Phase 9 SM-2 spaced revision queue and records clean review", async () => {
+    localStorage.setItem("foresight_access_token", "fake-access");
+    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+
+    const sampleRevItem = {
+      id: 91,
+      trigger_type: "failed_problem",
+      item_key: "problem:77",
+      title: "Binary Search Lower Bound",
+      reason: "Last attempt ended in WA over 24h ago with no accepted solve yet.",
+      problem: null,
+      fingerprint_id: null,
+      concept_slug: null,
+      concept_name: null,
+      status: "due",
+      interval_days: 1,
+      ease_factor: 2.5,
+      repetition_count: 0,
+      next_due_at: "2026-12-18T12:00:00Z",
+      last_reviewed_at: null,
+      last_outcome: "",
+      fsrs_stability: null,
+      fsrs_difficulty: null,
+      is_overdue: true,
+      created_at: "2026-12-17T12:00:00Z",
+      updated_at: "2026-12-17T12:00:00Z",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me/")) {
+        return Promise.resolve(
+          jsonResponse({
+            user: {
+              id: 1,
+              username: "rashij",
+              email: "rashijohari17@gmail.com",
+              onboarding_completed: true,
+              date_joined: "2026-12-17T18:00:00Z",
+            },
+            profile: SAMPLE_PROFILE,
+          })
+        );
+      }
+      if (url.includes("/api/health/")) {
+        return Promise.resolve(
+          jsonResponse({
+            status: "ok",
+            service: "foresight-api",
+            database: "ok",
+            phase: 9,
+            ai_mode: "deterministic_core",
+          })
+        );
+      }
+      if (url.includes("/api/submissions/analytics/")) {
+        return Promise.resolve(jsonResponse(EMPTY_ANALYTICS));
+      }
+      if (url.includes("/api/revision/91/review/") && init?.method === "POST") {
+        return Promise.resolve(
+          jsonResponse({
+            ...sampleRevItem,
+            status: "scheduled",
+            interval_days: 1,
+            ease_factor: 2.6,
+            repetition_count: 1,
+          })
+        );
+      }
+      if (url.includes("/api/revision/")) {
+        return Promise.resolve(
+          jsonResponse({
+            count: 1,
+            scheduler: "sm2_mvp_fsrs_ready",
+            initial_intervals_days: [1, 3, 7, 14, 30],
+            summary: { due: 1, scheduled: 0, mastered: 0, snoozed: 0 },
+            results: [sampleRevItem],
+          })
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("Phase 9")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Practice" }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Spaced Repetition Revision Queue")).toBeInTheDocument();
+      expect(screen.getByText("Binary Search Lower Bound")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Clean solve for Binary Search Lower Bound" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/SM-2 spaced repetition · 0 due now/i)).toBeInTheDocument();
+    });
+  });
 });
