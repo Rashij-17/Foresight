@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LeetCodeAdapter } from "../src/adapters/leetcodeAdapter";
 import { LocalMockAdapter } from "../src/adapters/localMockAdapter";
 import { resolveAdapter } from "../src/adapters/registry";
 import { enqueueCapture, getSyncStatus, processSyncQueue } from "../src/background/syncQueue";
@@ -35,12 +36,93 @@ describe("Foresight Sync Chrome MV3 Core", () => {
     delete document.body.dataset.contestActive;
   });
 
-  it("resolves LocalMockAdapter only on mock harness and refuses external sites", () => {
-    expect(resolveAdapter(document, "https://leetcode.com/problems/two-sum/")).toBeNull();
+  it("resolves LocalMockAdapter on mock harness, LeetCodeAdapter on LeetCode, and ignores unrelated sites", () => {
+    expect(resolveAdapter(document, "https://example.com/")).toBeNull();
+    expect(resolveAdapter(document, "https://leetcode.com/problems/two-sum/")).toBeInstanceOf(
+      LeetCodeAdapter
+    );
 
     document.body.dataset.foresightMockJudge = "true";
     const resolved = resolveAdapter(document, "http://localhost:4173/");
     expect(resolved).toBeInstanceOf(LocalMockAdapter);
+  });
+
+  it("extracts LeetCode metadata, detects contest lockout, and parses verdicts accurately", () => {
+    const adapter = new LeetCodeAdapter();
+    expect(adapter.matchesDocument(document, "https://leetcode.com/problems/two-sum/")).toBe(true);
+    expect(
+      adapter.matchesDocument(document, "https://leetcode.com/contest/weekly-400/problems/foo/")
+    ).toBe(true);
+    expect(adapter.matchesDocument(document, "https://leetcode.com/problemset/all/")).toBe(false);
+
+    window.history.pushState({}, "", "/problems/two-sum/");
+    expect(adapter.isLiveContest(document)).toBe(false);
+
+    document.body.innerHTML = `
+      <div class="text-title-large"><a href="/problems/two-sum/">1. Two Sum</a></div>
+      <div class="text-difficulty-easy">Easy</div>
+      <a href="/tag/array/">Array</a>
+      <a href="/tag/hash-table/">Hash Table</a>
+      <button data-cy="lang-select">C++</button>
+      <div class="monaco-editor">
+        <div class="view-lines">
+          <div class="view-line" style="top: 19px">    return {};</div>
+          <div class="view-line" style="top: 0px">class Solution {</div>
+        </div>
+      </div>
+      <div class="submission-panel">
+        <span data-e2e-locator="submission-result">Accepted</span>
+        <span>Runtime 0 ms</span>
+        <span>Memory 12.5 MB</span>
+        <span>57 / 57 testcases passed</span>
+      </div>
+    `;
+
+    const meta = adapter.extractProblemMetadata(document);
+    expect(meta.platform).toBe("leetcode");
+    expect(meta.external_id).toBe("two-sum");
+    expect(meta.title).toBe("Two Sum");
+    expect(meta.difficulty).toBe("easy");
+    expect(meta.tags).toEqual(["array", "hash table"]);
+    expect(meta.problem_url).toBe("https://leetcode.com/problems/two-sum/");
+
+    // Ordered vertically by style.top
+    expect(adapter.readEditorCode(document)).toBe("class Solution {\n    return {};");
+    expect(adapter.readSelectedLanguage(document)).toBe("C++");
+
+    const resultEl = document.querySelector('[data-e2e-locator="submission-result"]') as HTMLElement;
+    const verdict = adapter.parseVerdict(resultEl);
+    expect(verdict).not.toBeNull();
+    expect(verdict?.raw_verdict).toBe("Accepted");
+    expect(verdict?.runtime_ms).toBe(0);
+    expect(verdict?.memory_kb).toBe(12800);
+    expect(verdict?.passed_test_count).toBe(57);
+
+    // Contest path triggers lockout
+    window.history.pushState({}, "", "/contest/weekly-400/problems/two-sum/");
+    expect(adapter.isLiveContest(document)).toBe(true);
+    window.history.pushState({}, "", "/");
+  });
+
+  it("ignores stale pre-submit verdict and pending states on LeetCode", () => {
+    window.history.pushState({}, "", "/problems/two-sum/submissions/12345/");
+    document.body.innerHTML = `<span data-e2e-locator="submission-result">Wrong Answer</span>`;
+
+    const adapter = new LeetCodeAdapter();
+    adapter.capturePriorVerdictSignature(document);
+
+    const el = document.querySelector('[data-e2e-locator="submission-result"]') as HTMLElement;
+    expect(adapter.parseVerdict(el)).toBeNull(); // stale pre-submit verdict ignored
+
+    el.textContent = "Judging...";
+    expect(adapter.parseVerdict(el)).toBeNull(); // pending state ignored
+
+    el.textContent = "Time Limit Exceeded";
+    const fresh = adapter.parseVerdict(el);
+    expect(fresh?.raw_verdict).toBe("Time Limit Exceeded");
+    expect(fresh?.external_submission_id).toBe("12345");
+    expect(fresh?.runtime_ms).toBeNull();
+    window.history.pushState({}, "", "/");
   });
 
   it("captures snapshot on submit, correlates verdict, and preserves null vs 0", async () => {

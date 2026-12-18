@@ -1,14 +1,16 @@
 {
   "manifest_version": 3,
   "name": "Foresight Sync",
-  "version": "0.1.0",
-  "description": "Opt-in, privacy-conscious coding submission capture companion for Foresight.",
+  "version": "0.2.0",
+  "description": "Opt-in, privacy-conscious coding submission capture companion for Foresight (LeetCode & Local Mock Judge).",
   "permissions": ["storage", "alarms"],
   "host_permissions": [
     "http://127.0.0.1:8000/*",
     "http://localhost:8000/*",
     "http://127.0.0.1:4173/*",
-    "http://localhost:4173/*"
+    "http://localhost:4173/*",
+    "https://leetcode.com/problems/*",
+    "https://leetcode.com/contest/*/problems/*"
   ],
   "background": {
     "service_worker": "background.js",
@@ -16,7 +18,21 @@
   },
   "content_scripts": [
     {
-      "matches": ["http://127.0.0.1:4173/*", "http://localhost:4173/*"],
+      "matches": [
+        "https://leetcode.com/problems/*",
+        "https://leetcode.com/contest/*/problems/*"
+      ],
+      "js": ["leetcodeBridge.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://127.0.0.1:4173/*",
+        "http://localhost:4173/*",
+        "https://leetcode.com/problems/*",
+        "https://leetcode.com/contest/*/problems/*"
+      ],
       "js": ["content.js"],
       "run_at": "document_idle"
     }

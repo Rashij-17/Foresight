@@ -8,17 +8,17 @@ function updateBadge(status: SyncStatusSummary, justSyncedCount = 0): void {
   if (!chrome.action?.setBadgeText) return;
   if (status.paused) {
     void chrome.action.setBadgeText({ text: "II" });
-    void chrome.action.setBadgeBackgroundColor?.({ color: "#E2B883" });
+    void chrome.action.setBadgeBackgroundColor?.({ color: "#EBBE7D" });
     return;
   }
   if (status.pendingCount > 0) {
     void chrome.action.setBadgeText({ text: String(status.pendingCount) });
-    void chrome.action.setBadgeBackgroundColor?.({ color: "#E2B883" });
+    void chrome.action.setBadgeBackgroundColor?.({ color: "#FF7753" });
     return;
   }
   if (justSyncedCount > 0) {
     void chrome.action.setBadgeText({ text: "OK" });
-    void chrome.action.setBadgeBackgroundColor?.({ color: "#83C9B4" });
+    void chrome.action.setBadgeBackgroundColor?.({ color: "#AFC999" });
     setTimeout(() => {
       void chrome.action.setBadgeText({ text: "" });
     }, 4000);

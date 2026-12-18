@@ -3,114 +3,374 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101010" />
     <title>Foresight Sync</title>
     <style>
-      body {
-        width: 320px;
-        margin: 0;
-        padding: 14px;
-        background: #0d1117;
-        color: #e6eaf2;
-        font-family: system-ui, -apple-system, sans-serif;
-        font-size: 12px;
+      :root {
+        --bg-primary: #101010;
+        --bg-secondary: #151514;
+        --bg-elevated: #1b1a19;
+        --border-subtle: #30302e;
+        --border-row: #2a2928;
+        --border-control: #474541;
+        --text-primary: #f6f2ea;
+        --text-secondary: #bcb8b2;
+        --text-muted: #aaa69f;
+        --accent-ivory: #f6eee2;
+        --accent-peach: #ffc3a0;
+        --accent-orange: #ff7753;
+        --accent-hover: #ffae84;
+        --color-success: #afc999;
+        --color-warning: #ebbe7d;
+        --color-error: #ff9076;
       }
-      .card {
-        background: #161b26;
-        border: 1px solid rgba(145, 153, 173, 0.16);
-        border-radius: 12px;
-        padding: 12px;
-        display: grid;
-        gap: 10px;
-      }
-      h1 {
-        margin: 0;
-        font-size: 15px;
-        color: #a78bfa;
-      }
-      .muted {
-        color: #9199ad;
-        font-size: 11px;
-      }
-      input,
-      button {
-        width: 100%;
+
+      * {
         box-sizing: border-box;
-        border-radius: 10px;
-        padding: 8px 10px;
+      }
+
+      body {
+        width: 340px;
+        margin: 0;
+        padding: 0;
+        background: var(--bg-primary);
+        color: var(--text-primary);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        font-size: 13px;
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .shell {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 18px;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .wordmark {
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.055em;
+        color: var(--text-primary);
+        line-height: 1;
+      }
+
+      .wordmark em {
+        font-family: Georgia, "Times New Roman", serif;
+        font-style: italic;
+        font-weight: 400;
+        font-size: 15px;
+        letter-spacing: -0.01em;
+        color: var(--accent-peach);
+        margin-left: 5px;
+      }
+
+      .dot {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--color-success);
+        flex-shrink: 0;
+      }
+
+      .dot.paused {
+        background: var(--color-warning);
+      }
+
+      .dot.idle {
+        background: var(--accent-orange);
+      }
+
+      .content {
+        padding: 18px;
+        display: grid;
+        gap: 14px;
+      }
+
+      .eyebrow {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+      }
+
+      .headline {
+        margin: 0;
+        font-size: 24px;
+        font-weight: 500;
+        letter-spacing: -0.045em;
+        line-height: 1.02;
+      }
+
+      .headline em {
+        font-family: Georgia, "Times New Roman", serif;
+        font-style: italic;
+        font-weight: 400;
+        color: var(--accent-peach);
+      }
+
+      .sub {
+        margin: 0;
+        color: var(--text-secondary);
         font-size: 12px;
+        line-height: 1.5;
       }
+
+      .field {
+        display: grid;
+        gap: 5px;
+      }
+
       input {
-        background: #202735;
-        color: #e6eaf2;
-        border: 1px solid rgba(145, 153, 173, 0.2);
+        width: 100%;
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        padding: 9px 12px;
+        font-size: 12px;
+        outline: none;
+        transition: border-color 180ms ease;
       }
+
+      input::placeholder {
+        color: var(--text-muted);
+        opacity: 0.7;
+      }
+
+      input:focus {
+        border-color: var(--accent-peach);
+      }
+
       button {
-        border: none;
+        font: inherit;
         cursor: pointer;
+        border: none;
+        transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 180ms ease;
+      }
+
+      .btn-cta {
+        width: 100%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        background: var(--accent-ivory);
+        color: #171512;
+        border-radius: 999px;
+        padding: 10px 16px;
+        font-size: 12px;
         font-weight: 600;
       }
-      .btn-primary {
-        background: #a78bfa;
-        color: #0d1117;
+
+      .btn-cta:hover {
+        background: var(--accent-hover);
+        color: #101010;
+        transform: translateY(-1px);
       }
+
       .btn-secondary {
-        background: #202735;
-        color: #e6eaf2;
-        border: 1px solid rgba(145, 153, 173, 0.2);
+        width: 100%;
+        background: transparent;
+        color: var(--text-secondary);
+        border: 1px solid var(--border-subtle);
+        border-radius: 999px;
+        padding: 8px 14px;
+        font-size: 12px;
+        font-weight: 500;
       }
-      .row {
-        display: flex;
+
+      .btn-secondary:hover {
+        border-color: var(--accent-peach);
+        color: var(--text-primary);
+      }
+
+      .btn-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
         gap: 8px;
       }
-      .pill {
-        display: inline-block;
-        padding: 2px 8px;
-        border-radius: 999px;
+
+      .rows {
+        border-top: 1px solid var(--border-row);
+      }
+
+      .stat-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--border-row);
+        font-size: 12px;
+      }
+
+      .stat-val {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         font-size: 11px;
-        background: rgba(131, 201, 180, 0.15);
-        color: #83c9b4;
+        color: var(--text-primary);
       }
-      .warn {
-        background: rgba(226, 184, 131, 0.15);
-        color: #e2b883;
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--color-success);
       }
+
+      .badge.paused {
+        color: var(--color-warning);
+      }
+
+      .notice {
+        padding: 9px 11px;
+        border-radius: 8px;
+        border: 1px solid rgba(235, 190, 125, 0.35);
+        background: rgba(235, 190, 125, 0.08);
+        color: var(--color-warning);
+        font-size: 11px;
+      }
+
       .err {
-        color: #d98e9a;
+        padding: 9px 11px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 144, 118, 0.35);
+        background: rgba(255, 144, 118, 0.09);
+        color: var(--color-error);
+        font-size: 11px;
+      }
+
+      .gradient-bar {
+        height: 2px;
+        background: linear-gradient(
+          90deg,
+          #92301b 0%,
+          #fe4023 20%,
+          #ff9959 40%,
+          #ffdbb8 60%,
+          #fa4628 80%,
+          #993033 100%
+        );
+      }
+
+      .footer {
+        padding: 11px 18px;
+        border-top: 1px solid var(--border-subtle);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .footer-link {
+        color: var(--text-muted);
+        text-decoration: none;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 10px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .footer-link:hover {
+        color: var(--accent-peach);
+      }
+
+      [hidden] {
+        display: none !important;
       }
     </style>
   </head>
   <body>
-    <div class="card">
-      <div>
-        <h1>Foresight Sync</h1>
-        <div class="muted">Opt-in submission capture (no keylogging, no platform cookies)</div>
-      </div>
+    <div class="shell">
+      <div class="gradient-bar"></div>
+      <header class="topbar">
+        <span class="wordmark">foresight<em>sync.</em></span>
+        <span id="sync-badge" class="badge">
+          <span id="sync-dot" class="dot idle"></span>
+          <span id="sync-badge-text">Ready</span>
+        </span>
+      </header>
 
-      <div id="error-box" class="err" hidden></div>
+      <main class="content">
+        <div id="error-box" class="err" hidden></div>
 
-      <form id="login-form" hidden style="display: grid; gap: 8px">
-        <input id="api-base" type="url" value="http://127.0.0.1:8000" required />
-        <input id="identifier" type="text" placeholder="Foresight username or email" required />
-        <input id="password" type="password" placeholder="Password" required />
-        <button type="submit" class="btn-primary">Sign In to Foresight</button>
-      </form>
+        <!-- Unauthenticated Login Form -->
+        <form id="login-form" hidden style="display: grid; gap: 12px">
+          <div>
+            <h1 class="headline">Capture every<br /><em>attempt.</em></h1>
+            <p class="sub" style="margin-top: 6px">
+              Opt-in sync for LeetCode submissions. No keylogging, no platform cookies.
+            </p>
+          </div>
+          <div class="field">
+            <label class="eyebrow" for="api-base">Backend URL</label>
+            <input id="api-base" type="url" value="http://127.0.0.1:8000" required />
+          </div>
+          <div class="field">
+            <label class="eyebrow" for="identifier">Username or email</label>
+            <input id="identifier" type="text" placeholder="you@example.com" required />
+          </div>
+          <div class="field">
+            <label class="eyebrow" for="password">Password</label>
+            <input id="password" type="password" placeholder="••••••••" required />
+          </div>
+          <button type="submit" class="btn-cta">
+            <span>Sign in</span>
+            <span aria-hidden="true">↗</span>
+          </button>
+        </form>
 
-      <div id="status-panel" hidden style="display: grid; gap: 8px">
-        <div style="display: flex; justify-content: space-between; align-items: center">
-          <span id="user-label"></span>
-          <span id="sync-badge" class="pill">Active</span>
+        <!-- Authenticated Status Panel -->
+        <div id="status-panel" hidden style="display: grid; gap: 14px">
+          <div>
+            <div class="eyebrow" id="page-support-label">LeetCode &amp; Local Mock active</div>
+            <p class="sub" id="user-label" style="margin-top: 4px; color: var(--text-primary)"></p>
+          </div>
+
+          <div id="contest-lockout" class="notice" hidden>
+            Live contest detected — submissions recorded, automated analysis suppressed.
+          </div>
+
+          <div class="rows">
+            <div class="stat-row">
+              <span style="color: var(--text-secondary)">Pending queue</span>
+              <span class="stat-val" id="queue-label">0</span>
+            </div>
+            <div class="stat-row">
+              <span style="color: var(--text-secondary)">Last synced</span>
+              <span class="stat-val" id="last-synced-label">—</span>
+            </div>
+            <div class="stat-row">
+              <span style="color: var(--text-secondary)">Platforms</span>
+              <span class="stat-val">LC · Mock</span>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="toggle-pause-btn" type="button" class="btn-secondary">Pause</button>
+            <button id="retry-btn" type="button" class="btn-cta">Retry ↗</button>
+          </div>
+          <button id="logout-btn" type="button" class="btn-secondary">Sign out</button>
         </div>
-        <div id="contest-lockout" class="pill warn" hidden>
-          Live Contest Mode: Assistance Disabled
-        </div>
-        <div class="muted" id="queue-label">Pending queue: 0</div>
-        <div class="muted" id="last-synced-label">No synced submissions yet</div>
-        <div class="row">
-          <button id="toggle-pause-btn" type="button" class="btn-secondary">Pause Sync</button>
-          <button id="retry-btn" type="button" class="btn-primary">Retry Now</button>
-        </div>
-        <button id="logout-btn" type="button" class="btn-secondary">Sign Out</button>
-      </div>
+      </main>
+
+      <footer class="footer">
+        <span class="eyebrow">Submit-only capture</span>
+        <a id="open-app-link" href="http://localhost:5173" target="_blank" rel="noreferrer" class="footer-link">
+          Open app ↗
+        </a>
+      </footer>
     </div>
     <script type="module" src="./popup.ts"></script>
   </body>

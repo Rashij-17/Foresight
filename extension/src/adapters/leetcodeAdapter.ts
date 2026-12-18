@@ -1,0 +1,311 @@
+import type { ObservedVerdict, ProblemMetadata } from "../core/types";
+import type { PlatformSyncAdapter } from "./base";
+
+const SLUG_REGEX = /\/problems\/([^/?#]+)/i;
+const SUB_ID_REGEX = /\/submissions\/(\d+)/i;
+
+function slugToTitle(slug: string): string {
+  return slug
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function parseRuntimeMs(text: string): number | null {
+  // Match e.g. "0 ms", "12 ms", "Runtime 42 ms"
+  const match = text.match(/(\d+)\s*ms\b/i);
+  if (!match) return null;
+  const n = Number(match[1]);
+  return Number.isFinite(n) ? Math.trunc(n) : null;
+}
+
+function parseMemoryKb(text: string): number | null {
+  const mbMatch = text.match(/([\d.]+)\s*MB\b/i);
+  if (mbMatch) {
+    const mb = Number(mbMatch[1]);
+    return Number.isFinite(mb) ? Math.round(mb * 1024) : null;
+  }
+  const kbMatch = text.match(/([\d.]+)\s*KB\b/i);
+  if (kbMatch) {
+    const kb = Number(kbMatch[1]);
+    return Number.isFinite(kb) ? Math.round(kb) : null;
+  }
+  return null;
+}
+
+function parsePassedTests(text: string): number | null {
+  const match = text.match(/(\d+)\s*\/\s*(\d+)\s*test\s*cases?\s*passed/i);
+  if (!match) return null;
+  const passed = Number(match[1]);
+  return Number.isFinite(passed) ? Math.trunc(passed) : null;
+}
+
+const KNOWN_VERDICT_PATTERNS: Array<[RegExp, string]> = [
+  [/\bAccepted\b/i, "Accepted"],
+  [/\bWrong Answer\b/i, "Wrong Answer"],
+  [/\bTime Limit Exceeded\b/i, "Time Limit Exceeded"],
+  [/\bMemory Limit Exceeded\b/i, "Memory Limit Exceeded"],
+  [/\bRuntime Error\b/i, "Runtime Error"],
+  [/\bCompile Error\b|\bCompilation Error\b/i, "Compilation Error"],
+];
+
+function extractVerdictLabel(text: string): string | null {
+  // Ignore pending/judging transient states
+  if (/\b(Pending|Judging|Running|Evaluating)\b/i.test(text)) {
+    return null;
+  }
+  for (const [pattern, label] of KNOWN_VERDICT_PATTERNS) {
+    if (pattern.test(text)) {
+      return label;
+    }
+  }
+  return null;
+}
+
+export class LeetCodeAdapter implements PlatformSyncAdapter {
+  readonly id = "leetcode";
+  readonly requiresAuthorization = false;
+
+  private lastBridgeCode = "";
+  private lastBridgeLanguage = "";
+  private priorVerdictSignature = "";
+
+  matchesDocument(_doc: Document, url: string): boolean {
+    try {
+      const parsed = new URL(url);
+      const hostOk =
+        parsed.hostname === "leetcode.com" || parsed.hostname === "www.leetcode.com";
+      return hostOk && SLUG_REGEX.test(parsed.pathname);
+    } catch {
+      return false;
+    }
+  }
+
+  isLiveContest(_doc: Document): boolean {
+    return /\/contest\//i.test(window.location.pathname);
+  }
+
+  extractProblemMetadata(doc: Document): ProblemMetadata {
+    const slugMatch = window.location.pathname.match(SLUG_REGEX);
+    const externalId = slugMatch ? slugMatch[1].toLowerCase() : "";
+
+    const titleEl =
+      doc.querySelector('[data-cy="question-title"]') ||
+      doc.querySelector('a[href*="/problems/"][class*="text-title"]') ||
+      doc.querySelector(".text-title-large a") ||
+      doc.querySelector(".text-title-large");
+
+    const rawTitle = titleEl?.textContent?.trim() ?? "";
+    const cleanTitle = rawTitle.replace(/^\d+\.\s*/, "").trim();
+
+    let difficulty = "";
+    const diffCandidates = doc.querySelectorAll(
+      'div[class*="text-difficulty-"], span[class*="text-difficulty-"], div[diff]'
+    );
+    for (const el of Array.from(diffCandidates)) {
+      const t = el.textContent?.trim().toLowerCase() ?? "";
+      if (t === "easy" || t === "medium" || t === "hard") {
+        difficulty = t;
+        break;
+      }
+    }
+
+    const tagSet = new Set<string>();
+    const tagEls = doc.querySelectorAll('a[href^="/tag/"]');
+    tagEls.forEach((el) => {
+      const label = el.textContent?.trim().toLowerCase();
+      if (label && label.length <= 40) tagSet.add(label);
+    });
+
+    const canonicalUrl = externalId
+      ? `https://leetcode.com/problems/${externalId}/`
+      : window.location.href;
+
+    return {
+      platform: "leetcode",
+      external_id: externalId,
+      title: cleanTitle || (externalId ? slugToTitle(externalId) : "LeetCode Problem"),
+      problem_url: canonicalUrl,
+      difficulty,
+      tags: Array.from(tagSet).slice(0, 12),
+    };
+  }
+
+  async prefetchFromBridge(timeoutMs = 250): Promise<void> {
+    this.lastBridgeCode = "";
+    this.lastBridgeLanguage = "";
+    if (typeof window === "undefined" || typeof window.postMessage !== "function") {
+      return;
+    }
+
+    const requestId = `fs-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    await new Promise<void>((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        window.removeEventListener("message", onMessage);
+        clearTimeout(timer);
+        resolve();
+      };
+
+      const onMessage = (event: MessageEvent) => {
+        if (event.source !== window) return;
+        const data = event.data as {
+          source?: string;
+          type?: string;
+          requestId?: string;
+          code?: string;
+          language?: string;
+        } | null;
+        if (
+          data?.source === "foresight-sync-bridge" &&
+          data?.type === "MONACO_CODE_RESULT" &&
+          data?.requestId === requestId
+        ) {
+          this.lastBridgeCode = typeof data.code === "string" ? data.code : "";
+          this.lastBridgeLanguage = typeof data.language === "string" ? data.language : "";
+          finish();
+        }
+      };
+
+      const timer = setTimeout(finish, timeoutMs);
+      window.addEventListener("message", onMessage);
+      window.postMessage(
+        {
+          source: "foresight-sync-content",
+          type: "READ_MONACO_CODE",
+          requestId,
+        },
+        window.location.origin
+      );
+    });
+  }
+
+  capturePriorVerdictSignature(doc: Document): void {
+    const el = this.getVerdictContainer(doc);
+    const subMatch = window.location.pathname.match(SUB_ID_REGEX);
+    this.priorVerdictSignature = `${subMatch?.[1] ?? ""}|${(el?.textContent ?? "").trim().slice(0, 120)}`;
+  }
+
+  readEditorCode(doc: Document): string {
+    if (this.lastBridgeCode.trim()) {
+      return this.lastBridgeCode;
+    }
+
+    // Fallback: reconstruct visible Monaco DOM view-lines ordered vertically
+    const linesContainer = doc.querySelector(".monaco-editor .view-lines");
+    if (linesContainer) {
+      const lineNodes = Array.from(linesContainer.querySelectorAll(".view-line"));
+      if (lineNodes.length > 0) {
+        lineNodes.sort((a, b) => {
+          const topA = parseFloat((a as HTMLElement).style.top || "0");
+          const topB = parseFloat((b as HTMLElement).style.top || "0");
+          return topA - topB;
+        });
+        const joined = lineNodes
+          .map((node) => (node.textContent ?? "").replace(/\u00a0/g, " "))
+          .join("\n");
+        if (joined.trim()) {
+          return joined;
+        }
+      }
+    }
+
+    // Fallback: plain textarea (e.g. legacy editor / tests)
+    const textarea = doc.querySelector(
+      "textarea[data-cy='code-area'], .CodeMirror textarea, textarea"
+    ) as HTMLTextAreaElement | null;
+    return textarea?.value ?? "";
+  }
+
+  readSelectedLanguage(doc: Document): string {
+    if (this.lastBridgeLanguage.trim()) {
+      return this.lastBridgeLanguage;
+    }
+    const langBtn =
+      doc.querySelector('[data-cy="lang-select"]') ||
+      doc.querySelector('button[id^="headlessui-listbox-button"]') ||
+      doc.querySelector('button[aria-haspopup="listbox"]');
+    return langBtn?.textContent?.trim() || "cpp";
+  }
+
+  attachSubmitListener(doc: Document, onSubmit: () => void): () => void {
+    const handleClick = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      const btn = target.closest(
+        'button[data-e2e-locator="console-submit-button"], button[data-cy="submit-code-btn"], button'
+      ) as HTMLButtonElement | null;
+      if (!btn) return;
+      const isLocatorMatch =
+        btn.getAttribute("data-e2e-locator") === "console-submit-button" ||
+        btn.getAttribute("data-cy") === "submit-code-btn";
+      const label = btn.textContent?.trim().toLowerCase() ?? "";
+      if (isLocatorMatch || label === "submit") {
+        this.capturePriorVerdictSignature(doc);
+        onSubmit();
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        this.capturePriorVerdictSignature(doc);
+        onSubmit();
+      }
+    };
+
+    doc.addEventListener("click", handleClick, true);
+    doc.addEventListener("keydown", handleKeyDown, true);
+    return () => {
+      doc.removeEventListener("click", handleClick, true);
+      doc.removeEventListener("keydown", handleKeyDown, true);
+    };
+  }
+
+  getVerdictContainer(doc: Document): HTMLElement | null {
+    return (
+      (doc.querySelector('[data-e2e-locator="submission-result"]') as HTMLElement | null) ||
+      (doc.querySelector('[data-e2e-locator="console-result"]') as HTMLElement | null) ||
+      doc.body
+    );
+  }
+
+  parseVerdict(container: HTMLElement): ObservedVerdict | null {
+    const resultEl =
+      container.getAttribute?.("data-e2e-locator") === "submission-result"
+        ? container
+        : (document.querySelector('[data-e2e-locator="submission-result"]') as HTMLElement | null) ||
+          container;
+
+    // Collect context from parent panel to capture Runtime / Memory / Passed Tests alongside verdict label
+    const panelEl =
+      (resultEl.closest('[class*="submission"], [data-e2e-locator="submission-detail"], main') as HTMLElement | null) ||
+      resultEl.parentElement ||
+      resultEl;
+
+    const headText = (resultEl.textContent ?? "").trim();
+    const subMatch = window.location.pathname.match(SUB_ID_REGEX);
+    const sig = `${subMatch?.[1] ?? ""}|${headText.slice(0, 120)}`;
+
+    // Avoid immediately re-capturing a stale verdict already visible before clicking Submit
+    if (this.priorVerdictSignature && sig === this.priorVerdictSignature) {
+      return null;
+    }
+
+    const rawVerdict = extractVerdictLabel(headText);
+    if (!rawVerdict) {
+      return null;
+    }
+
+    const fullText = panelEl.textContent ?? headText;
+    return {
+      external_submission_id: subMatch?.[1] ?? "",
+      raw_verdict: rawVerdict,
+      runtime_ms: parseRuntimeMs(fullText),
+      memory_kb: parseMemoryKb(fullText),
+      passed_test_count: parsePassedTests(fullText),
+    };
+  }
+}

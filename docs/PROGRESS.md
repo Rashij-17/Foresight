@@ -23,12 +23,18 @@
 | **Phase 12** | Custom Trained ML Mistake Classification Model | Post-MVP | Module N |
 | **Phase 13** | Predictive Mistake Prevention (Contest-Gated) | Post-MVP | Module K |
 | **Phase 14** | Additional Platform Adapters & Python/Java Analysis | Post-MVP | Modules B & D |
-| **Phase 15** | User-Authorized Browser Extension | Post-MVP | Modules B & K |
+| **Phase 15** | User-Authorized Browser Extension | **Done** | MV3 `Foresight Sync` v0.2.0 (`LeetCodeAdapter` + read-only `MAIN`-world Monaco bridge, contest lockout, offline retry queue, matte-black editorial popup/toast/badge); 6 extension tests passing, live-verified on LeetCode |
 | **Phase 16** | Evaluation Benchmark, Security Audit, Deployment & Portfolio Docs | Post-MVP | Section 12 |
 
 ---
 
 ## Log Entries
+
+- **2026-12-19 (Phase 15 — Foresight Sync Extension v0.2.0 & Live LeetCode Sync):** Completed the user-authorized MV3 Chrome extension with matte-black editorial UI and live LeetCode support:
+  - Built `extension/src/adapters/leetcodeAdapter.ts` and standalone read-only `MAIN`-world `extension/src/content/leetcodeBridge.ts` to capture full Monaco editor buffers strictly on explicit `Submit` clicks or `Ctrl/Cmd+Enter` (zero keylogging, zero cookies/passwords).
+  - Extracts slug, title, difficulty, topic tags, language, verdict (`AC`/`WA`/`TLE`/`MLE`/`RE`/`CE`), `runtime_ms` (`0` vs `null` fidelity), `memory_kb`, `passed_test_count`, and submission ID, ignoring stale pre-submit verdicts and transient judging states while enforcing live contest lockout on `/contest/` URLs.
+  - Redesigned `popup.html`, `popup.ts`, in-page toast (`contentScript.ts`), and toolbar badge (`serviceWorker.ts`) to match Foresight's matte-black editorial design (`#101010`, `#151514`, `#F6EEE2`, `#FFC3A0`, `#FF7753`, `#AFC999`, `#EBBE7D`, `#FF9076`).
+  - Updated `manifest.json` (`v0.2.0`), `vite.config.ts`, `registry.ts`, and `syncExtension.test.ts` (`6/6` tests passing, clean production `dist/` build, live-tested by user on LeetCode).
 
 - **2026-12-18 (Phase 10 — Full Zero-Cost MVP Complete):** Implemented Custom Deterministic Foresight Intelligence Agent (Module L):
   - Added `agent` Django app (`AgentRun`, `agent.0001_initial`), typed `AgentContext`, mockable `ToolRegistry` wrapping all real deterministic engines (`StaticAnalyzerTool`, `FingerprintMatcherTool`, `KnowledgeUpdaterTool`, `RecommenderTool`, `RevisionSchedulerTool`), and rule-based `DecisionPolicy` (handling `FEEDBACK_RECONCILE` Steps 6–10 only, live contest lockout suppression, and graceful `partial_failure` degradation).

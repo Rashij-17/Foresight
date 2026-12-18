@@ -1,12 +1,16 @@
 import type { PlatformSyncAdapter } from "./base";
+import { LeetCodeAdapter } from "./leetcodeAdapter";
 import { LocalMockAdapter } from "./localMockAdapter";
 
 /**
- * Only Foresight-owned or explicitly authorized adapters are active.
- * External platforms (LeetCode, GfG, HackerRank, CodeChef) remain disabled
- * until platform ToS authorization is obtained.
+ * Active opt-in submission sync adapters.
+ * Captures point-in-time snapshots strictly on explicit user submit events
+ * (zero keylogging, zero third-party cookie/credential access).
  */
-const ADAPTERS: PlatformSyncAdapter[] = [new LocalMockAdapter()];
+const ADAPTERS: PlatformSyncAdapter[] = [
+  new LocalMockAdapter(),
+  new LeetCodeAdapter(),
+];
 
 export function resolveAdapter(doc: Document, url: string): PlatformSyncAdapter | null {
   for (const adapter of ADAPTERS) {
