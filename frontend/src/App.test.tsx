@@ -1250,4 +1250,94 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
       expect(screen.getByText(/SM-2 spaced repetition · 0 due now/i)).toBeInTheDocument();
     });
   });
+
+  it("triggers Phase 10 deterministic intelligence agent and inspects 10-step trace", async () => {
+    localStorage.setItem("foresight_access_token", "fake-access");
+    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+
+    const sampleRun = {
+      id: 42,
+      submission_id: null,
+      trigger_type: "MANUAL_RERUN",
+      status: "completed",
+      current_step: "evaluate_improvement",
+      step_outputs: [
+        { step: "observe", status: "ok", ms: 1 },
+        { step: "normalize", status: "ok", ms: 1 },
+        { step: "static_analysis", status: "skipped", ms: 0 },
+        { step: "classify", status: "ok", ms: 2 },
+        { step: "fingerprint", status: "ok", ms: 4 },
+        { step: "memory_update", status: "ok", ms: 2 },
+        { step: "knowledge_update", status: "ok", ms: 6 },
+        { step: "recommend", status: "ok", ms: 9 },
+        { step: "revision_schedule", status: "ok", ms: 3 },
+        { step: "evaluate_improvement", status: "ok", ms: 1 },
+      ],
+      tool_invocations: [],
+      summary: {
+        recurrence_rate_30d: 0.25,
+        recurring_mistakes: 1,
+        under_revision_mistakes: 0,
+        weak_concepts: 2,
+        recommendations_count: 12,
+        due_revisions: 3,
+        warnings: [],
+        steps_count: 10,
+      },
+      error_message: "",
+      started_at: "2026-12-18T12:00:00Z",
+      completed_at: "2026-12-18T12:00:01Z",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me/")) {
+        return Promise.resolve(
+          jsonResponse({
+            user: {
+              id: 1,
+              username: "rashij",
+              email: "rashijohari17@gmail.com",
+              onboarding_completed: true,
+              date_joined: "2026-12-17T18:00:00Z",
+            },
+            profile: SAMPLE_PROFILE,
+          })
+        );
+      }
+      if (url.includes("/api/health/")) {
+        return Promise.resolve(
+          jsonResponse({
+            status: "ok",
+            service: "foresight-api",
+            database: "ok",
+            phase: 10,
+            ai_mode: "deterministic_core",
+          })
+        );
+      }
+      if (url.includes("/api/submissions/analytics/")) {
+        return Promise.resolve(jsonResponse(EMPTY_ANALYTICS));
+      }
+      if (url.includes("/api/agent/run/") && init?.method === "POST") {
+        return Promise.resolve(jsonResponse(sampleRun, 201));
+      }
+      if (url.includes("/api/agent/runs/")) {
+        return Promise.resolve(jsonResponse({ count: 0, latest: null, results: [] }));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("Phase 10")).toBeInTheDocument());
+    expect(screen.getByLabelText("Deterministic Intelligence Agent")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Run full analysis/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/#42 · completed/i)).toBeInTheDocument();
+      expect(screen.getByText("evaluate_improvement")).toBeInTheDocument();
+      expect(screen.getByText("25%")).toBeInTheDocument();
+    });
+  });
 });

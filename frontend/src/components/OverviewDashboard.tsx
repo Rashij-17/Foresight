@@ -8,6 +8,7 @@ import type { AuthUser, UserProfile } from "../types/auth";
 import type { NavSectionId } from "../types/navigation";
 import type { SubmissionItem } from "../types/submissions";
 import { formatRelativeTime, PLATFORM_SHORT, VERDICT_META } from "./editorialMeta";
+import { AgentRunsPanel } from "./AgentRunsPanel";
 import { HeroPatternSection, type HeroSlide } from "./HeroPatternSection";
 import { OverviewAnalytics } from "./OverviewAnalytics";
 
@@ -424,6 +425,9 @@ export function OverviewDashboard({
       <OverviewAnalytics
         onNavigate={(section) => onNavigate(section)}
       />
+
+      {/* Deterministic 10-Step Intelligence Agent Trace (Phase 10) */}
+      <AgentRunsPanel />
 
       {/* Editorial Learner Profile & System Health Strip */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-10 pt-10 mt-10 fs-rule-top pb-6">

@@ -1,6 +1,6 @@
 # Foresight — Progress Log
 
-**Current Phase:** Phase 9 — Intelligent Revision Scheduler (**Complete**) → Ready for **Phase 10: Custom Deterministic Foresight Intelligence Agent (Full Zero-Cost MVP)**
+**Current Phase:** Phase 10 — Custom Deterministic Foresight Intelligence Agent (**Complete — Full Zero-Cost MVP!**) → Ready for **Phase 11: Optional Local AI Mentor (Ollama)**
 
 ---
 
@@ -18,8 +18,8 @@
 | **Phase 7** | Knowledge Mapping & Proficiency Estimation | **Done** | `knowledge` app (18 concepts, prerequisite DAG, Bayesian smoothing, `C_c` confidence, conceptual vs implementation weakness typology); 39 backend + 9 frontend tests passing |
 | **Phase 8** | Personalized Recommendation Engine (Zero-LLM) | **Done** | `recommendations` app (24 metadata-only starter problems, prerequisite DAG boost, cosine similarity, Gaussian difficulty fit, heapq diversification, feedback API) + `RecommendationsSection` UI; 43 backend + 10 frontend tests passing |
 | **Phase 9** | Intelligent Revision Scheduler | **Done** | `revision` app (SM-2 intervals `1→3→7→14→30`, 3 auto triggers, FSRS-ready columns) + `RevisionQueueSection` UI; 46 backend + 11 frontend tests passing |
-| **Phase 10** | Custom Deterministic Foresight Intelligence Agent | Next | Module L (Full Zero-Cost MVP) |
-| **Phase 11** | Optional Local AI Mentor (Ollama `Qwen2.5-Coder`) | Post-MVP | Module M |
+| **Phase 10** | Custom Deterministic Foresight Intelligence Agent | **Done** | `agent` app (`AgentRun`, `AgentContext`, `ToolRegistry`, `DecisionPolicy`, 10-step orchestrator) + `AgentRunsPanel` UI; **Full Zero-Cost MVP complete**; 51 backend + 12 frontend tests passing |
+| **Phase 11** | Optional Local AI Mentor (Ollama `Qwen2.5-Coder`) | Next | Module M |
 | **Phase 12** | Custom Trained ML Mistake Classification Model | Post-MVP | Module N |
 | **Phase 13** | Predictive Mistake Prevention (Contest-Gated) | Post-MVP | Module K |
 | **Phase 14** | Additional Platform Adapters & Python/Java Analysis | Post-MVP | Modules B & D |
@@ -29,6 +29,11 @@
 ---
 
 ## Log Entries
+
+- **2026-12-18 (Phase 10 — Full Zero-Cost MVP Complete):** Implemented Custom Deterministic Foresight Intelligence Agent (Module L):
+  - Added `agent` Django app (`AgentRun`, `agent.0001_initial`), typed `AgentContext`, mockable `ToolRegistry` wrapping all real deterministic engines (`StaticAnalyzerTool`, `FingerprintMatcherTool`, `KnowledgeUpdaterTool`, `RecommenderTool`, `RevisionSchedulerTool`), and rule-based `DecisionPolicy` (handling `FEEDBACK_RECONCILE` Steps 6–10 only, live contest lockout suppression, and graceful `partial_failure` degradation).
+  - Implemented 10-step orchestrator (`observe → normalize → static_analysis → classify → fingerprint → memory_update → knowledge_update → recommend → revision_schedule → evaluate_improvement`) with per-step timing in ms and persisted audit trace.
+  - Exposed `GET /api/agent/runs/`, `POST /api/agent/run/`, and `GET /api/agent/runs/<id>/`, bumped `/api/health/` to `phase: 10`, and added `AgentRunsPanel` inside `OverviewDashboard` (`51` backend `pytest` tests and `12` frontend `vitest` tests passing).
 
 - **2026-12-18 (Phase 9):** Implemented Intelligent Spaced Revision Scheduler (Module J):
   - Added `revision` Django app (`RevisionItem`, `revision.0001_initial`) with reserved nullable `fsrs_stability` / `fsrs_difficulty` columns for seamless future `py-fsrs` upgrade.

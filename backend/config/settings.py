@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     "knowledge",
     "recommendations",
     "revision",
+    "agent",
 ]
 
 MIDDLEWARE = [
