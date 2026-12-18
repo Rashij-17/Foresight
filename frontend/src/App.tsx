@@ -1,59 +1,38 @@
-import { useCallback, useEffect, useState } from "react";
-import {
-  Activity,
-  AlertTriangle,
-  BookOpen,
-  BrainCircuit,
-  CalendarClock,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Compass,
-  FileCode2,
-  Link2,
-  LogOut,
-  Map,
-  Menu,
-  MessageSquareCode,
-  Moon,
-  RefreshCw,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Sun,
-  X,
-} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LogOut, Link2, Settings, BrainCircuit, Map } from "lucide-react";
 import { fetchMe, logoutUser } from "./api/auth";
 import { clearStoredTokens, getStoredTokens } from "./api/client";
 import { fetchApiHealth, type HealthResponse } from "./api/health";
 import { AuthScreen } from "./components/AuthScreen";
 import { IntegrationsView } from "./components/IntegrationsView";
-import { MistakeIntelligenceView } from "./components/MistakeIntelligenceView";
 import { OnboardingWizard } from "./components/OnboardingWizard";
-import { OverviewAnalytics } from "./components/OverviewAnalytics";
+import { OverviewDashboard } from "./components/OverviewDashboard";
+import { PatternsView } from "./components/PatternsView";
+import { PracticeView } from "./components/PracticeView";
 import { SettingsView } from "./components/SettingsView";
 import { SubmissionsView } from "./components/SubmissionsView";
 import type { AuthUser, UserProfile } from "./types/auth";
 import { NAV_ITEMS, type NavSectionId } from "./types/navigation";
 import type { PlatformId } from "./types/submissions";
 
-const ICON_MAP: Record<NavSectionId, typeof Activity> = {
-  overview: Activity,
-  submissions: FileCode2,
-  mistakes: BrainCircuit,
-  knowledge: Map,
-  recommendations: Compass,
-  revision: CalendarClock,
-  mentor: MessageSquareCode,
-  integrations: Link2,
-  settings: Settings,
-};
+const TOP_NAV: Array<{ id: NavSectionId; label: string }> = [
+  { id: "overview", label: "Overview" },
+  { id: "submissions", label: "Submissions" },
+  { id: "mistakes", label: "Mistake Intelligence" },
+  { id: "knowledge", label: "Knowledge Map" },
+  { id: "recommendations", label: "Practice" },
+  { id: "integrations", label: "Integrations" },
+];
 
 export function App() {
   const [activeNav, setActiveNav] = useState<NavSectionId>("overview");
-  const [darkMode, setDarkMode] = useState<boolean>(true);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [motionPaused, setMotionPaused] = useState<boolean>(() => {
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+    return false;
+  });
 
   const [sessionLoading, setSessionLoading] = useState<boolean>(true);
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -62,17 +41,35 @@ export function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState<boolean>(true);
   const [healthError, setHealthError] = useState<string | null>(null);
+
   const [importerPlatform, setImporterPlatform] = useState<PlatformId | undefined>(undefined);
   const [openImporterOnNav, setOpenImporterOnNav] = useState<boolean>(false);
+  const [pendingSubmissionId, setPendingSubmissionId] = useState<number | undefined>(undefined);
+  const [pendingVerdictFilter, setPendingVerdictFilter] = useState<string | undefined>(undefined);
+
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (darkMode) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  }, [darkMode]);
+    document.documentElement.classList.add("dark");
+  }, []);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAccountMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -130,7 +127,24 @@ export function App() {
     }
   }, [user?.onboarding_completed, loadHealth]);
 
+  const navigateTo = useCallback(
+    (section: NavSectionId, opts?: { submissionId?: number; verdict?: string }) => {
+      setAccountMenuOpen(false);
+      setPendingSubmissionId(opts?.submissionId);
+      setPendingVerdictFilter(opts?.verdict);
+      if (section !== "submissions") {
+        setOpenImporterOnNav(false);
+      }
+      setActiveNav(section);
+      if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    },
+    []
+  );
+
   async function handleLogout() {
+    setAccountMenuOpen(false);
     await logoutUser();
     setUser(null);
     setProfile(null);
@@ -140,12 +154,12 @@ export function App() {
   if (sessionLoading) {
     return (
       <div
-        className="aurora-backdrop min-h-screen flex items-center justify-center text-sm"
-        style={{ backgroundColor: "var(--bg-canvas)", color: "var(--text-secondary)" }}
+        className="min-h-screen flex items-center justify-center"
+        style={{ backgroundColor: "var(--bg-primary)", color: "var(--text-secondary)" }}
       >
-        <div className="aurora-card px-6 py-4 flex items-center gap-3">
-          <div className="w-2.5 h-2.5 rounded-full animate-pulse" style={{ backgroundColor: "var(--accent-primary)" }} />
-          <span>Restoring session...</span>
+        <div className="flex items-center gap-3 fs-eyebrow">
+          <span className="fs-nav-dot animate-pulse" />
+          <span>Restoring session</span>
         </div>
       </div>
     );
@@ -154,8 +168,7 @@ export function App() {
   if (!user || !profile) {
     return (
       <AuthScreen
-        darkMode={darkMode}
-        onToggleTheme={() => setDarkMode((prev) => !prev)}
+        motionPaused={motionPaused}
         onAuthenticated={(session) => {
           setUser(session.user);
           setProfile(session.profile);
@@ -179,375 +192,200 @@ export function App() {
   }
 
   const activeItem = NAV_ITEMS.find((item) => item.id === activeNav) ?? NAV_ITEMS[0];
+  const avatarInitial = (user.username || "U").slice(0, 1).toUpperCase();
 
   return (
     <div
-      className="aurora-backdrop min-h-screen flex"
-      style={{ backgroundColor: "var(--bg-canvas)", color: "var(--text-primary)" }}
+      className="min-h-screen flex flex-col"
+      style={{ backgroundColor: "var(--bg-primary)", color: "var(--text-primary)" }}
     >
-      {mobileMenuOpen && (
-        <button
-          type="button"
-          aria-label="Close navigation menu"
-          onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 z-20 bg-black/60 backdrop-blur-[2px] lg:hidden transition-opacity duration-200"
-        />
-      )}
-
-      {/* Sidebar */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-30 transform transition-all duration-200 ease-out lg:static lg:translate-x-0 flex flex-col border-r ${
-          mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
-        } ${sidebarCollapsed ? "lg:w-[74px]" : "w-64"}`}
-        style={{
-          backgroundColor: "var(--bg-surface)",
-          borderColor: "var(--border-subtle)",
-        }}
-      >
-        <div
-          className="h-16 px-4 flex items-center justify-between border-b"
-          style={{ borderColor: "var(--border-subtle)" }}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border"
-              style={{
-                backgroundColor: "var(--accent-soft)",
-                borderColor: "var(--border-accent)",
-              }}
-            >
-              <Sparkles className="w-4 h-4" style={{ color: "var(--accent-primary)" }} />
-            </div>
-            {!sidebarCollapsed && (
-              <div className="min-w-0">
-                <span className="font-display text-base font-bold tracking-tight block truncate">
-                  Foresight
-                </span>
-                <p className="text-[11px] truncate" style={{ color: "var(--text-secondary)" }}>
-                  Coding Intelligence
-                </p>
-              </div>
-            )}
-          </div>
-
+      {/* Minimal Editorial Horizontal Navigation Bar */}
+      <header className="fs-container">
+        <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-x-6 gap-y-4 py-4 md:py-0 md:h-[84px] fs-rule-bottom">
+          {/* Left: Lowercase typographic wordmark */}
           <button
             type="button"
-            className="hidden lg:inline-flex p-1.5 rounded-lg transition-colors"
-            style={{ color: "var(--text-secondary)" }}
-            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            onClick={() => setSidebarCollapsed((prev) => !prev)}
+            onClick={() => navigateTo("overview")}
+            className="fs-wordmark hover:opacity-85 transition-opacity shrink-0"
+            aria-label="Foresight Home"
           >
-            {sidebarCollapsed ? (
-              <ChevronRight className="w-4 h-4" />
-            ) : (
-              <ChevronLeft className="w-4 h-4" />
-            )}
+            foresight
           </button>
 
-          <button
-            type="button"
-            className="lg:hidden p-1.5 rounded-lg"
-            aria-label="Close sidebar"
-            onClick={() => setMobileMenuOpen(false)}
+          {/* Center: Minimal primary navigation */}
+          <nav
+            aria-label="Main navigation"
+            className="order-3 lg:order-2 w-full lg:w-auto flex items-center justify-start lg:justify-center gap-5 xl:gap-7 pt-2 lg:pt-0 border-t lg:border-t-0 overflow-x-auto"
+            style={{ borderColor: "var(--border-row)" }}
           >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+            {TOP_NAV.map((item) => {
+              const isActive =
+                activeNav === item.id ||
+                (item.id === "recommendations" &&
+                  (activeNav === "revision" || activeNav === "mentor"));
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigateTo(item.id)}
+                  aria-current={isActive ? "page" : undefined}
+                  className="inline-flex items-center gap-2 text-[13px] min-h-[44px] transition-colors whitespace-nowrap shrink-0"
+                  style={{
+                    color: isActive ? "var(--text-primary)" : "var(--text-muted)",
+                    fontWeight: isActive ? 500 : 400,
+                  }}
+                >
+                  {isActive && <span className="fs-nav-dot" aria-hidden="true" />}
+                  <span className="hover:text-[#F6F2EA] transition-colors">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
 
-        <nav className="flex-1 p-2.5 space-y-1 overflow-y-auto" aria-label="Main navigation">
-          {NAV_ITEMS.map((item) => {
-            const Icon = ICON_MAP[item.id];
-            const isActive = item.id === activeNav;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                title={sidebarCollapsed ? item.label : undefined}
-                onClick={() => {
-                  setActiveNav(item.id);
-                  setMobileMenuOpen(false);
-                }}
-                className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left ${
-                  sidebarCollapsed ? "lg:justify-center lg:px-0" : ""
-                }`}
-                style={{
-                  backgroundColor: isActive ? "var(--accent-soft)" : "transparent",
-                  color: isActive ? "var(--accent-primary)" : "var(--text-secondary)",
-                }}
-              >
-                {isActive && (
-                  <span
-                    className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full transition-all duration-200"
-                    style={{ backgroundColor: "var(--accent-primary)" }}
-                  />
-                )}
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className={sidebarCollapsed ? "lg:hidden" : ""}>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div
-          className={`p-3.5 border-t text-xs space-y-1 ${sidebarCollapsed ? "lg:hidden" : ""}`}
-          style={{
-            borderColor: "var(--border-subtle)",
-            color: "var(--text-secondary)",
-          }}
-        >
-          <div className="flex items-center gap-1.5 font-medium" style={{ color: "var(--color-success)" }}>
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-            <span>Zero-Paid-API Core</span>
-          </div>
-          <p className="font-mono text-[11px]">Phase 5: C++ Static Analysis</p>
-        </div>
-      </aside>
-
-      {/* Main Content Shell */}
-      <div className="relative z-10 flex-1 flex flex-col min-w-0">
-        <header
-          className="sticky top-0 z-10 h-16 px-4 sm:px-6 flex items-center justify-between border-b backdrop-blur-md"
-          style={{
-            backgroundColor: darkMode ? "rgba(22, 27, 38, 0.85)" : "rgba(255, 255, 255, 0.88)",
-            borderColor: "var(--border-subtle)",
-          }}
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              className="lg:hidden aurora-btn-secondary p-2"
-              aria-label="Open navigation menu"
-              onClick={() => setMobileMenuOpen(true)}
-            >
-              <Menu className="w-4 h-4" />
-            </button>
-            <div className="min-w-0">
-              <h1 className="font-display text-base sm:text-lg font-bold truncate">
-                {activeItem.label}
-              </h1>
-              <p className="text-xs hidden sm:block truncate" style={{ color: "var(--text-secondary)" }}>
-                Learn from your past. Code better in the future.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
+          {/* Right: Username & Circular Profile Avatar Menu */}
+          <div className="order-2 lg:order-3 relative flex items-center gap-3 shrink-0" ref={menuRef}>
             <span
-              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-secondary)",
-              }}
+              className="hidden sm:inline font-mono text-[11px] uppercase tracking-[0.12em]"
+              style={{ color: "var(--text-muted)" }}
             >
-              <span
-                className="w-1.5 h-1.5 rounded-full"
-                style={{ backgroundColor: "var(--color-success)" }}
-              />
               {user.username}
             </span>
             <button
               type="button"
-              onClick={() => setDarkMode((prev) => !prev)}
-              className="aurora-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
-              aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+              className="fs-avatar"
+              aria-label="Open account menu"
+              aria-expanded={accountMenuOpen}
+              onClick={() => setAccountMenuOpen((prev) => !prev)}
             >
-              {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              <span>{darkMode ? "Light" : "Dark"}</span>
+              {avatarInitial}
             </button>
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              className="aurora-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Sign out</span>
-            </button>
-          </div>
-        </header>
 
-        <main
-          key={activeNav}
-          className="aurora-enter flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-6"
-        >
-          {activeNav === "overview" ? (
-            <>
-              {/* Learner Profile Command Header */}
-              <section className="aurora-card aurora-stagger-1 p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="font-display text-sm font-semibold">Learner Profile Summary</h2>
-                    <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                      Active targets configured for{" "}
-                      <strong style={{ color: "var(--text-primary)" }}>{user.username}</strong>
-                    </p>
-                  </div>
+            {accountMenuOpen && (
+              <div
+                className="fs-enter absolute right-0 top-[calc(100%+10px)] z-40 w-56 rounded-xl border py-2 shadow-2xl"
+                style={{
+                  backgroundColor: "var(--bg-elevated)",
+                  borderColor: "var(--border-control)",
+                }}
+              >
+                <div className="px-4 py-2.5 fs-rule-bottom">
+                  <p className="text-sm font-medium truncate">{user.username}</p>
+                  <p
+                    className="font-mono text-[11px] truncate mt-0.5"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    {user.email}
+                  </p>
+                </div>
+
+                <div className="py-1.5">
                   <button
                     type="button"
-                    onClick={() => setActiveNav("settings")}
-                    className="aurora-btn-secondary px-3 py-1.5 text-xs font-medium"
+                    onClick={() => navigateTo("mistakes")}
+                    className="w-full px-4 py-2 text-left text-xs flex items-center gap-2.5 hover:bg-white/[0.04] transition-colors"
+                    style={{ color: "var(--text-secondary)" }}
                   >
-                    Edit Preferences
+                    <BrainCircuit className="w-3.5 h-3.5" />
+                    <span>Mistake Intelligence</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo("knowledge")}
+                    className="w-full px-4 py-2 text-left text-xs flex items-center gap-2.5 hover:bg-white/[0.04] transition-colors"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    <Map className="w-3.5 h-3.5" />
+                    <span>Knowledge Map</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo("integrations")}
+                    className="w-full px-4 py-2 text-left text-xs flex items-center gap-2.5 hover:bg-white/[0.04] transition-colors"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    <Link2 className="w-3.5 h-3.5" />
+                    <span>Integrations</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo("settings")}
+                    className="w-full px-4 py-2 text-left text-xs flex items-center gap-2.5 hover:bg-white/[0.04] transition-colors"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                    <span>Account Settings</span>
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="aurora-elevated p-3.5">
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      Languages
-                    </p>
-                    <p className="font-display mt-1 text-sm font-semibold uppercase">
-                      {profile.preferred_languages.join(", ")}
-                    </p>
-                  </div>
-                  <div className="aurora-elevated p-3.5">
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      Experience
-                    </p>
-                    <p className="font-display mt-1 text-sm font-semibold capitalize">
-                      {profile.experience_level}
-                    </p>
-                  </div>
-                  <div className="aurora-elevated p-3.5">
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      Daily Target
-                    </p>
-                    <p className="font-display mt-1 text-sm font-semibold">
-                      {profile.daily_practice_target_minutes} min / {profile.daily_problem_target}{" "}
-                      problems
-                    </p>
-                  </div>
-                  <div className="aurora-elevated p-3.5">
-                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      Primary Focus
-                    </p>
-                    <p className="font-display mt-1 text-sm font-semibold capitalize">
-                      {profile.learning_goal.replace(/_/g, " ")}
-                    </p>
-                  </div>
+                <div className="pt-1.5 fs-rule-top">
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout()}
+                    className="w-full px-4 py-2 text-left text-xs flex items-center gap-2.5 hover:bg-white/[0.04] transition-colors"
+                    style={{ color: "var(--color-error)" }}
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Sign out</span>
+                  </button>
                 </div>
-              </section>
-
-              {/* Submission & Verdict Analytics */}
-              <div className="aurora-stagger-2">
-                <OverviewAnalytics onNavigate={(section) => setActiveNav(section)} />
               </div>
+            )}
+          </div>
+        </div>
+      </header>
 
-              {/* Backend Health Status */}
-              <section className="aurora-card aurora-stagger-3 p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="font-display text-sm font-semibold">Backend Health Status</h2>
-                    <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                      Live verification of Django REST API &amp; SQLite connectivity (
-                      <code>GET /api/health/</code>)
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => void loadHealth()}
-                    disabled={healthLoading}
-                    className="aurora-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs disabled:opacity-60"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${healthLoading ? "animate-spin" : ""}`} />
-                    <span>{healthLoading ? "Checking..." : "Re-check"}</span>
-                  </button>
-                </div>
-
-                {healthError && (
-                  <div
-                    className="rounded-xl border p-3.5 flex items-start gap-2.5 text-sm"
-                    style={{
-                      borderColor: "rgba(226, 184, 131, 0.35)",
-                      backgroundColor: "rgba(226, 184, 131, 0.10)",
-                    }}
-                  >
-                    <AlertTriangle
-                      className="w-4 h-4 shrink-0 mt-0.5"
-                      style={{ color: "var(--color-warning)" }}
-                    />
-                    <div>
-                      <p className="font-medium" style={{ color: "var(--color-warning)" }}>
-                        Backend Unreachable
-                      </p>
-                      <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
-                        {healthError}.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {health && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div className="aurora-elevated p-3.5">
-                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                        API Status
-                      </p>
-                      <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold">
-                        <CheckCircle2
-                          className="w-4 h-4"
-                          style={{
-                            color:
-                              health.status === "ok"
-                                ? "var(--color-success)"
-                                : "var(--color-warning)",
-                          }}
-                        />
-                        <span className="font-display uppercase">{health.status}</span>
-                      </div>
-                    </div>
-
-                    <div className="aurora-elevated p-3.5">
-                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                        Database
-                      </p>
-                      <p className="font-display mt-1 text-sm font-semibold uppercase">
-                        {health.database}
-                      </p>
-                    </div>
-
-                    <div className="aurora-elevated p-3.5">
-                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                        Active Build Phase
-                      </p>
-                      <p className="font-display mt-1 text-sm font-semibold">Phase {health.phase}</p>
-                    </div>
-
-                    <div className="aurora-elevated p-3.5">
-                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                        Intelligence Mode
-                      </p>
-                      <p className="font-mono mt-1 text-xs font-medium">{health.ai_mode}</p>
-                    </div>
-                  </div>
-                )}
-              </section>
-
-              <section className="aurora-card aurora-stagger-4 p-5 space-y-2">
-                <div className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4" style={{ color: "var(--accent-primary)" }} />
-                  <h2 className="font-display text-sm font-semibold">
-                    Next Up: Mistake Fingerprinting &amp; Personal Memory (Phase 6)
-                  </h2>
-                </div>
-                <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                  C++ static analysis and 6-layer mistake findings are live in{" "}
-                  <strong style={{ color: "var(--text-primary)" }}>Submissions</strong> and{" "}
-                  <strong style={{ color: "var(--text-primary)" }}>Mistake Intelligence</strong>.
-                  Next, Phase 6 links recurring mistakes across problems into persistent
-                  fingerprints.
-                </p>
-              </section>
-            </>
-          ) : activeNav === "submissions" ? (
+      {/* Main Content */}
+      <main key={activeNav} className="fs-container flex-1 min-w-0 fs-enter">
+        {activeNav === "overview" ? (
+          <OverviewDashboard
+            user={user}
+            profile={profile}
+            health={health}
+            healthLoading={healthLoading}
+            healthError={healthError}
+            onRecheckHealth={() => void loadHealth()}
+            motionPaused={motionPaused}
+            onNavigate={navigateTo}
+          />
+        ) : activeNav === "submissions" ? (
+          <div className="py-8 md:py-12 space-y-8">
+            <header className="space-y-3 pb-8 fs-rule-bottom">
+              <p className="fs-eyebrow">Cross-platform history</p>
+              <h1 className="fs-page-title">
+                Submission
+                <br />
+                <em>history.</em>
+              </h1>
+            </header>
             <SubmissionsView
               initialPlatform={importerPlatform}
               autoOpenImporter={openImporterOnNav}
+              initialSubmissionId={pendingSubmissionId}
+              initialVerdictFilter={pendingVerdictFilter}
             />
-          ) : activeNav === "mistakes" ? (
-            <MistakeIntelligenceView />
-          ) : activeNav === "integrations" ? (
+          </div>
+        ) : activeNav === "mistakes" || activeNav === "knowledge" ? (
+          <PatternsView
+            initialTab={activeNav === "knowledge" ? "knowledge" : "mistakes"}
+            onTabChange={(tab) => setActiveNav(tab === "knowledge" ? "knowledge" : "mistakes")}
+          />
+        ) : activeNav === "recommendations" ||
+          activeNav === "revision" ||
+          activeNav === "mentor" ? (
+          <PracticeView
+            onOpenSubmissions={(submissionId) => navigateTo("submissions", { submissionId })}
+            onOpenKnowledgeMap={() => navigateTo("knowledge")}
+          />
+        ) : activeNav === "integrations" ? (
+          <div className="py-8 md:py-12 space-y-8">
+            <header className="space-y-3 pb-8 fs-rule-bottom">
+              <p className="fs-eyebrow">Connected judges &amp; imports</p>
+              <h1 className="fs-page-title">
+                Platform
+                <br />
+                <em>integrations.</em>
+              </h1>
+            </header>
             <IntegrationsView
               onAddSubmissionForPlatform={(targetPlatform) => {
                 setImporterPlatform(targetPlatform);
@@ -555,28 +393,59 @@ export function App() {
                 setActiveNav("submissions");
               }}
             />
-          ) : activeNav === "settings" ? (
+          </div>
+        ) : activeNav === "settings" ? (
+          <div className="py-8 md:py-12 space-y-8">
+            <header className="space-y-3 pb-8 fs-rule-bottom">
+              <p className="fs-eyebrow">Preferences &amp; privacy</p>
+              <h1 className="fs-page-title">
+                Account &amp;
+                <br />
+                <em>settings.</em>
+              </h1>
+            </header>
             <SettingsView
               user={user}
               profile={profile}
               onProfileUpdated={(updated) => setProfile(updated)}
             />
-          ) : (
-            <section className="aurora-card p-6 space-y-3">
-              <p
-                className="text-xs font-semibold uppercase tracking-wider"
-                style={{ color: "var(--accent-primary)" }}
-              >
-                Scheduled for {activeItem.plannedPhase}
-              </p>
-              <h2 className="font-display text-base font-semibold">{activeItem.label}</h2>
-              <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                {activeItem.summary}
-              </p>
-            </section>
-          )}
-        </main>
-      </div>
+          </div>
+        ) : (
+          <section className="py-12 space-y-3">
+            <p className="fs-eyebrow" style={{ color: "var(--accent-peach)" }}>
+              Scheduled for {activeItem.plannedPhase}
+            </p>
+            <h2 className="text-2xl font-medium">{activeItem.label}</h2>
+            <p className="text-sm leading-relaxed max-w-xl" style={{ color: "var(--text-secondary)" }}>
+              {activeItem.summary}
+            </p>
+          </section>
+        )}
+      </main>
+
+      {/* Minimal Editorial Footer & Motion Control */}
+      <footer className="fs-container mt-12">
+        <div className="py-6 fs-rule-top flex flex-col sm:flex-row sm:items-center justify-between gap-4 fs-eyebrow">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <span style={{ color: "var(--text-secondary)" }}>Foresight</span>
+            <button
+              type="button"
+              onClick={() => navigateTo("settings")}
+              className="hover:text-[#FFC3A0] transition-colors uppercase tracking-[0.12em]"
+            >
+              Settings
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMotionPaused((prev) => !prev)}
+            className="self-start sm:self-auto hover:text-[#FFC3A0] transition-colors uppercase tracking-[0.12em] whitespace-nowrap"
+          >
+            {motionPaused ? "▷ Play motion" : "Ⅱ Pause motion"}
+          </button>
+        </div>
+      </footer>
     </div>
   );
 }

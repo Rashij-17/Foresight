@@ -46,8 +46,8 @@ export function SubmissionEvolutionPanel({ evolution }: SubmissionEvolutionPanel
 
       {evolution.complexity_change && (
         <div
-          className="rounded-lg px-3 py-2 flex flex-wrap items-center gap-4 font-mono text-[11px]"
-          style={{ backgroundColor: "rgba(13, 17, 23, 0.45)" }}
+          className="rounded-lg px-3 py-2 flex flex-wrap items-center gap-4 font-mono text-[11px] border"
+          style={{ backgroundColor: "var(--bg-code)", borderColor: "var(--border-subtle)" }}
         >
           <span>
             Time: {evolution.complexity_change.previous_time} {"->"}{" "}
@@ -74,10 +74,10 @@ export function SubmissionEvolutionPanel({ evolution }: SubmissionEvolutionPanel
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
         <div
-          className="rounded-xl border p-3 space-y-1.5"
+          className="rounded-lg border p-3 space-y-1.5"
           style={{
-            borderColor: "rgba(131, 201, 180, 0.3)",
-            backgroundColor: "rgba(131, 201, 180, 0.06)",
+            borderColor: "rgba(175, 201, 153, 0.30)",
+            backgroundColor: "rgba(175, 201, 153, 0.06)",
           }}
         >
           <div
@@ -99,10 +99,10 @@ export function SubmissionEvolutionPanel({ evolution }: SubmissionEvolutionPanel
         </div>
 
         <div
-          className="rounded-xl border p-3 space-y-1.5"
+          className="rounded-lg border p-3 space-y-1.5"
           style={{
-            borderColor: "rgba(226, 184, 131, 0.3)",
-            backgroundColor: "rgba(226, 184, 131, 0.06)",
+            borderColor: "rgba(235, 190, 125, 0.30)",
+            backgroundColor: "rgba(235, 190, 125, 0.06)",
           }}
         >
           <div
@@ -124,10 +124,10 @@ export function SubmissionEvolutionPanel({ evolution }: SubmissionEvolutionPanel
         </div>
 
         <div
-          className="rounded-xl border p-3 space-y-1.5"
+          className="rounded-lg border p-3 space-y-1.5"
           style={{
-            borderColor: "rgba(217, 142, 154, 0.3)",
-            backgroundColor: "rgba(217, 142, 154, 0.06)",
+            borderColor: "rgba(255, 144, 118, 0.30)",
+            backgroundColor: "rgba(255, 144, 118, 0.06)",
           }}
         >
           <div
@@ -154,7 +154,7 @@ export function SubmissionEvolutionPanel({ evolution }: SubmissionEvolutionPanel
           className="rounded-xl border overflow-x-auto max-h-64 p-2.5 font-mono text-[11px]"
           style={{
             borderColor: "var(--border-subtle)",
-            backgroundColor: "var(--bg-primary)",
+            backgroundColor: "var(--bg-code)",
           }}
         >
           {evolution.unified_diff.map((line, idx) => {
@@ -162,12 +162,12 @@ export function SubmissionEvolutionPanel({ evolution }: SubmissionEvolutionPanel
             let bg = "transparent";
             if (line.startsWith("+") && !line.startsWith("+++")) {
               color = "var(--color-success)";
-              bg = "rgba(131, 201, 180, 0.10)";
+              bg = "rgba(175, 201, 153, 0.10)";
             } else if (line.startsWith("-") && !line.startsWith("---")) {
               color = "var(--color-error)";
-              bg = "rgba(217, 142, 154, 0.10)";
+              bg = "rgba(255, 144, 118, 0.10)";
             } else if (line.startsWith("@@")) {
-              color = "var(--accent-primary)";
+              color = "var(--accent-peach)";
             }
             return (
               <pre

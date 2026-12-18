@@ -8,11 +8,11 @@
 
 ## Current Status
 
-**Phase 6 (Mistake Fingerprinting & Persistent Personal Mistake Memory) is complete.**  
-- Backend: In-process `tree-sitter-cpp` AST parser + canonical identifier-stripped fingerprinting, sparse cosine similarity matching (`>= 0.82`), `MistakeFingerprint` & `MistakeHistorySnapshot` persistence, anti-premature-resolution lifecycle evaluation (`newly_detected` → `recurring` → `under_revision` → `improving` → `resolved`), idempotent `POST /api/submissions/sync-capture/`, and `GET /api/submissions/<id>/evolution/`.
-- Frontend: Midnight Aurora dark UI, **Personal Mistake Memory** lifecycle dashboard & AST token/timeline inspector inside **Mistake Intelligence**, **Practice Workspace** (auto-saved browser draft + 1-click auto-analysis + contest lockout), and **Submission Evolution** diff comparator.
+**Phase 7 (Knowledge Mapping & Proficiency Estimation) is complete.**  
+- Backend: In-process `tree-sitter-cpp` AST analysis, 18-category taxonomy, canonical mistake fingerprinting & persistent lifecycle memory (`MistakeFingerprint`), and 18-concept Knowledge Map (`knowledge/` app) with Bayesian smoothing, recency decay, prerequisite DAG, and weakness typology (`INSUFFICIENT_DATA`, `CONCEPTUAL_WEAKNESS`, `IMPLEMENTATION_WEAKNESS`, `PROFICIENT`).
+- Frontend: Midnight Aurora dark UI, **Knowledge Map** interactive tier cards & concept inspector, **Personal Mistake Memory** AST token/timeline inspector, **Practice Workspace** (auto-saved browser draft + contest lockout), and **Submission Evolution** diff comparator.
 - Companions & Safe Harness: Chrome MV3 **Foresight Sync** (`extension/`), local **`mock-judge/`** test harness (external platform extraction remains disabled without explicit platform permission), and **`companion/vscode-foresight/`** VS Code extension.
-- Next up: **Phase 7 (Knowledge Mapping & Proficiency Estimation)**.
+- Next up: **Phase 8 (Personalized Problem Recommendation Engine — Zero-LLM)**.
 
 ---
 

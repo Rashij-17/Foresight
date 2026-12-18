@@ -9,6 +9,7 @@ from .engine.external_analyzers import run_clang_sa, run_cppcheck
 from .engine.parser import UntrustedCodeValidationError, parse_cpp_ast
 from .engine.types import ComplexityEstimate, FindingDraft, StaticAnalysisResult
 from .fingerprinting import recompute_fingerprint_lifecycle, update_memory_for_submission
+from knowledge.estimator import recompute_user_knowledge_map
 from .models import EpistemicLayer, MistakeCategory, SubmissionAnalysis, SubmissionMistake
 from .taxonomy import ensure_mistake_categories_seeded
 
@@ -252,6 +253,7 @@ def analyze_submission(
         submission.save(update_fields=["analysis_status"])
 
     update_memory_for_submission(submission)
+    recompute_user_knowledge_map(submission.user)
     refreshed = list(
         SubmissionMistake.objects.filter(submission=submission)
         .select_related("category", "reclassified_category", "fingerprint", "submission__problem")
@@ -300,4 +302,5 @@ def apply_finding_feedback(
         raise ValueError("Invalid action. Use 'confirm', 'dismiss', or 'reclassify'.")
 
     finding.refresh_from_db()
+    recompute_user_knowledge_map(finding.submission.user)
     return finding

@@ -877,4 +877,173 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
       expect(screen.getByText("Under Revision: 1")).toBeInTheDocument();
     });
   });
+
+  it("renders Knowledge Map concepts, documented Bayesian breakdown, and concept inspector", async () => {
+    localStorage.setItem("foresight_access_token", "fake-access");
+    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+
+    const sampleConcepts = [
+      {
+        id: 1,
+        slug: "arrays",
+        name: "Arrays & Prefix Techniques",
+        group_name: "Tier 1 — Foundations",
+        difficulty_tier: 1,
+        description: "Contiguous indexing and prefix sums.",
+        proficiency_score: 76.5,
+        evidence_confidence: 0.78,
+        diagnostic_status: "PROFICIENT",
+        attempts_count: 8,
+        distinct_problems_count: 6,
+        accepted_count: 6,
+        mistake_count: 0,
+        recurring_fingerprint_count: 0,
+        score_breakdown: {
+          formula: "bayesian_smoothed_weighted_outcome",
+          alpha0: 2.0,
+          baseline: 0.35,
+          weight_sum: 4.5,
+          weighted_success_sum: 4.1,
+          conceptual_errors: 0,
+          implementation_errors: 0,
+          problem_samples: [],
+        },
+        last_practiced_at: "2026-12-18T10:00:00Z",
+        updated_at: "2026-12-18T10:00:00Z",
+        prerequisites: [],
+      },
+      {
+        id: 2,
+        slug: "binary-search",
+        name: "Binary Search & Search on Answer",
+        group_name: "Tier 2 — Linear & Search Patterns",
+        difficulty_tier: 2,
+        description: "Monotonic predicate search and termination bounds.",
+        proficiency_score: 48.2,
+        evidence_confidence: 0.63,
+        diagnostic_status: "IMPLEMENTATION_WEAKNESS",
+        attempts_count: 6,
+        distinct_problems_count: 4,
+        accepted_count: 1,
+        mistake_count: 3,
+        recurring_fingerprint_count: 1,
+        score_breakdown: {
+          formula: "bayesian_smoothed_weighted_outcome",
+          alpha0: 2.0,
+          baseline: 0.35,
+          weight_sum: 3.1,
+          weighted_success_sum: 1.5,
+          conceptual_errors: 0,
+          implementation_errors: 3,
+          problem_samples: [
+            {
+              problem_id: 10,
+              external_id: "bs-1",
+              title: "Search Lower Bound",
+              difficulty: 1500,
+              attempts: 2,
+              first_ac_attempt: null,
+              outcome_score: 0.0,
+              difficulty_weight: 0.8889,
+              recency_decay: 0.99,
+              mistake_penalty: 0.25,
+            },
+          ],
+        },
+        last_practiced_at: "2026-12-18T10:00:00Z",
+        updated_at: "2026-12-18T10:00:00Z",
+        prerequisites: ["arrays"],
+      },
+    ];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me/")) {
+        return Promise.resolve(
+          jsonResponse({
+            user: {
+              id: 1,
+              username: "rashij",
+              email: "rashijohari17@gmail.com",
+              onboarding_completed: true,
+              date_joined: "2026-12-17T18:00:00Z",
+            },
+            profile: SAMPLE_PROFILE,
+          })
+        );
+      }
+      if (url.includes("/api/health/")) {
+        return Promise.resolve(
+          jsonResponse({
+            status: "ok",
+            service: "foresight-api",
+            database: "ok",
+            phase: 7,
+            ai_mode: "deterministic_core",
+          })
+        );
+      }
+      if (url.includes("/api/submissions/analytics/")) {
+        return Promise.resolve(jsonResponse(EMPTY_ANALYTICS));
+      }
+      if (url.includes("/api/knowledge/concepts/binary-search/")) {
+        return Promise.resolve(
+          jsonResponse({
+            ...sampleConcepts[1],
+            prerequisite_details: [
+              {
+                slug: "arrays",
+                name: "Arrays & Prefix Techniques",
+                weight: 1.0,
+                proficiency_score: 76.5,
+                diagnostic_status: "PROFICIENT",
+              },
+            ],
+            related_fingerprints: [],
+          })
+        );
+      }
+      if (url.includes("/api/knowledge/map/")) {
+        return Promise.resolve(
+          jsonResponse({
+            concept_count: 2,
+            formula_metadata: {
+              alpha0: 2.0,
+              baseline_percent: 35.0,
+              recency_lambda_per_day: 0.015,
+              confidence_rule: "1 - exp(-0.25 * distinct_problems)",
+            },
+            summary: {
+              PROFICIENT: 1,
+              IMPLEMENTATION_WEAKNESS: 1,
+              CONCEPTUAL_WEAKNESS: 0,
+              LIMITED_PRACTICE: 0,
+              INSUFFICIENT_DATA: 0,
+            },
+            concepts: sampleConcepts,
+          })
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("Phase 7")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Knowledge Map" }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Dynamic Knowledge Map")).toBeInTheDocument();
+      expect(screen.getByText("Binary Search & Search on Answer")).toBeInTheDocument();
+      expect(screen.getByText("Implementation Weakness: 1")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Binary Search & Search on Answer"));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Concept Proficiency Inspector")).toBeInTheDocument();
+      expect(screen.getByText("Search Lower Bound")).toBeInTheDocument();
+      expect(screen.getByText(/Arrays & Prefix Techniques: 77% \(PROFICIENT\)/i)).toBeInTheDocument();
+    });
+  });
 });

@@ -84,8 +84,8 @@ export function SettingsView({ user, profile, onProfileUpdated }: SettingsViewPr
             role="alert"
             className="aurora-enter rounded-xl border p-3.5 flex items-center gap-2.5 text-xs"
             style={{
-              borderColor: "rgba(217, 142, 154, 0.35)",
-              backgroundColor: "rgba(217, 142, 154, 0.10)",
+              borderColor: "var(--color-error-border)",
+              backgroundColor: "var(--color-error-soft)",
               color: "var(--color-error)",
             }}
           >
@@ -98,8 +98,8 @@ export function SettingsView({ user, profile, onProfileUpdated }: SettingsViewPr
           <div
             className="aurora-enter rounded-xl border p-3.5 flex items-center gap-2.5 text-xs"
             style={{
-              borderColor: "rgba(131, 201, 180, 0.35)",
-              backgroundColor: "rgba(131, 201, 180, 0.10)",
+              borderColor: "rgba(175, 201, 153, 0.32)",
+              backgroundColor: "rgba(175, 201, 153, 0.08)",
               color: "var(--color-success)",
             }}
           >
@@ -228,7 +228,7 @@ export function SettingsView({ user, profile, onProfileUpdated }: SettingsViewPr
             type="checkbox"
             checked={mlConsent}
             onChange={(e) => setMlConsent(e.target.checked)}
-            className="mt-0.5 accent-[#A78BFA]"
+            className="mt-0.5 accent-[#FF7753]"
           />
           <span className="leading-relaxed">
             Allow my <strong>user-confirmed mistake labels</strong> to be used for training
@@ -241,7 +241,7 @@ export function SettingsView({ user, profile, onProfileUpdated }: SettingsViewPr
             type="checkbox"
             checked={externalLlmConsent}
             onChange={(e) => setExternalLlmConsent(e.target.checked)}
-            className="mt-0.5 accent-[#A78BFA]"
+            className="mt-0.5 accent-[#FF7753]"
           />
           <span className="leading-relaxed">
             Allow optional external LLM provider calls if configured (off by default; local Ollama

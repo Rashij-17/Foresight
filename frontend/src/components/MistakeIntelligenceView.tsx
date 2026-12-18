@@ -15,42 +15,48 @@ const LAYER_STYLES: Record<
   CONFIRMED_VERDICT: {
     label: "Confirmed Verdict",
     color: "var(--text-primary)",
-    bg: "rgba(145, 153, 173, 0.14)",
-    border: "rgba(145, 153, 173, 0.30)",
+    bg: "rgba(170, 166, 159, 0.11)",
+    border: "rgba(170, 166, 159, 0.28)",
   },
   STATIC_FINDING: {
     label: "Static Finding",
     color: "var(--color-warning)",
-    bg: "rgba(226, 184, 131, 0.13)",
-    border: "rgba(226, 184, 131, 0.35)",
+    bg: "rgba(235, 190, 125, 0.11)",
+    border: "rgba(235, 190, 125, 0.32)",
   },
   INFERRED_ROOT_CAUSE: {
     label: "Inferred Hypothesis",
-    color: "var(--accent-primary)",
-    bg: "rgba(167, 139, 250, 0.13)",
-    border: "rgba(167, 139, 250, 0.35)",
+    color: "var(--accent-peach)",
+    bg: "rgba(255, 119, 83, 0.11)",
+    border: "rgba(255, 195, 160, 0.32)",
   },
   USER_CONFIRMED: {
     label: "User Confirmed",
     color: "var(--color-success)",
-    bg: "rgba(131, 201, 180, 0.13)",
-    border: "rgba(131, 201, 180, 0.35)",
+    bg: "rgba(175, 201, 153, 0.11)",
+    border: "rgba(175, 201, 153, 0.32)",
   },
   CONCEPTUAL_GAP: {
     label: "Conceptual Gap",
     color: "var(--color-error)",
-    bg: "rgba(217, 142, 154, 0.13)",
-    border: "rgba(217, 142, 154, 0.35)",
+    bg: "rgba(255, 144, 118, 0.11)",
+    border: "rgba(255, 144, 118, 0.32)",
   },
   OPTIMIZATION_OPPORTUNITY: {
     label: "Optimization",
     color: "var(--color-info)",
-    bg: "rgba(126, 165, 214, 0.13)",
-    border: "rgba(126, 165, 214, 0.35)",
+    bg: "rgba(216, 199, 178, 0.10)",
+    border: "rgba(216, 199, 178, 0.28)",
   },
 };
 
-export function MistakeIntelligenceView() {
+interface MistakeIntelligenceViewProps {
+  onOpenKnowledgeMap?: () => void;
+}
+
+export function MistakeIntelligenceView({
+  onOpenKnowledgeMap,
+}: MistakeIntelligenceViewProps = {}) {
   const [findings, setFindings] = useState<SubmissionMistakeFinding[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [categories, setCategories] = useState<MistakeCategoryItem[]>([]);
@@ -120,8 +126,8 @@ export function MistakeIntelligenceView() {
           role="alert"
           className="aurora-enter rounded-xl border p-3.5 flex items-start gap-2.5 text-xs"
           style={{
-            borderColor: "rgba(217, 142, 154, 0.35)",
-            backgroundColor: "rgba(217, 142, 154, 0.10)",
+            borderColor: "var(--color-error-border)",
+            backgroundColor: "var(--color-error-soft)",
             color: "var(--color-error)",
           }}
         >
@@ -131,17 +137,23 @@ export function MistakeIntelligenceView() {
       )}
 
       {/* Persistent Personal Mistake Memory (Phase 6 Fingerprints) */}
-      <MistakeMemorySection refreshSignal={memoryRefreshSignal} onError={setError} />
+      <MistakeMemorySection
+        refreshSignal={memoryRefreshSignal}
+        onError={setError}
+        onOpenKnowledgeMap={onOpenKnowledgeMap}
+      />
 
       {/* Filter Bar */}
       <section className="aurora-card p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <BrainCircuit className="w-4 h-4" style={{ color: "var(--accent-primary)" }} />
           <div>
-            <h2 className="font-display text-sm font-semibold">6-Layer Mistake Diagnostics</h2>
+            <h2 className="font-display text-sm font-semibold">
+              Submission-by-Submission Review ({totalCount})
+            </h2>
             <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-              {totalCount} findings separating confirmed verdicts, static warnings, and inferred
-              hypotheses
+              Confirm real bugs or dismiss false alarms on individual code lines so your interview
+              coach stays accurate
             </p>
           </div>
         </div>
@@ -289,8 +301,8 @@ export function MistakeIntelligenceView() {
                         className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border text-[11px] font-semibold transition-transform active:scale-[0.98]"
                         style={{
                           color: "var(--color-success)",
-                          borderColor: "rgba(131, 201, 180, 0.35)",
-                          backgroundColor: "rgba(131, 201, 180, 0.12)",
+                          borderColor: "rgba(175, 201, 153, 0.32)",
+                          backgroundColor: "rgba(175, 201, 153, 0.11)",
                         }}
                       >
                         <Check className="w-3 h-3" />

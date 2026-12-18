@@ -179,8 +179,8 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
           role="alert"
           className="aurora-enter rounded-xl border p-3.5 flex items-start gap-2.5 text-xs"
           style={{
-            borderColor: "rgba(217, 142, 154, 0.35)",
-            backgroundColor: "rgba(217, 142, 154, 0.10)",
+            borderColor: "var(--color-error-border)",
+            backgroundColor: "var(--color-error-soft)",
             color: "var(--color-error)",
           }}
         >
@@ -193,8 +193,8 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
         <div
           className="aurora-enter rounded-xl border p-3.5 flex items-start gap-2.5 text-xs"
           style={{
-            borderColor: "rgba(131, 201, 180, 0.35)",
-            backgroundColor: "rgba(131, 201, 180, 0.10)",
+            borderColor: "rgba(175, 201, 153, 0.32)",
+            backgroundColor: "rgba(175, 201, 153, 0.08)",
             color: "var(--color-success)",
           }}
         >
@@ -275,7 +275,7 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
                   type="checkbox"
                   checked={includeSourcesConsent}
                   onChange={(e) => setIncludeSourcesConsent(e.target.checked)}
-                  className="mt-0.5 accent-[#A78BFA]"
+                  className="mt-0.5 accent-[#FF7753]"
                 />
                 <span className="leading-relaxed">
                   Optional: Enable authorized <code>includeSources=true</code> with my own
@@ -349,7 +349,7 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
               return (
                 <div
                   key={acc.id}
-                  className="aurora-elevated p-4 flex flex-wrap items-center justify-between gap-3 transition-colors duration-150 hover:border-[#A78BFA]/30"
+                  className="aurora-elevated p-4 flex flex-wrap items-center justify-between gap-3 transition-colors duration-150 hover:border-[#FFC3A0]/40"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">

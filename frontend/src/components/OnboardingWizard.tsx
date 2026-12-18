@@ -75,19 +75,22 @@ export function OnboardingWizard({
 
   return (
     <div
-      className="aurora-backdrop min-h-screen px-4 py-10 flex items-center justify-center"
-      style={{ backgroundColor: "var(--bg-canvas)", color: "var(--text-primary)" }}
+      className="min-h-screen px-4 py-10 flex items-center justify-center"
+      style={{
+        backgroundColor: "var(--bg-primary)",
+        color: "var(--text-primary)",
+      }}
     >
-      <div className="aurora-card aurora-enter relative z-10 max-w-xl w-full rounded-2xl p-6 sm:p-7 space-y-6">
+      <div
+        className="fs-enter relative z-10 max-w-xl w-full rounded-2xl border p-6 sm:p-8 space-y-6"
+        style={{ backgroundColor: "var(--bg-secondary)", borderColor: "var(--border-subtle)" }}
+      >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p
-              className="text-xs font-semibold uppercase tracking-wider"
-              style={{ color: "var(--accent-primary)" }}
-            >
+            <p className="fs-eyebrow" style={{ color: "var(--accent-peach)" }}>
               Learner Onboarding
             </p>
-            <h1 className="font-display text-xl font-bold mt-1">
+            <h1 className="font-display text-2xl font-medium tracking-[-0.03em] mt-2">
               Welcome to Foresight, {username}
             </h1>
             <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
@@ -110,8 +113,8 @@ export function OnboardingWizard({
             role="alert"
             className="aurora-enter rounded-xl border p-3.5 flex items-start gap-2.5 text-xs"
             style={{
-              borderColor: "rgba(217, 142, 154, 0.35)",
-              backgroundColor: "rgba(217, 142, 154, 0.10)",
+              borderColor: "var(--color-error-border)",
+              backgroundColor: "var(--color-error-soft)",
               color: "var(--color-error)",
             }}
           >

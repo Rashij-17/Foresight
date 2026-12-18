@@ -1,15 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { AlertCircle, Moon, ShieldCheck, Sparkles, Sun } from "lucide-react";
+import { AlertCircle, ShieldCheck } from "lucide-react";
 import { loginUser, registerUser } from "../api/auth";
 import type { AuthSessionPayload } from "../types/auth";
+import { CopperArtwork } from "./CopperArtwork";
 
 interface AuthScreenProps {
   onAuthenticated: (session: AuthSessionPayload) => void;
-  darkMode: boolean;
-  onToggleTheme: () => void;
+  motionPaused?: boolean;
 }
 
-export function AuthScreen({ onAuthenticated, darkMode, onToggleTheme }: AuthScreenProps) {
+export function AuthScreen({ onAuthenticated, motionPaused = false }: AuthScreenProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -44,45 +44,74 @@ export function AuthScreen({ onAuthenticated, darkMode, onToggleTheme }: AuthScr
 
   return (
     <div
-      className="aurora-backdrop min-h-screen flex flex-col justify-center px-4 py-12"
-      style={{ backgroundColor: "var(--bg-canvas)", color: "var(--text-primary)" }}
+      className="min-h-screen relative isolate overflow-hidden flex flex-col justify-between px-6 py-8"
+      style={{ backgroundColor: "var(--bg-primary)", color: "var(--text-primary)" }}
     >
-      <div className="relative z-10 max-w-md w-full mx-auto space-y-6 aurora-enter">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center border"
-              style={{
-                backgroundColor: "var(--accent-soft)",
-                borderColor: "var(--border-accent)",
-              }}
-            >
-              <Sparkles className="w-5 h-5" style={{ color: "var(--accent-primary)" }} />
-            </div>
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight">Foresight</h1>
-              <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                Learn from your past. Code better in the future.
-              </p>
-            </div>
+      {/* Ambient real-time molten copper artwork */}
+      <div
+        className="pointer-events-none absolute inset-y-0 right-[-12%] w-[90%] lg:w-[68%] z-[-1] opacity-75"
+        style={{
+          maskImage: "linear-gradient(90deg, transparent 0%, #000 32%, #000 100%)",
+          WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 32%, #000 100%)",
+        }}
+      >
+        <CopperArtwork variant={0} paused={motionPaused} className="w-full h-full" />
+      </div>
+
+      {/* Header wordmark */}
+      <header className="fs-container flex items-center justify-between py-2">
+        <span className="fs-wordmark">foresight</span>
+        <span className="fs-eyebrow hidden sm:inline">Coding mistake intelligence</span>
+      </header>
+
+      {/* Main split content */}
+      <main className="fs-container my-auto py-12 grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-12 items-center">
+        <div className="space-y-5 max-w-xl fs-enter">
+          <div
+            className="inline-flex items-center gap-2.5 fs-eyebrow"
+            style={{ color: "#ff946f" }}
+          >
+            <svg width="23" height="18" viewBox="0 0 23 18" aria-hidden="true">
+              <path
+                d="M0 9H5L8 2L13 16L16 9H23"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="fs-wave-path"
+              />
+            </svg>
+            <span>Reflective practice</span>
           </div>
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="aurora-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
-            aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+          <h1
+            className="font-display font-medium tracking-[-0.06em] leading-[0.94]"
+            style={{ fontSize: "clamp(48px, 6.2vw, 96px)" }}
           >
-            {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-            <span>{darkMode ? "Light" : "Dark"}</span>
-          </button>
+            Learn from
+            <br />
+            <em className="font-serif-accent">your past.</em>
+          </h1>
+
+          <p className="text-[15px] leading-relaxed max-w-md" style={{ color: "var(--text-secondary)" }}>
+            Track cross-platform submissions, uncover recurring C++ mistakes, and build lasting
+            problem-solving discipline without distractions.
+          </p>
         </div>
 
-        <div className="aurora-card rounded-2xl p-6 sm:p-7 space-y-5">
+        {/* Auth Form Panel */}
+        <div
+          className="fs-enter w-full max-w-md lg:ml-auto rounded-2xl border p-6 sm:p-8 space-y-6"
+          style={{
+            backgroundColor: "rgba(21, 21, 20, 0.9)",
+            borderColor: "var(--border-subtle)",
+          }}
+        >
           <div
             role="tablist"
             aria-label="Authentication mode"
-            className="aurora-elevated grid grid-cols-2 p-1"
+            className="flex items-center gap-6 pb-3 fs-rule-bottom"
           >
             <button
               type="button"
@@ -92,13 +121,14 @@ export function AuthScreen({ onAuthenticated, darkMode, onToggleTheme }: AuthScr
                 setMode("login");
                 setError(null);
               }}
-              className="py-2 text-xs font-semibold rounded-[10px] transition-all duration-200"
+              className="inline-flex items-center gap-2 text-sm pb-1 transition-colors"
               style={{
-                backgroundColor: mode === "login" ? "var(--accent-primary)" : "transparent",
-                color: mode === "login" ? "#0D1117" : "var(--text-secondary)",
+                color: mode === "login" ? "var(--text-primary)" : "var(--text-muted)",
+                fontWeight: mode === "login" ? 500 : 400,
               }}
             >
-              Sign In
+              {mode === "login" && <span className="fs-nav-dot" />}
+              <span>Sign In</span>
             </button>
             <button
               type="button"
@@ -108,23 +138,24 @@ export function AuthScreen({ onAuthenticated, darkMode, onToggleTheme }: AuthScr
                 setMode("register");
                 setError(null);
               }}
-              className="py-2 text-xs font-semibold rounded-[10px] transition-all duration-200"
+              className="inline-flex items-center gap-2 text-sm pb-1 transition-colors"
               style={{
-                backgroundColor: mode === "register" ? "var(--accent-primary)" : "transparent",
-                color: mode === "register" ? "#0D1117" : "var(--text-secondary)",
+                color: mode === "register" ? "var(--text-primary)" : "var(--text-muted)",
+                fontWeight: mode === "register" ? 500 : 400,
               }}
             >
-              Create Account
+              {mode === "register" && <span className="fs-nav-dot" />}
+              <span>Create Account</span>
             </button>
           </div>
 
           {error && (
             <div
               role="alert"
-              className="aurora-enter rounded-xl border p-3.5 flex items-start gap-2.5 text-xs"
+              className="fs-enter rounded-lg border p-3.5 flex items-start gap-2.5 text-xs"
               style={{
-                borderColor: "rgba(217, 142, 154, 0.35)",
-                backgroundColor: "rgba(217, 142, 154, 0.10)",
+                borderColor: "var(--color-error-border)",
+                backgroundColor: "var(--color-error-soft)",
                 color: "var(--color-error)",
               }}
             >
@@ -136,7 +167,7 @@ export function AuthScreen({ onAuthenticated, darkMode, onToggleTheme }: AuthScr
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
             {mode === "login" ? (
               <div className="space-y-1.5">
-                <label htmlFor="auth-identifier" className="block text-xs font-medium">
+                <label htmlFor="auth-identifier" className="block fs-eyebrow">
                   Username or Email
                 </label>
                 <input
@@ -145,13 +176,13 @@ export function AuthScreen({ onAuthenticated, darkMode, onToggleTheme }: AuthScr
                   required
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  className="aurora-input w-full px-3.5 py-2.5 text-sm"
+                  className="fs-input w-full px-3.5 py-3 text-sm"
                 />
               </div>
             ) : (
               <>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-username" className="block text-xs font-medium">
+                  <label htmlFor="auth-username" className="block fs-eyebrow">
                     Username
                   </label>
                   <input
@@ -161,11 +192,11 @@ export function AuthScreen({ onAuthenticated, darkMode, onToggleTheme }: AuthScr
                     minLength={3}
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="aurora-input w-full px-3.5 py-2.5 text-sm"
+                    className="fs-input w-full px-3.5 py-3 text-sm"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-email" className="block text-xs font-medium">
+                  <label htmlFor="auth-email" className="block fs-eyebrow">
                     Email
                   </label>
                   <input
@@ -174,14 +205,14 @@ export function AuthScreen({ onAuthenticated, darkMode, onToggleTheme }: AuthScr
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="aurora-input w-full px-3.5 py-2.5 text-sm"
+                    className="fs-input w-full px-3.5 py-3 text-sm"
                   />
                 </div>
               </>
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor="auth-password" className="block text-xs font-medium">
+              <label htmlFor="auth-password" className="block fs-eyebrow">
                 Password
               </label>
               <input
@@ -191,13 +222,13 @@ export function AuthScreen({ onAuthenticated, darkMode, onToggleTheme }: AuthScr
                 minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="aurora-input w-full px-3.5 py-2.5 text-sm"
+                className="fs-input w-full px-3.5 py-3 text-sm"
               />
             </div>
 
             {mode === "register" && (
               <div className="space-y-1.5">
-                <label htmlFor="auth-confirm-password" className="block text-xs font-medium">
+                <label htmlFor="auth-confirm-password" className="block fs-eyebrow">
                   Confirm Password
                 </label>
                 <input
@@ -207,7 +238,7 @@ export function AuthScreen({ onAuthenticated, darkMode, onToggleTheme }: AuthScr
                   minLength={8}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="aurora-input w-full px-3.5 py-2.5 text-sm"
+                  className="fs-input w-full px-3.5 py-3 text-sm"
                 />
               </div>
             )}
@@ -215,25 +246,37 @@ export function AuthScreen({ onAuthenticated, darkMode, onToggleTheme }: AuthScr
             <button
               type="submit"
               disabled={submitting}
-              className="aurora-btn-primary w-full py-2.5 text-sm disabled:opacity-60"
+              className="fs-cta w-full justify-center mt-2 min-h-[46px]"
             >
-              {submitting
-                ? "Please wait..."
-                : mode === "login"
-                  ? "Sign In"
-                  : "Create Account"}
+              <span>
+                {submitting
+                  ? "Please wait..."
+                  : mode === "login"
+                    ? "Sign In"
+                    : "Create Account"}
+              </span>
+              {!submitting && (
+                <span className="fs-arrow" aria-hidden="true">
+                  ↗
+                </span>
+              )}
             </button>
           </form>
 
           <div
-            className="pt-3.5 border-t flex items-center gap-2.5 text-xs"
-            style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}
+            className="pt-4 fs-rule-top flex items-center gap-2.5 text-xs"
+            style={{ color: "var(--text-muted)" }}
           >
             <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: "var(--color-success)" }} />
             <span>Your submission data and mistake history remain private to your account.</span>
           </div>
         </div>
-      </div>
+      </main>
+
+      <footer className="fs-container py-3 flex items-center justify-between fs-eyebrow">
+        <span>Foresight</span>
+        <span>Deterministic Core</span>
+      </footer>
     </div>
   );
 }

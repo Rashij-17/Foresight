@@ -16,7 +16,7 @@ def test_health_endpoint_returns_ok():
         "status": "ok",
         "service": "foresight-api",
         "database": "ok",
-        "phase": 6,
+        "phase": 7,
         "ai_mode": "deterministic_core",
     }
 

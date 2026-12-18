@@ -158,10 +158,10 @@ export function PracticeWorkspacePanel({
           className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs cursor-pointer select-none"
           style={{
             borderColor: draft.isContestMode
-              ? "rgba(226, 184, 131, 0.5)"
+              ? "rgba(235, 190, 125, 0.48)"
               : "var(--border-subtle)",
             backgroundColor: draft.isContestMode
-              ? "rgba(226, 184, 131, 0.10)"
+              ? "rgba(235, 190, 125, 0.10)"
               : "var(--bg-elevated)",
             color: draft.isContestMode ? "var(--color-warning)" : "var(--text-secondary)",
           }}
@@ -182,8 +182,8 @@ export function PracticeWorkspacePanel({
         <div
           className="rounded-xl border px-3.5 py-2.5 text-xs"
           style={{
-            borderColor: "rgba(226, 184, 131, 0.4)",
-            backgroundColor: "rgba(226, 184, 131, 0.08)",
+            borderColor: "rgba(235, 190, 125, 0.35)",
+            backgroundColor: "rgba(235, 190, 125, 0.08)",
             color: "var(--color-warning)",
           }}
         >
@@ -283,7 +283,8 @@ export function PracticeWorkspacePanel({
           rows={10}
           value={draft.code}
           onChange={(e) => setDraft((prev) => ({ ...prev, code: e.target.value }))}
-          className="aurora-input w-full p-3.5 text-xs font-mono leading-relaxed"
+          className="aurora-input w-full p-4 text-xs font-mono leading-relaxed"
+          style={{ backgroundColor: "var(--bg-code)" }}
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -327,8 +328,8 @@ export function PracticeWorkspacePanel({
         <div
           className="rounded-xl border px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"
           style={{
-            borderColor: "rgba(131, 201, 180, 0.35)",
-            backgroundColor: "rgba(131, 201, 180, 0.08)",
+            borderColor: "rgba(175, 201, 153, 0.32)",
+            backgroundColor: "rgba(175, 201, 153, 0.08)",
             color: "var(--color-success)",
           }}
         >

@@ -1,6 +1,6 @@
 # Foresight — Progress Log
 
-**Current Phase:** Phase 6 — Mistake Fingerprinting & Persistent Personal Mistake Memory (**Complete**) → Ready for **Phase 7: Knowledge Mapping & Proficiency Estimation**
+**Current Phase:** Phase 7 — Knowledge Mapping & Proficiency Estimation (**Complete**) → Ready for **Phase 8: Personalized Recommendation Engine (Zero-LLM)**
 
 ---
 
@@ -15,8 +15,8 @@
 | **Phase 4** | Submission Dashboard & Verdict Analytics | **Done** | `GET /api/submissions/analytics/` + Recharts Overview |
 | **Phase 5** | C++ Static Analysis (Tree-sitter, Cppcheck, Clang SA, Rules) & Taxonomy | **Done** | `tree-sitter-cpp`, isolated Cppcheck/Clang SA runners, 12 DSA rules, 6 epistemic layers, Mistake Intelligence UI; 31 backend + 5 frontend tests passing |
 | **Phase 6** | Mistake Fingerprinting & Persistent Personal Mistake Memory | **Done** | `MistakeFingerprint`, `MistakeHistorySnapshot`, canonical AST tokens, cosine similarity (`>= 0.82`), anti-premature-resolution lifecycle; 36 backend + 8 frontend tests passing |
-| **Phase 7** | Knowledge Mapping & Proficiency Estimation | Next | Module H |
-| **Phase 8** | Personalized Recommendation Engine (Zero-LLM) | Pending | Module I |
+| **Phase 7** | Knowledge Mapping & Proficiency Estimation | **Done** | `knowledge` app (18 concepts, prerequisite DAG, Bayesian smoothing, `C_c` confidence, conceptual vs implementation weakness typology); 39 backend + 9 frontend tests passing |
+| **Phase 8** | Personalized Recommendation Engine (Zero-LLM) | Next | Module I |
 | **Phase 9** | Intelligent Revision Scheduler | Pending | Module J |
 | **Phase 10** | Custom Deterministic Foresight Intelligence Agent | Pending | Module L (Full Zero-Cost MVP) |
 | **Phase 11** | Optional Local AI Mentor (Ollama `Qwen2.5-Coder`) | Post-MVP | Module M |
@@ -30,6 +30,10 @@
 
 ## Log Entries
 
+- **2026-12-18 (Phase 7):** Implemented Dynamic Knowledge Mapping & Proficiency Estimation:
+  - Added `knowledge` Django app (`Concept`, `ConceptPrerequisite`, `ProblemConcept`, `UserConceptMastery`, `knowledge.0001_initial`) seeding all 18 canonical DSA concepts across Tiers 1–4, 21 prerequisite DAG edges, and deterministic platform tag aliases.
+  - Built `backend/knowledge/estimator.py` implementing documented Bayesian smoothing (`alpha0=2.0`, baseline `35%`), difficulty weighting (`[800, 2600]`), recency decay (`lambda=0.015/day`), evidence confidence (`1 - exp(-0.25 * N)`), and 5 diagnostic weakness states (`INSUFFICIENT_DATA`, `LIMITED_PRACTICE`, `CONCEPTUAL_WEAKNESS`, `IMPLEMENTATION_WEAKNESS`, `PROFICIENT`).
+  - Exposed `/api/knowledge/map/`, `/api/knowledge/recompute/`, and `/api/knowledge/concepts/<slug>/`, bumped `/api/health/` to `phase: 7`, and built `KnowledgeMapView` (`39` backend `pytest` tests and `9` frontend `vitest` tests passing).
 - **2026-12-18 (Phase 6):** Implemented deterministic Mistake Fingerprinting & Persistent Personal Mistake Memory:
   - Added `MistakeFingerprint` and `MistakeHistorySnapshot` models plus `fingerprint`, `algorithmic_pattern`, and `ast_signature` fields on `SubmissionMistake` (`analysis.0002`).
   - Built `backend/analysis/fingerprinting.py` with Tree-sitter C++ identifier-stripped AST normalization, equivalence pattern mapping, L2-normalized sparse feature vectors + cosine similarity matching (`>= 0.82`), daily snapshots, and anti-premature-resolution lifecycle evaluation (`>= 2` independent clean distinct problems → `improving`, `>= 4` spanning `>= 14` days → `resolved`, same-problem retries ignored).

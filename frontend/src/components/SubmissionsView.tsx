@@ -34,14 +34,14 @@ import { PracticeWorkspacePanel } from "./PracticeWorkspacePanel";
 import { SubmissionEvolutionPanel } from "./SubmissionEvolutionPanel";
 
 const VERDICT_STYLES: Record<SubmissionVerdict, { color: string; bg: string; border: string }> = {
-  AC: { color: "var(--color-success)", bg: "rgba(131, 201, 180, 0.12)", border: "rgba(131, 201, 180, 0.35)" },
-  WA: { color: "var(--color-error)", bg: "rgba(217, 142, 154, 0.12)", border: "rgba(217, 142, 154, 0.35)" },
-  TLE: { color: "var(--color-warning)", bg: "rgba(226, 184, 131, 0.12)", border: "rgba(226, 184, 131, 0.35)" },
-  MLE: { color: "var(--color-warning)", bg: "rgba(226, 184, 131, 0.12)", border: "rgba(226, 184, 131, 0.35)" },
-  RE: { color: "var(--color-error)", bg: "rgba(217, 142, 154, 0.12)", border: "rgba(217, 142, 154, 0.35)" },
-  CE: { color: "var(--accent-primary)", bg: "rgba(167, 139, 250, 0.12)", border: "rgba(167, 139, 250, 0.35)" },
-  PARTIAL: { color: "var(--color-info)", bg: "rgba(126, 165, 214, 0.12)", border: "rgba(126, 165, 214, 0.35)" },
-  UNKNOWN: { color: "var(--text-secondary)", bg: "rgba(145, 153, 173, 0.12)", border: "rgba(145, 153, 173, 0.25)" },
+  AC: { color: "var(--color-success)", bg: "rgba(175, 201, 153, 0.11)", border: "rgba(175, 201, 153, 0.32)" },
+  WA: { color: "var(--color-error)", bg: "rgba(255, 144, 118, 0.11)", border: "rgba(255, 144, 118, 0.32)" },
+  TLE: { color: "var(--color-warning)", bg: "rgba(235, 190, 125, 0.11)", border: "rgba(235, 190, 125, 0.32)" },
+  MLE: { color: "var(--color-warning)", bg: "rgba(235, 190, 125, 0.11)", border: "rgba(235, 190, 125, 0.32)" },
+  RE: { color: "#f28b82", bg: "rgba(242, 139, 130, 0.11)", border: "rgba(242, 139, 130, 0.32)" },
+  CE: { color: "var(--accent-peach)", bg: "rgba(255, 119, 83, 0.11)", border: "rgba(255, 195, 160, 0.32)" },
+  PARTIAL: { color: "var(--color-info)", bg: "rgba(216, 199, 178, 0.10)", border: "rgba(216, 199, 178, 0.28)" },
+  UNKNOWN: { color: "var(--text-muted)", bg: "rgba(170, 166, 159, 0.08)", border: "var(--border-subtle)" },
 };
 
 function formatOptionalMetric(value: number | null, unit: string): string {
@@ -54,11 +54,15 @@ function formatOptionalMetric(value: number | null, unit: string): string {
 interface SubmissionsViewProps {
   initialPlatform?: PlatformId;
   autoOpenImporter?: boolean;
+  initialSubmissionId?: number;
+  initialVerdictFilter?: string;
 }
 
 export function SubmissionsView({
   initialPlatform,
   autoOpenImporter = false,
+  initialSubmissionId,
+  initialVerdictFilter,
 }: SubmissionsViewProps) {
   const [items, setItems] = useState<SubmissionItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -66,7 +70,7 @@ export function SubmissionsView({
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
-  const [verdictFilter, setVerdictFilter] = useState("");
+  const [verdictFilter, setVerdictFilter] = useState(initialVerdictFilter ?? "");
   const [platformFilter, setPlatformFilter] = useState("");
 
   const [showImporter, setShowImporter] = useState(autoOpenImporter);
@@ -125,6 +129,18 @@ export function SubmissionsView({
       setShowImporter(true);
     }
   }, [initialPlatform, autoOpenImporter]);
+
+  useEffect(() => {
+    if (initialVerdictFilter !== undefined) {
+      setVerdictFilter(initialVerdictFilter);
+    }
+  }, [initialVerdictFilter]);
+
+  useEffect(() => {
+    if (initialSubmissionId) {
+      void openDetail(initialSubmissionId);
+    }
+  }, [initialSubmissionId]);
 
   async function handleUrlParse() {
     if (!problemUrl.trim()) return;
@@ -300,8 +316,8 @@ export function SubmissionsView({
           role="alert"
           className="aurora-enter rounded-xl border p-3.5 flex items-start gap-2.5 text-xs"
           style={{
-            borderColor: "rgba(217, 142, 154, 0.35)",
-            backgroundColor: "rgba(217, 142, 154, 0.10)",
+            borderColor: "var(--color-error-border)",
+            backgroundColor: "var(--color-error-soft)",
             color: "var(--color-error)",
           }}
         >
@@ -657,21 +673,27 @@ export function SubmissionsView({
           {evolutionData && <SubmissionEvolutionPanel evolution={evolutionData} />}
 
           {selectedDetail.source_code ? (
-            <div className="aurora-elevated overflow-x-auto max-h-96 p-2 text-xs font-mono">
+            <div
+              className="rounded-lg border overflow-x-auto max-h-96 p-3 text-xs font-mono"
+              style={{
+                backgroundColor: "var(--bg-code)",
+                borderColor: "var(--border-subtle)",
+              }}
+            >
               {selectedDetail.source_code.split("\n").map((lineText, idx) => {
                 const lineNum = idx + 1;
                 const isFlagged = flaggedLines.has(lineNum);
                 return (
                   <div
                     key={lineNum}
-                    className={`flex gap-3 px-2.5 py-0.5 rounded-md ${
+                    className={`flex gap-3 px-2.5 py-0.5 rounded-sm ${
                       isFlagged ? "aurora-code-line-flagged" : ""
                     }`}
                   >
                     <span
                       className="select-none w-8 text-right shrink-0"
                       style={{
-                        color: isFlagged ? "var(--accent-primary)" : "var(--text-secondary)",
+                        color: isFlagged ? "var(--accent-orange)" : "var(--text-muted)",
                       }}
                     >
                       {lineNum}
@@ -758,7 +780,7 @@ export function SubmissionsView({
                     <tr
                       key={sub.id}
                       onClick={() => void openDetail(sub.id)}
-                      className="cursor-pointer transition-colors duration-150 hover:bg-[#A78BFA]/[0.06]"
+                      className="cursor-pointer transition-colors duration-150 hover:bg-[#FFC3A0]/[0.04]"
                       style={{
                         backgroundColor: isSelected ? "var(--accent-soft)" : "transparent",
                       }}
