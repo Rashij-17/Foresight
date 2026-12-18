@@ -21,10 +21,15 @@ db.sqlite3
 media/
 staticfiles/
 
-# Node / Frontend
+# Node / Frontend / Extensions
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+extension/node_modules/
+extension/dist/
+companion/*/node_modules/
+companion/*/dist/
+companion/*/out/
 *.tsbuildinfo
 npm-debug.log*
 

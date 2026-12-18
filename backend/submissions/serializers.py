@@ -22,6 +22,7 @@ class SubmissionListSerializer(serializers.ModelSerializer):
             "id",
             "platform",
             "external_submission_id",
+            "client_submission_uuid",
             "import_source",
             "problem",
             "raw_language",
@@ -107,3 +108,19 @@ class AttachSourceCodeSerializer(serializers.Serializer):
         if not value.strip():
             raise serializers.ValidationError("Source code cannot be empty.")
         return value
+
+
+class SyncCaptureSerializer(ManualSubmissionSerializer):
+    """Idempotent payload from Foresight Sync MV3 extension, Workspace, or VS Code companion."""
+
+    client_submission_uuid = serializers.CharField(max_length=64, required=True)
+    import_source = serializers.ChoiceField(
+        choices=(
+            Submission.ImportSource.BROWSER_EXTENSION,
+            Submission.ImportSource.WORKSPACE,
+            Submission.ImportSource.VSCODE_COMPANION,
+        ),
+        default=Submission.ImportSource.BROWSER_EXTENSION,
+    )
+    auto_analyze = serializers.BooleanField(default=True)
+

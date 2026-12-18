@@ -30,6 +30,10 @@
 
 ## Log Entries
 
+- **2026-12-18 (Automated Capture Workflow: Foresight Sync, Practice Workspace, VS Code Companion & Submission Evolution):**
+  - Backend: Added idempotent `client_submission_uuid` deduplication (`submissions.0002`), `POST /api/submissions/sync-capture/` (auto-triggers C++ static analysis when not in contest mode and enforces live contest lockout when `is_contest_submission=true`), `GET /api/submissions/sync-status/`, and `GET /api/submissions/<id>/evolution/` (`backend/submissions/evolution.py`) comparing previous vs. current attempt diffs, resolved/persisting/new findings, and complexity deltas (`33` backend `pytest` tests passing).
+  - Chrome MV3 Extension (`extension/`): Built modular TypeScript MV3 companion (`localMockAdapter`, gated external adapter policy, submit-only `snapshotManager`, bounded `verdictObserver`, `normalizer`, `authManager`, persistent `chrome.storage.local` + `chrome.alarms` retry `syncQueue`, pause/resume toggle, popup UI) verified against local `mock-judge/` (`3` extension `vitest` tests + `dist/` production build passing).
+  - Workspace, Evolution UI & VS Code Companion: Added auto-saved **Foresight Practice Workspace** + **Live Contest Mode** lockout and **Submission Evolution** diff/findings comparator inside `frontend/src/components/SubmissionsView.tsx`, plus standalone local-first `companion/vscode-foresight/` VS Code extension.
 - **2026-12-17 (Phase 5):** Implemented C++ static analysis engine and 6-layer mistake taxonomy:
   - Installed `tree-sitter==0.27.0` and `tree-sitter-cpp==0.23.4` (`cp314-win_amd64` verified).
   - Built in-process Tree-sitter AST parser (`<= 100 KB`, `<= 5000` lines, zero execution), isolated `cppcheck` & `clang++ --analyze` wrappers (with include-path sanitization, `shell=False`, `5s` timeout, and graceful fallback when absent), 12 C++ DSA rules, and conservative complexity estimation.

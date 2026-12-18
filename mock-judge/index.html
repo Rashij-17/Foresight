@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Foresight Local Mock Judge (MV3 Test Harness)</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-foresight-mock-judge="true">
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <span class="badge">LOCAL TEST HARNESS</span>
+          <h1>Mock Coding Environment</h1>
+        </div>
+        <label class="contest-toggle">
+          <input id="mock-contest-toggle" type="checkbox" />
+          <span>Simulate Live Contest</span>
+        </label>
+      </header>
+
+      <section class="panel">
+        <div class="row">
+          <label>
+            Problem
+            <select id="mock-problem-select">
+              <option
+                value="two-sum"
+                data-platform="leetcode"
+                data-url="https://leetcode.com/problems/two-sum/"
+                data-difficulty="1000"
+                data-tags="arrays,hashing"
+              >
+                Two Sum (LeetCode / 1000)
+              </option>
+              <option
+                value="1901A"
+                data-platform="codeforces"
+                data-url="https://codeforces.com/problemset/problem/1901/A"
+                data-difficulty="800"
+                data-tags="greedy,math"
+              >
+                1901A — Line Trip (Codeforces / 800)
+              </option>
+            </select>
+          </label>
+
+          <label>
+            Language
+            <select id="mock-language-select">
+              <option value="cpp">C++20</option>
+              <option value="python">Python 3</option>
+              <option value="java">Java 17</option>
+            </select>
+          </label>
+
+          <label>
+            Simulated Outcome
+            <select id="mock-outcome-select">
+              <option value="WA">Wrong Answer (WA)</option>
+              <option value="TLE">Time Limit Exceeded (TLE)</option>
+              <option value="AC">Accepted (AC)</option>
+              <option value="RE">Runtime Error (RE)</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="editor-label">
+          Source Code Editor
+          <textarea id="mock-code-editor" rows="12" spellcheck="false">#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int a = 100000, b = 100000;
+    long long prod = a * b; // intentional 32-bit overflow for testing
+    cout &lt;&lt; prod &lt;&lt; "\n";
+    return 0;
+}</textarea>
+        </label>
+
+        <div class="actions">
+          <button id="mock-submit-btn" type="button">Submit Solution</button>
+          <span id="mock-status-note">Ready to submit</span>
+        </div>
+      </section>
+
+      <section id="mock-verdict-banner" class="panel verdict-idle" aria-live="polite">
+        <strong>Verdict:</strong> <span id="mock-verdict-text">Not submitted yet</span>
+        <span id="mock-telemetry-text"></span>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

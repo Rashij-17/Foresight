@@ -53,6 +53,9 @@ class Submission(models.Model):
         CSV_IMPORT = "csv_import", "CSV Import"
         JSON_IMPORT = "json_import", "Authorized JSON Import"
         URL_IMPORT = "url_import", "Problem URL Import"
+        BROWSER_EXTENSION = "browser_extension", "Foresight Sync Extension"
+        WORKSPACE = "workspace", "Foresight Practice Workspace"
+        VSCODE_COMPANION = "vscode_companion", "VS Code Companion"
 
     class AnalysisStatus(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -79,6 +82,7 @@ class Submission(models.Model):
     )
     platform = models.CharField(max_length=24, choices=PlatformChoice.choices)
     external_submission_id = models.CharField(max_length=64, blank=True, default="")
+    client_submission_uuid = models.CharField(max_length=64, blank=True, default="")
     import_source = models.CharField(max_length=24, choices=ImportSource.choices)
     raw_language = models.CharField(max_length=64, blank=True, default="")
     language = models.CharField(max_length=16, choices=Language.choices, default=Language.CPP)
@@ -115,7 +119,12 @@ class Submission(models.Model):
                 fields=["user", "platform", "external_submission_id"],
                 condition=Q(external_submission_id__gt=""),
                 name="uniq_user_platform_external_submission",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["user", "client_submission_uuid"],
+                condition=Q(client_submission_uuid__gt=""),
+                name="uniq_user_client_submission_uuid",
+            ),
         ]
 
     def __str__(self) -> str:

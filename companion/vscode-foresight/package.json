@@ -1,0 +1,53 @@
+{
+  "name": "foresight-vscode-companion",
+  "displayName": "Foresight Companion",
+  "description": "Authorized local C++ attempt snapshot and automatic analysis companion for Foresight.",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other"],
+  "activationEvents": ["onLanguage:cpp"],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "foresight.signIn",
+        "title": "Foresight: Sign In"
+      },
+      {
+        "command": "foresight.logAttempt",
+        "title": "Foresight: Snapshot & Analyze Current C++ Attempt"
+      },
+      {
+        "command": "foresight.togglePause",
+        "title": "Foresight: Pause / Resume Sync"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "foresight.logAttempt",
+        "key": "ctrl+alt+f",
+        "when": "editorLangId == cpp"
+      }
+    ],
+    "configuration": {
+      "title": "Foresight Companion",
+      "properties": {
+        "foresight.apiBaseUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8000",
+          "description": "Foresight Django API base URL"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.8.3"
+  }
+}

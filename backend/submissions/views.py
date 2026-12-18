@@ -10,15 +10,19 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsOwner
+from analysis.serializers import SubmissionAnalysisSerializer, SubmissionMistakeSerializer
+from analysis.services import analyze_submission
 from platforms.url_parser import parse_problem_url
 
 from .analytics import compute_user_submission_analytics
+from .evolution import compute_submission_evolution
 from .models import MAX_SOURCE_CODE_BYTES, Submission, compute_source_sha256
 from .serializers import (
     AttachSourceCodeSerializer,
     ManualSubmissionSerializer,
     SubmissionDetailSerializer,
     SubmissionListSerializer,
+    SyncCaptureSerializer,
 )
 from .services import (
     _parse_difficulty_numeric,
@@ -289,4 +293,128 @@ class SubmissionAnalyticsView(APIView):
             days=days,
             platform=platform,
         )
+        return Response(data, status=status.HTTP_200_OK)
+
+
+class SyncCaptureView(APIView):
+    """
+    Idempotent capture endpoint for Foresight Sync (MV3 extension),
+    Foresight Practice Workspace, and VS Code Companion.
+
+    Automatically triggers C++ static analysis & 6-layer classification upon ingestion,
+    while disabling coding assistance when is_contest_submission=True.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        serializer = SyncCaptureSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        v = serializer.validated_data
+
+        parsed = parse_problem_url(v.get("problem_url", "")) if v.get("problem_url") else None
+        platform = v.get("platform") or (parsed.platform if parsed else "other")
+        ext_id = v.get("external_id") or (parsed.external_id if parsed else "")
+        title = v.get("title") or (parsed.title_hint if parsed else "") or ext_id
+        diff_label, diff_num = _parse_difficulty_numeric(v.get("difficulty"))
+
+        problem = upsert_problem(
+            platform=platform,
+            external_id=ext_id,
+            title=title,
+            canonical_url=parsed.canonical_url if parsed else v.get("problem_url", ""),
+            difficulty_label=diff_label,
+            difficulty_numeric=diff_num,
+            constraints_summary=v.get("constraints_summary", ""),
+            raw_tags=v.get("tags", []),
+        )
+
+        res = ingest_submission(
+            user=request.user,
+            problem=problem,
+            platform=platform,
+            import_source=v["import_source"],
+            language=v["language"],
+            verdict=v["verdict"],
+            submitted_at=v["submitted_at"],
+            external_submission_id=v.get("external_submission_id", ""),
+            client_submission_uuid=v["client_submission_uuid"],
+            passed_test_count=v.get("passed_test_count"),
+            runtime_ms=v.get("runtime_ms"),
+            memory_kb=v.get("memory_kb"),
+            source_code=v.get("source_code"),
+            is_contest_submission=v.get("is_contest_submission", False),
+        )
+
+        sub = res.submission
+        is_contest = bool(sub and sub.is_contest_submission)
+        analysis_payload = None
+        findings_payload: list = []
+
+        if sub and v.get("auto_analyze", True):
+            analysis_obj, mistakes = analyze_submission(sub)
+            analysis_payload = SubmissionAnalysisSerializer(analysis_obj).data
+            if not is_contest:
+                findings_payload = SubmissionMistakeSerializer(mistakes, many=True).data
+
+        http_status = status.HTTP_201_CREATED if res.created else status.HTTP_200_OK
+        return Response(
+            {
+                "created": res.created,
+                "duplicate": res.duplicate,
+                "coding_assistance_enabled": not is_contest,
+                "contest_lockout_active": is_contest,
+                "submission": SubmissionDetailSerializer(sub).data,
+                "analysis": analysis_payload,
+                "findings": findings_payload,
+            },
+            status=http_status,
+        )
+
+
+class SyncStatusView(APIView):
+    """Return automated capture counts and recent synced submissions for the user."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        sources = [
+            Submission.ImportSource.BROWSER_EXTENSION,
+            Submission.ImportSource.WORKSPACE,
+            Submission.ImportSource.VSCODE_COMPANION,
+        ]
+        qs = (
+            Submission.objects.filter(user=request.user, import_source__in=sources)
+            .select_related("problem")
+            .order_by("-created_at", "-id")
+        )
+        return Response(
+            {
+                "total_automated_captures": qs.count(),
+                "recent": SubmissionListSerializer(qs[:10], many=True).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class SubmissionEvolutionView(APIView):
+    """Compare a submission with an earlier attempt on the same problem."""
+
+    permission_classes = [IsAuthenticated, IsOwner]
+
+    def get(self, request: Request, pk: int) -> Response:
+        current = get_object_or_404(Submission.objects.select_related("problem"), pk=pk)
+        self.check_object_permissions(request, current)
+
+        compare_to = request.query_params.get("compare_to", "").strip()
+        previous = None
+        if compare_to.isdigit():
+            previous = get_object_or_404(
+                Submission.objects.select_related("problem"),
+                pk=int(compare_to),
+                user=request.user,
+                problem=current.problem,
+            )
+
+        data = compute_submission_evolution(current, previous=previous)
         return Response(data, status=status.HTTP_200_OK)

@@ -1,11 +1,22 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, BrainCircuit, Code2, ExternalLink, FilePlus2, Search } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  AlertCircle,
+  BrainCircuit,
+  Code2,
+  ExternalLink,
+  FilePlus2,
+  GitCompareArrows,
+  Search,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { getSubmissionAnalysis, runSubmissionAnalysis } from "../api/analysis";
 import { parseProblemUrl } from "../api/platforms";
 import {
   attachSourceCode,
   createManualSubmission,
   getSubmissionDetail,
+  getSubmissionEvolution,
   listSubmissions,
   uploadSubmissionWithFile,
 } from "../api/submissions";
@@ -13,10 +24,14 @@ import type { SubmissionAnalysisResponse } from "../types/analysis";
 import type {
   PlatformId,
   SubmissionDetail,
+  SubmissionEvolutionResponse,
   SubmissionItem,
   SubmissionLanguage,
   SubmissionVerdict,
+  SyncCaptureResponse,
 } from "../types/submissions";
+import { PracticeWorkspacePanel } from "./PracticeWorkspacePanel";
+import { SubmissionEvolutionPanel } from "./SubmissionEvolutionPanel";
 
 const VERDICT_STYLES: Record<SubmissionVerdict, { color: string; bg: string; border: string }> = {
   AC: { color: "var(--color-success)", bg: "rgba(131, 201, 180, 0.12)", border: "rgba(131, 201, 180, 0.35)" },
@@ -55,6 +70,7 @@ export function SubmissionsView({
   const [platformFilter, setPlatformFilter] = useState("");
 
   const [showImporter, setShowImporter] = useState(autoOpenImporter);
+  const [showWorkspace, setShowWorkspace] = useState(false);
   const [problemUrl, setProblemUrl] = useState("");
   const [platform, setPlatform] = useState<PlatformId>(initialPlatform ?? "codeforces");
   const [externalId, setExternalId] = useState("");
@@ -72,9 +88,12 @@ export function SubmissionsView({
 
   const [selectedDetail, setSelectedDetail] = useState<SubmissionDetail | null>(null);
   const [analysisData, setAnalysisData] = useState<SubmissionAnalysisResponse | null>(null);
+  const [evolutionData, setEvolutionData] = useState<SubmissionEvolutionResponse | null>(null);
+  const [loadingEvolution, setLoadingEvolution] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [attachDraft, setAttachDraft] = useState("");
   const [attaching, setAttaching] = useState(false);
+  const detailRef = useRef<HTMLElement | null>(null);
 
   const loadSubmissions = useCallback(async () => {
     setLoading(true);
@@ -181,6 +200,7 @@ export function SubmissionsView({
   async function openDetail(id: number) {
     setError(null);
     setAnalysisData(null);
+    setEvolutionData(null);
     try {
       const [detail, existingAnalysis] = await Promise.all([
         getSubmissionDetail(id),
@@ -189,6 +209,9 @@ export function SubmissionsView({
       setSelectedDetail(detail);
       setAnalysisData(existingAnalysis);
       setAttachDraft("");
+      requestAnimationFrame(() => {
+        detailRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load submission detail.");
     }
@@ -206,6 +229,39 @@ export function SubmissionsView({
     } finally {
       setAnalyzing(false);
     }
+  }
+
+  async function handleCompareEvolution(id: number) {
+    setLoadingEvolution(true);
+    setError(null);
+    try {
+      const evo = await getSubmissionEvolution(id);
+      setEvolutionData(evo);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load submission evolution.");
+    } finally {
+      setLoadingEvolution(false);
+    }
+  }
+
+  async function handleWorkspaceCaptured(res: SyncCaptureResponse) {
+    setError(null);
+    setSelectedDetail(res.submission);
+    setEvolutionData(null);
+    setAnalysisData(
+      res.analysis || res.findings.length > 0
+        ? {
+            submission_id: res.submission.id,
+            analysis_status: res.submission.analysis_status,
+            analysis: res.analysis,
+            findings: res.findings,
+          }
+        : null
+    );
+    await loadSubmissions();
+    requestAnimationFrame(() => {
+      detailRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    });
   }
 
   async function handleAttachCode(event: FormEvent) {
@@ -302,15 +358,34 @@ export function SubmissionsView({
           </select>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowImporter((prev) => !prev)}
-          className="aurora-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
-        >
-          <FilePlus2 className="w-3.5 h-3.5" />
-          <span>{showImporter ? "Close Importer" : "Add Submission / Upload Code"}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowWorkspace((prev) => !prev)}
+            className="aurora-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>{showWorkspace ? "Close Workspace" : "Practice Workspace"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowImporter((prev) => !prev)}
+            className="aurora-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
+          >
+            <FilePlus2 className="w-3.5 h-3.5" />
+            <span>{showImporter ? "Close Importer" : "Add Submission / Upload Code"}</span>
+          </button>
+        </div>
       </div>
+
+      {showWorkspace && (
+        <PracticeWorkspacePanel
+          initialPlatform={initialPlatform}
+          onCaptured={handleWorkspaceCaptured}
+          onError={setError}
+        />
+      )}
 
       {/* Manual / File / URL Importer */}
       {showImporter && (
@@ -467,6 +542,171 @@ export function SubmissionsView({
         </section>
       )}
 
+      {/* Submission Detail, Static Analysis & Code Line Highlighting (placed above table for instant visibility) */}
+      {selectedDetail && (
+        <section ref={detailRef} className="aurora-card aurora-enter p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-sm font-semibold">
+                {selectedDetail.problem.title} (Attempt #{selectedDetail.attempt_sequence})
+              </h3>
+              <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                Passed tests:{" "}
+                <span className="font-mono">
+                  {formatOptionalMetric(selectedDetail.passed_test_count, "")}
+                </span>{" "}
+                • Analysis status: <code>{selectedDetail.analysis_status}</code>
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                disabled={analyzing}
+                onClick={() => void handleRunAnalysis(selectedDetail.id)}
+                className="aurora-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs disabled:opacity-60"
+              >
+                <BrainCircuit className="w-3.5 h-3.5" />
+                <span>
+                  {analyzing
+                    ? "Analyzing..."
+                    : selectedDetail.source_code
+                      ? "Analyze C++ / Verdict"
+                      : "Analyze Verdict"}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={loadingEvolution}
+                onClick={() => void handleCompareEvolution(selectedDetail.id)}
+                className="aurora-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-60"
+              >
+                <GitCompareArrows className="w-3.5 h-3.5" />
+                <span>{loadingEvolution ? "Comparing..." : "Compare Evolution"}</span>
+              </button>
+              {selectedDetail.problem.canonical_url && (
+                <a
+                  href={selectedDetail.problem.canonical_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs hover:underline"
+                  style={{ color: "var(--color-info)" }}
+                >
+                  <span>Open Problem</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+              <button
+                type="button"
+                aria-label="Close submission detail"
+                onClick={() => setSelectedDetail(null)}
+                className="aurora-btn-secondary p-1.5 text-xs"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {analysisData?.analysis && (
+            <div className="aurora-elevated aurora-enter p-4 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <strong>Time Estimate:</strong>{" "}
+                  <span className="font-mono">
+                    {analysisData.analysis.estimated_time_complexity}
+                  </span>{" "}
+                  • <strong>Space:</strong>{" "}
+                  <span className="font-mono">
+                    {analysisData.analysis.estimated_space_complexity}
+                  </span>
+                </span>
+                <span className="font-mono text-[11px]" style={{ color: "var(--text-secondary)" }}>
+                  Tools:{" "}
+                  {analysisData.analysis.tools_used.length
+                    ? analysisData.analysis.tools_used.join(", ")
+                    : "verdict_only"}
+                </span>
+              </div>
+              <p className="leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                {analysisData.analysis.complexity_reason}
+              </p>
+              {analysisData.findings.length > 0 && (
+                <div
+                  className="space-y-2 pt-2.5 border-t"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  {analysisData.findings.map((f) => (
+                    <div key={f.id} className="flex flex-wrap items-start justify-between gap-2">
+                      <span>
+                        <code style={{ color: "var(--accent-primary)" }}>
+                          [{f.epistemic_layer}]
+                        </code>{" "}
+                        <strong>{f.category_code}</strong>
+                        {f.start_line ? ` (Line ${f.start_line})` : ""}: {f.explanation}
+                      </span>
+                      <span className="font-mono" style={{ color: "var(--text-secondary)" }}>
+                        {Math.round(f.confidence * 100)}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {evolutionData && <SubmissionEvolutionPanel evolution={evolutionData} />}
+
+          {selectedDetail.source_code ? (
+            <div className="aurora-elevated overflow-x-auto max-h-96 p-2 text-xs font-mono">
+              {selectedDetail.source_code.split("\n").map((lineText, idx) => {
+                const lineNum = idx + 1;
+                const isFlagged = flaggedLines.has(lineNum);
+                return (
+                  <div
+                    key={lineNum}
+                    className={`flex gap-3 px-2.5 py-0.5 rounded-md ${
+                      isFlagged ? "aurora-code-line-flagged" : ""
+                    }`}
+                  >
+                    <span
+                      className="select-none w-8 text-right shrink-0"
+                      style={{
+                        color: isFlagged ? "var(--accent-primary)" : "var(--text-secondary)",
+                      }}
+                    >
+                      {lineNum}
+                    </span>
+                    <pre className="whitespace-pre-wrap break-all">{lineText || " "}</pre>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <form onSubmit={(e) => void handleAttachCode(e)} className="space-y-3">
+              <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                No source code attached to this synced submission yet. Paste code below to prepare
+                it for static analysis:
+              </p>
+              <textarea
+                rows={4}
+                required
+                value={attachDraft}
+                onChange={(e) => setAttachDraft(e.target.value)}
+                placeholder="// Paste C++ source code..."
+                className="aurora-input w-full p-3.5 text-xs font-mono"
+              />
+              <button
+                type="submit"
+                disabled={attaching}
+                className="aurora-btn-primary px-4 py-2 text-xs disabled:opacity-60"
+              >
+                {attaching ? "Attaching..." : "Attach Source Code"}
+              </button>
+            </form>
+          )}
+        </section>
+      )}
+
       {/* Submission Table */}
       <section className="aurora-card overflow-hidden">
         <div
@@ -569,151 +809,6 @@ export function SubmissionsView({
           </div>
         )}
       </section>
-
-      {/* Submission Detail, Static Analysis & Code Line Highlighting */}
-      {selectedDetail && (
-        <section className="aurora-card aurora-enter p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-display text-sm font-semibold">
-                {selectedDetail.problem.title} (Attempt #{selectedDetail.attempt_sequence})
-              </h3>
-              <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                Passed tests:{" "}
-                <span className="font-mono">
-                  {formatOptionalMetric(selectedDetail.passed_test_count, "")}
-                </span>{" "}
-                • Analysis status: <code>{selectedDetail.analysis_status}</code>
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                disabled={analyzing}
-                onClick={() => void handleRunAnalysis(selectedDetail.id)}
-                className="aurora-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs disabled:opacity-60"
-              >
-                <BrainCircuit className="w-3.5 h-3.5" />
-                <span>
-                  {analyzing
-                    ? "Analyzing..."
-                    : selectedDetail.source_code
-                      ? "Analyze C++ / Verdict"
-                      : "Analyze Verdict"}
-                </span>
-              </button>
-              {selectedDetail.problem.canonical_url && (
-                <a
-                  href={selectedDetail.problem.canonical_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs hover:underline"
-                  style={{ color: "var(--color-info)" }}
-                >
-                  <span>Open Problem</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
-            </div>
-          </div>
-
-          {analysisData?.analysis && (
-            <div className="aurora-elevated aurora-enter p-4 space-y-2.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  <strong>Time Estimate:</strong>{" "}
-                  <span className="font-mono">
-                    {analysisData.analysis.estimated_time_complexity}
-                  </span>{" "}
-                  • <strong>Space:</strong>{" "}
-                  <span className="font-mono">
-                    {analysisData.analysis.estimated_space_complexity}
-                  </span>
-                </span>
-                <span className="font-mono text-[11px]" style={{ color: "var(--text-secondary)" }}>
-                  Tools:{" "}
-                  {analysisData.analysis.tools_used.length
-                    ? analysisData.analysis.tools_used.join(", ")
-                    : "verdict_only"}
-                </span>
-              </div>
-              <p className="leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                {analysisData.analysis.complexity_reason}
-              </p>
-              {analysisData.findings.length > 0 && (
-                <div
-                  className="space-y-2 pt-2.5 border-t"
-                  style={{ borderColor: "var(--border-subtle)" }}
-                >
-                  {analysisData.findings.map((f) => (
-                    <div key={f.id} className="flex flex-wrap items-start justify-between gap-2">
-                      <span>
-                        <code style={{ color: "var(--accent-primary)" }}>
-                          [{f.epistemic_layer}]
-                        </code>{" "}
-                        <strong>{f.category_code}</strong>
-                        {f.start_line ? ` (Line ${f.start_line})` : ""}: {f.explanation}
-                      </span>
-                      <span className="font-mono" style={{ color: "var(--text-secondary)" }}>
-                        {Math.round(f.confidence * 100)}%
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {selectedDetail.source_code ? (
-            <div className="aurora-elevated overflow-x-auto max-h-96 p-2 text-xs font-mono">
-              {selectedDetail.source_code.split("\n").map((lineText, idx) => {
-                const lineNum = idx + 1;
-                const isFlagged = flaggedLines.has(lineNum);
-                return (
-                  <div
-                    key={lineNum}
-                    className={`flex gap-3 px-2.5 py-0.5 rounded-md ${
-                      isFlagged ? "aurora-code-line-flagged" : ""
-                    }`}
-                  >
-                    <span
-                      className="select-none w-8 text-right shrink-0"
-                      style={{
-                        color: isFlagged ? "var(--accent-primary)" : "var(--text-secondary)",
-                      }}
-                    >
-                      {lineNum}
-                    </span>
-                    <pre className="whitespace-pre-wrap break-all">{lineText || " "}</pre>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <form onSubmit={(e) => void handleAttachCode(e)} className="space-y-3">
-              <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                No source code attached to this synced submission yet. Paste code below to prepare
-                it for static analysis:
-              </p>
-              <textarea
-                rows={4}
-                required
-                value={attachDraft}
-                onChange={(e) => setAttachDraft(e.target.value)}
-                placeholder="// Paste C++ source code..."
-                className="aurora-input w-full p-3.5 text-xs font-mono"
-              />
-              <button
-                type="submit"
-                disabled={attaching}
-                className="aurora-btn-primary px-4 py-2 text-xs disabled:opacity-60"
-              >
-                {attaching ? "Attaching..." : "Attach Source Code"}
-              </button>
-            </form>
-          )}
-        </section>
-      )}
     </div>
   );
 }

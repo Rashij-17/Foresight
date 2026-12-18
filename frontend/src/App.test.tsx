@@ -431,4 +431,306 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
       expect(screen.getByText("confirmed")).toBeInTheDocument();
     });
   });
+
+  it("captures practice workspace attempts with auto-analysis and supports contest lockout", async () => {
+    localStorage.setItem("foresight_access_token", "fake-access");
+    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+
+    const capturedPayloads: Array<Record<string, unknown>> = [];
+    const baseSub = {
+      id: 99,
+      platform: "leetcode",
+      external_submission_id: "ws-1",
+      client_submission_uuid: "uuid-ws-1",
+      import_source: "workspace",
+      problem: {
+        id: 50,
+        platform: "leetcode",
+        external_id: "two-sum",
+        title: "Two Sum",
+        canonical_url: "https://leetcode.com/problems/two-sum/",
+        difficulty_label: "",
+        difficulty_numeric: null,
+        constraints_summary: "",
+        raw_tags: [],
+        solved_count: null,
+      },
+      raw_language: "cpp",
+      language: "cpp",
+      raw_verdict: "WA",
+      verdict: "WA",
+      passed_test_count: null,
+      runtime_ms: null,
+      memory_kb: null,
+      attempt_sequence: 1,
+      is_contest_submission: false,
+      has_source_code: true,
+      analysis_status: "analyzed",
+      submitted_at: "2026-12-18T12:00:00Z",
+      created_at: "2026-12-18T12:00:00Z",
+      source_code: "int main() { int x; return 0; }",
+      source_code_sha256: "abc",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me/")) {
+        return Promise.resolve(
+          jsonResponse({
+            user: {
+              id: 1,
+              username: "rashij",
+              email: "rashijohari17@gmail.com",
+              onboarding_completed: true,
+              date_joined: "2026-12-17T18:00:00Z",
+            },
+            profile: SAMPLE_PROFILE,
+          })
+        );
+      }
+      if (url.includes("/api/health/")) {
+        return Promise.resolve(
+          jsonResponse({
+            status: "ok",
+            service: "foresight-api",
+            database: "ok",
+            phase: 5,
+            ai_mode: "deterministic_core",
+          })
+        );
+      }
+      if (url.includes("/api/submissions/analytics/")) {
+        return Promise.resolve(jsonResponse(EMPTY_ANALYTICS));
+      }
+      if (url.includes("/api/submissions/sync-capture/") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        capturedPayloads.push(body);
+        const isContest = Boolean(body.is_contest_submission);
+        return Promise.resolve(
+          jsonResponse(
+            {
+              created: true,
+              duplicate: false,
+              coding_assistance_enabled: !isContest,
+              contest_lockout_active: isContest,
+              submission: {
+                ...baseSub,
+                is_contest_submission: isContest,
+                analysis_status: isContest ? "pending" : "analyzed",
+              },
+              analysis: isContest
+                ? null
+                : {
+                    id: 11,
+                    analyzer_version: "phase5-v1",
+                    tools_used: ["tree-sitter-cpp"],
+                    tool_warnings: [],
+                    estimated_time_complexity: "O(n)",
+                    estimated_space_complexity: "O(1)",
+                    complexity_reason: "Single pass",
+                    ast_metrics: {},
+                    analyzed_at: "2026-12-18T12:00:00Z",
+                  },
+              findings: [],
+            },
+            201
+          )
+        );
+      }
+      if (url.includes("/api/submissions/")) {
+        return Promise.resolve(jsonResponse({ count: 1, results: [baseSub] }));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("Phase 5")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Submissions" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Practice Workspace/i })).toBeInTheDocument()
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Practice Workspace/i }));
+    expect(screen.getByLabelText("Foresight Practice Workspace")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Problem ID (e.g. two-sum)"), {
+      target: { value: "two-sum" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Problem Title"), {
+      target: { value: "Two Sum" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Capture Attempt & Auto-Analyze/i }));
+
+    await waitFor(() => {
+      expect(capturedPayloads).toHaveLength(1);
+      expect(capturedPayloads[0].import_source).toBe("workspace");
+      expect(capturedPayloads[0].auto_analyze).toBe(true);
+      expect(screen.getByText(/0 finding\(s\) recorded/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText(/Live Contest Mode/i));
+    fireEvent.click(screen.getByRole("button", { name: /Record Contest Attempt/i }));
+
+    await waitFor(() => {
+      expect(capturedPayloads).toHaveLength(2);
+      expect(capturedPayloads[1].is_contest_submission).toBe(true);
+      expect(capturedPayloads[1].auto_analyze).toBe(false);
+      expect(screen.getByText(/analysis held \(live contest mode\)/i)).toBeInTheDocument();
+    });
+  });
+
+  it("compares submission evolution across attempts and renders resolved findings and diff", async () => {
+    localStorage.setItem("foresight_access_token", "fake-access");
+    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+
+    const attemptTwo = {
+      id: 202,
+      platform: "leetcode",
+      external_submission_id: "ws-2",
+      import_source: "workspace",
+      problem: {
+        id: 50,
+        platform: "leetcode",
+        external_id: "two-sum",
+        title: "Two Sum",
+        canonical_url: "https://leetcode.com/problems/two-sum/",
+        difficulty_label: "",
+        difficulty_numeric: null,
+        constraints_summary: "",
+        raw_tags: [],
+        solved_count: null,
+      },
+      raw_language: "cpp",
+      language: "cpp",
+      raw_verdict: "AC",
+      verdict: "AC",
+      passed_test_count: null,
+      runtime_ms: 8,
+      memory_kb: 1024,
+      attempt_sequence: 2,
+      is_contest_submission: false,
+      has_source_code: true,
+      analysis_status: "analyzed",
+      submitted_at: "2026-12-18T12:05:00Z",
+      created_at: "2026-12-18T12:05:00Z",
+      source_code: "int main() { return 0; }",
+      source_code_sha256: "def",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me/")) {
+        return Promise.resolve(
+          jsonResponse({
+            user: {
+              id: 1,
+              username: "rashij",
+              email: "rashijohari17@gmail.com",
+              onboarding_completed: true,
+              date_joined: "2026-12-17T18:00:00Z",
+            },
+            profile: SAMPLE_PROFILE,
+          })
+        );
+      }
+      if (url.includes("/api/health/")) {
+        return Promise.resolve(
+          jsonResponse({
+            status: "ok",
+            service: "foresight-api",
+            database: "ok",
+            phase: 5,
+            ai_mode: "deterministic_core",
+          })
+        );
+      }
+      if (url.includes("/api/submissions/analytics/")) {
+        return Promise.resolve(jsonResponse(EMPTY_ANALYTICS));
+      }
+      if (url.includes("/api/submissions/202/evolution/")) {
+        return Promise.resolve(
+          jsonResponse({
+            has_previous: true,
+            previous_submission: {
+              id: 201,
+              attempt_sequence: 1,
+              verdict: "WA",
+              language: "cpp",
+              runtime_ms: 12,
+              memory_kb: 1024,
+              submitted_at: "2026-12-18T12:00:00Z",
+            },
+            current_submission: {
+              id: 202,
+              attempt_sequence: 2,
+              verdict: "AC",
+              language: "cpp",
+              runtime_ms: 8,
+              memory_kb: 1024,
+              submitted_at: "2026-12-18T12:05:00Z",
+            },
+            unified_diff: [
+              "--- attempt#1 (WA)",
+              "+++ attempt#2 (AC)",
+              "@@ -1,1 +1,1 @@",
+              "-int x;",
+              "+int x = 0;",
+            ],
+            lines_added: 1,
+            lines_removed: 1,
+            resolved_findings: [
+              {
+                category_code: "UNINITIALIZED_VARIABLE",
+                rule_code: "CPP_UNINIT_VAR",
+                epistemic_layer: "STATIC_FINDING",
+                explanation: "Local variable x initialized before use.",
+                start_line: 1,
+              },
+            ],
+            persisting_findings: [],
+            newly_introduced_findings: [],
+            complexity_change: {
+              previous_time: "O(n^2)",
+              current_time: "O(n)",
+              previous_space: "O(1)",
+              current_space: "O(n)",
+            },
+            summary_notes: ["Resolved 1 static finding(s) from Attempt #1."],
+          })
+        );
+      }
+      if (url.includes("/api/submissions/202/")) {
+        return Promise.resolve(jsonResponse(attemptTwo));
+      }
+      if (url.includes("/api/analysis/submissions/202/")) {
+        return Promise.resolve(jsonResponse({ submission_id: 202, analysis_status: "analyzed", analysis: null, findings: [] }));
+      }
+      if (url.includes("/api/submissions/")) {
+        return Promise.resolve(jsonResponse({ count: 1, results: [attemptTwo] }));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("Phase 5")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Submissions" }));
+    await waitFor(() => expect(screen.getByText(/Two Sum/)).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText(/Two Sum/));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Compare Evolution/i })).toBeInTheDocument()
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Compare Evolution/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Submission Evolution Analysis")).toBeInTheDocument();
+      expect(screen.getByText(/Resolved \(1\)/i)).toBeInTheDocument();
+      expect(screen.getByText("UNINITIALIZED_VARIABLE")).toBeInTheDocument();
+      expect(screen.getByText("+int x = 0;")).toBeInTheDocument();
+    });
+  });
 });

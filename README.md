@@ -8,9 +8,10 @@
 
 ## Current Status
 
-**Phase 5 (C++ Static Analysis Engine & 6-Layer Mistake Taxonomy) is complete.**  
-- Backend: In-process `tree-sitter-cpp` AST parser, isolated optional Cppcheck/Clang SA runners, 12 C++ DSA rules, conservative complexity estimator, 18-category taxonomy, and 6 epistemic layers with user feedback endpoints.
-- Frontend: Live **Mistake Intelligence** tab (layer/category/status filters + Confirm/Dismiss/Reclassify) and inline **Analyze C++ / Verdict** inspector inside **Submissions**.
+**Phase 5 (C++ Static Analysis Engine & 6-Layer Mistake Taxonomy) + Automated Capture Workflow are complete.**  
+- Backend: In-process `tree-sitter-cpp` AST parser, isolated optional Cppcheck/Clang SA runners, 12 C++ DSA rules, conservative complexity estimator, 18-category taxonomy, idempotent `POST /api/submissions/sync-capture/` (with live contest lockout), and `GET /api/submissions/<id>/evolution/`.
+- Frontend: Midnight Aurora dark UI, live **Mistake Intelligence** tab, **Practice Workspace** (auto-saved browser draft + 1-click auto-analysis + contest lockout), and **Submission Evolution** diff & resolved-findings comparator.
+- Companions & Safe Harness: Chrome MV3 **Foresight Sync** (`extension/`), local **`mock-judge/`** test harness (external platform extraction remains disabled without explicit platform permission), and **`companion/vscode-foresight/`** VS Code extension.
 - Next up: **Phase 6 (Mistake Fingerprinting & Persistent Personal Mistake Memory)**.
 
 ---

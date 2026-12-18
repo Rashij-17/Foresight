@@ -1,3 +1,5 @@
+import type { SubmissionAnalysisSummary, SubmissionMistakeFinding } from "./analysis";
+
 export type PlatformId =
   | "codeforces"
   | "leetcode"
@@ -61,6 +63,7 @@ export interface SubmissionItem {
   id: number;
   platform: PlatformId;
   external_submission_id: string;
+  client_submission_uuid?: string | null;
   import_source: string;
   problem: ProblemSummary;
   raw_language: string;
@@ -99,4 +102,75 @@ export interface BatchImportSummary {
   error_count: number;
   errors: Array<{ row: number; error: string }>;
   created_submission_ids: number[];
+}
+
+export interface SyncCapturePayload {
+  client_submission_uuid: string;
+  import_source: "browser_extension" | "workspace" | "vscode_companion";
+  platform?: PlatformId;
+  problem_url?: string;
+  external_id?: string;
+  title?: string;
+  difficulty?: string;
+  tags?: string[];
+  language: SubmissionLanguage;
+  verdict: SubmissionVerdict;
+  passed_test_count?: number | null;
+  runtime_ms?: number | null;
+  memory_kb?: number | null;
+  is_contest_submission?: boolean;
+  source_code?: string;
+  auto_analyze?: boolean;
+}
+
+export interface SyncCaptureResponse {
+  created: boolean;
+  duplicate: boolean;
+  coding_assistance_enabled: boolean;
+  contest_lockout_active: boolean;
+  submission: SubmissionDetail;
+  analysis: SubmissionAnalysisSummary | null;
+  findings: SubmissionMistakeFinding[];
+}
+
+export interface SyncStatusResponse {
+  total_automated_captures: number;
+  recent: SubmissionItem[];
+}
+
+export interface EvolutionAttemptBrief {
+  id: number;
+  attempt_sequence: number;
+  verdict: SubmissionVerdict;
+  language: SubmissionLanguage;
+  runtime_ms: number | null;
+  memory_kb: number | null;
+  submitted_at: string;
+}
+
+export interface EvolutionFindingItem {
+  category_code: string;
+  rule_code: string;
+  epistemic_layer: string;
+  explanation: string;
+  start_line: number | null;
+}
+
+export interface SubmissionEvolutionResponse {
+  has_previous: boolean;
+  previous_submission: EvolutionAttemptBrief | null;
+  current_submission: EvolutionAttemptBrief;
+  unified_diff: string[];
+  lines_added: number;
+  lines_removed: number;
+  resolved_findings: EvolutionFindingItem[];
+  persisting_findings: EvolutionFindingItem[];
+  newly_introduced_findings: EvolutionFindingItem[];
+  complexity_change: {
+    previous_time: string;
+    current_time: string;
+    previous_space: string;
+    current_space: string;
+  } | null;
+  summary_notes: string[];
 }

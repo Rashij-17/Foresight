@@ -158,6 +158,7 @@ def ingest_submission(
     verdict: str,
     submitted_at: datetime,
     external_submission_id: str = "",
+    client_submission_uuid: str = "",
     platform_account: Optional[PlatformAccount] = None,
     raw_language: str = "",
     raw_verdict: str = "",
@@ -172,6 +173,7 @@ def ingest_submission(
     Persist a normalized submission safely with deduplication and NULL-vs-0 fidelity.
     """
     clean_ext_sub = (external_submission_id or "").strip()
+    clean_client_uuid = (client_submission_uuid or "").strip()
     clean_code = validate_source_code_size(source_code)
     code_hash = compute_source_sha256(clean_code)
     norm_lang = _normalize_language_choice(language)
@@ -181,6 +183,14 @@ def ingest_submission(
         submitted_at = submitted_at.replace(tzinfo=timezone.utc)
 
     with transaction.atomic():
+        if clean_client_uuid:
+            existing_uuid = Submission.objects.filter(
+                user=user,
+                client_submission_uuid=clean_client_uuid,
+            ).first()
+            if existing_uuid:
+                return IngestResult(submission=existing_uuid, created=False, duplicate=True)
+
         if clean_ext_sub:
             existing = Submission.objects.filter(
                 user=user,
@@ -230,6 +240,7 @@ def ingest_submission(
             platform_account=platform_account,
             platform=platform,
             external_submission_id=clean_ext_sub,
+            client_submission_uuid=clean_client_uuid,
             import_source=import_source,
             raw_language=raw_language or language,
             language=norm_lang,

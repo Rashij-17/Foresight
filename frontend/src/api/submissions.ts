@@ -2,9 +2,13 @@ import type {
   BatchImportSummary,
   PlatformId,
   SubmissionDetail,
+  SubmissionEvolutionResponse,
   SubmissionItem,
   SubmissionLanguage,
   SubmissionVerdict,
+  SyncCapturePayload,
+  SyncCaptureResponse,
+  SyncStatusResponse,
 } from "../types/submissions";
 import { apiRequest, getStoredTokens } from "./client";
 
@@ -104,5 +108,28 @@ export async function importJsonSubmissions(
   return apiRequest<BatchImportSummary>("/api/submissions/import-json/", {
     method: "POST",
     body: JSON.stringify({ submissions }),
+  });
+}
+
+export async function syncCaptureSubmission(
+  payload: SyncCapturePayload
+): Promise<SyncCaptureResponse> {
+  return apiRequest<SyncCaptureResponse>("/api/submissions/sync-capture/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getSyncStatus(): Promise<SyncStatusResponse> {
+  return apiRequest<SyncStatusResponse>("/api/submissions/sync-status/", {
+    method: "GET",
+  });
+}
+
+export async function getSubmissionEvolution(
+  submissionId: number
+): Promise<SubmissionEvolutionResponse> {
+  return apiRequest<SubmissionEvolutionResponse>(`/api/submissions/${submissionId}/evolution/`, {
+    method: "GET",
   });
 }
