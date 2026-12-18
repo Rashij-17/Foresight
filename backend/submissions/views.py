@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsOwner
+from analysis.fingerprinting import update_memory_for_submission
 from analysis.serializers import SubmissionAnalysisSerializer, SubmissionMistakeSerializer
 from analysis.services import analyze_submission
 from platforms.url_parser import parse_problem_url
@@ -356,6 +357,8 @@ class SyncCaptureView(APIView):
             analysis_payload = SubmissionAnalysisSerializer(analysis_obj).data
             if not is_contest:
                 findings_payload = SubmissionMistakeSerializer(mistakes, many=True).data
+        elif sub and not is_contest and sub.verdict == Submission.Verdict.AC:
+            update_memory_for_submission(sub)
 
         http_status = status.HTTP_201_CREATED if res.created else status.HTTP_200_OK
         return Response(

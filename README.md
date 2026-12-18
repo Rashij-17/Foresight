@@ -8,11 +8,11 @@
 
 ## Current Status
 
-**Phase 5 (C++ Static Analysis Engine & 6-Layer Mistake Taxonomy) + Automated Capture Workflow are complete.**  
-- Backend: In-process `tree-sitter-cpp` AST parser, isolated optional Cppcheck/Clang SA runners, 12 C++ DSA rules, conservative complexity estimator, 18-category taxonomy, idempotent `POST /api/submissions/sync-capture/` (with live contest lockout), and `GET /api/submissions/<id>/evolution/`.
-- Frontend: Midnight Aurora dark UI, live **Mistake Intelligence** tab, **Practice Workspace** (auto-saved browser draft + 1-click auto-analysis + contest lockout), and **Submission Evolution** diff & resolved-findings comparator.
+**Phase 6 (Mistake Fingerprinting & Persistent Personal Mistake Memory) is complete.**  
+- Backend: In-process `tree-sitter-cpp` AST parser + canonical identifier-stripped fingerprinting, sparse cosine similarity matching (`>= 0.82`), `MistakeFingerprint` & `MistakeHistorySnapshot` persistence, anti-premature-resolution lifecycle evaluation (`newly_detected` → `recurring` → `under_revision` → `improving` → `resolved`), idempotent `POST /api/submissions/sync-capture/`, and `GET /api/submissions/<id>/evolution/`.
+- Frontend: Midnight Aurora dark UI, **Personal Mistake Memory** lifecycle dashboard & AST token/timeline inspector inside **Mistake Intelligence**, **Practice Workspace** (auto-saved browser draft + 1-click auto-analysis + contest lockout), and **Submission Evolution** diff comparator.
 - Companions & Safe Harness: Chrome MV3 **Foresight Sync** (`extension/`), local **`mock-judge/`** test harness (external platform extraction remains disabled without explicit platform permission), and **`companion/vscode-foresight/`** VS Code extension.
-- Next up: **Phase 6 (Mistake Fingerprinting & Persistent Personal Mistake Memory)**.
+- Next up: **Phase 7 (Knowledge Mapping & Proficiency Estimation)**.
 
 ---
 

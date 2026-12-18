@@ -8,6 +8,7 @@ from .engine.cpp_rules import compute_ast_metrics, estimate_cpp_complexity, run_
 from .engine.external_analyzers import run_clang_sa, run_cppcheck
 from .engine.parser import UntrustedCodeValidationError, parse_cpp_ast
 from .engine.types import ComplexityEstimate, FindingDraft, StaticAnalysisResult
+from .fingerprinting import recompute_fingerprint_lifecycle, update_memory_for_submission
 from .models import EpistemicLayer, MistakeCategory, SubmissionAnalysis, SubmissionMistake
 from .taxonomy import ensure_mistake_categories_seeded
 
@@ -250,7 +251,12 @@ def analyze_submission(
         submission.analysis_status = new_status
         submission.save(update_fields=["analysis_status"])
 
-    return analysis_obj, created_mistakes
+    update_memory_for_submission(submission)
+    refreshed = list(
+        SubmissionMistake.objects.filter(submission=submission)
+        .select_related("category", "reclassified_category", "fingerprint", "submission__problem")
+    )
+    return analysis_obj, refreshed
 
 
 def apply_finding_feedback(
@@ -261,14 +267,21 @@ def apply_finding_feedback(
 ) -> SubmissionMistake:
     """Apply user confirm / dismiss / reclassify decision to an analysis finding."""
     categories = ensure_mistake_categories_seeded()
+    previous_fp = finding.fingerprint
 
     if action == "confirm":
         finding.user_feedback_status = SubmissionMistake.FeedbackStatus.CONFIRMED
         finding.epistemic_layer = EpistemicLayer.USER_CONFIRMED
         finding.confidence = 1.0
         finding.evidence_level = SubmissionMistake.EvidenceLevel.CONFIRMED
+        finding.save()
+        update_memory_for_submission(finding.submission)
     elif action == "dismiss":
         finding.user_feedback_status = SubmissionMistake.FeedbackStatus.DISMISSED
+        finding.fingerprint = None
+        finding.save()
+        if previous_fp:
+            recompute_fingerprint_lifecycle(previous_fp)
     elif action == "reclassify":
         target = categories.get(reclassified_category_code)
         if target is None:
@@ -278,8 +291,13 @@ def apply_finding_feedback(
         finding.reclassified_category = target
         finding.confidence = 1.0
         finding.evidence_level = SubmissionMistake.EvidenceLevel.CONFIRMED
+        finding.fingerprint = None
+        finding.save()
+        if previous_fp:
+            recompute_fingerprint_lifecycle(previous_fp)
+        update_memory_for_submission(finding.submission)
     else:
         raise ValueError("Invalid action. Use 'confirm', 'dismiss', or 'reclassify'.")
 
-    finding.save()
+    finding.refresh_from_db()
     return finding

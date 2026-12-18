@@ -1,6 +1,6 @@
 # Foresight — Progress Log
 
-**Current Phase:** Phase 5 — C++ Static Analysis & 6-Layer Mistake Taxonomy (**Complete**) → Ready for **Phase 6: Mistake Fingerprinting & Persistent Personal Mistake Memory**
+**Current Phase:** Phase 6 — Mistake Fingerprinting & Persistent Personal Mistake Memory (**Complete**) → Ready for **Phase 7: Knowledge Mapping & Proficiency Estimation**
 
 ---
 
@@ -14,8 +14,8 @@
 | **Phase 3** | Codeforces Official Sync + Authorized Fallback Imports | **Done** | `CodeforcesAdapter`, encrypted keys, C++/CSV/JSON/URL import, `NULL` vs `0` fidelity |
 | **Phase 4** | Submission Dashboard & Verdict Analytics | **Done** | `GET /api/submissions/analytics/` + Recharts Overview |
 | **Phase 5** | C++ Static Analysis (Tree-sitter, Cppcheck, Clang SA, Rules) & Taxonomy | **Done** | `tree-sitter-cpp`, isolated Cppcheck/Clang SA runners, 12 DSA rules, 6 epistemic layers, Mistake Intelligence UI; 31 backend + 5 frontend tests passing |
-| **Phase 6** | Mistake Fingerprinting & Persistent Personal Mistake Memory | Next | Modules F & G (PoC Core — AST fingerprints, cosine matching, lifecycle states) |
-| **Phase 7** | Knowledge Mapping & Proficiency Estimation | Pending | Module H |
+| **Phase 6** | Mistake Fingerprinting & Persistent Personal Mistake Memory | **Done** | `MistakeFingerprint`, `MistakeHistorySnapshot`, canonical AST tokens, cosine similarity (`>= 0.82`), anti-premature-resolution lifecycle; 36 backend + 8 frontend tests passing |
+| **Phase 7** | Knowledge Mapping & Proficiency Estimation | Next | Module H |
 | **Phase 8** | Personalized Recommendation Engine (Zero-LLM) | Pending | Module I |
 | **Phase 9** | Intelligent Revision Scheduler | Pending | Module J |
 | **Phase 10** | Custom Deterministic Foresight Intelligence Agent | Pending | Module L (Full Zero-Cost MVP) |
@@ -30,6 +30,10 @@
 
 ## Log Entries
 
+- **2026-12-18 (Phase 6):** Implemented deterministic Mistake Fingerprinting & Persistent Personal Mistake Memory:
+  - Added `MistakeFingerprint` and `MistakeHistorySnapshot` models plus `fingerprint`, `algorithmic_pattern`, and `ast_signature` fields on `SubmissionMistake` (`analysis.0002`).
+  - Built `backend/analysis/fingerprinting.py` with Tree-sitter C++ identifier-stripped AST normalization, equivalence pattern mapping, L2-normalized sparse feature vectors + cosine similarity matching (`>= 0.82`), daily snapshots, and anti-premature-resolution lifecycle evaluation (`>= 2` independent clean distinct problems → `improving`, `>= 4` spanning `>= 14` days → `resolved`, same-problem retries ignored).
+  - Exposed `/api/mistakes/fingerprints/`, `/api/mistakes/fingerprints/<id>/`, and `/api/mistakes/fingerprints/rebuild/`, bumped `/api/health/` to `phase: 6`, and built `MistakeMemorySection` inside `MistakeIntelligenceView`.
 - **2026-12-18 (Automated Capture Workflow: Foresight Sync, Practice Workspace, VS Code Companion & Submission Evolution):**
   - Backend: Added idempotent `client_submission_uuid` deduplication (`submissions.0002`), `POST /api/submissions/sync-capture/` (auto-triggers C++ static analysis when not in contest mode and enforces live contest lockout when `is_contest_submission=true`), `GET /api/submissions/sync-status/`, and `GET /api/submissions/<id>/evolution/` (`backend/submissions/evolution.py`) comparing previous vs. current attempt diffs, resolved/persisting/new findings, and complexity deltas (`33` backend `pytest` tests passing).
   - Chrome MV3 Extension (`extension/`): Built modular TypeScript MV3 companion (`localMockAdapter`, gated external adapter policy, submit-only `snapshotManager`, bounded `verdictObserver`, `normalizer`, `authManager`, persistent `chrome.storage.local` + `chrome.alarms` retry `syncQueue`, pause/resume toggle, popup UI) verified against local `mock-judge/` (`3` extension `vitest` tests + `dist/` production build passing).

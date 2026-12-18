@@ -1,5 +1,7 @@
 import type {
+  FingerprintListResponse,
   MistakeCategoryItem,
+  MistakeFingerprintDetail,
   SubmissionAnalysisResponse,
   SubmissionMistakeFinding,
 } from "../types/analysis";
@@ -52,5 +54,50 @@ export async function submitFindingFeedback(
       action,
       category_code: categoryCode ?? "",
     }),
+  });
+}
+
+export async function listMistakeFingerprints(filters?: {
+  lifecycle_status?: string;
+  category?: string;
+  search?: string;
+  include_dismissed?: boolean;
+}): Promise<FingerprintListResponse> {
+  const params = new URLSearchParams();
+  if (filters?.lifecycle_status) params.set("lifecycle_status", filters.lifecycle_status);
+  if (filters?.category) params.set("category", filters.category);
+  if (filters?.search) params.set("search", filters.search);
+  if (filters?.include_dismissed) params.set("include_dismissed", "true");
+  const query = params.toString();
+  return apiRequest<FingerprintListResponse>(
+    `/api/mistakes/fingerprints/${query ? `?${query}` : ""}`,
+    { method: "GET" }
+  );
+}
+
+export async function getMistakeFingerprintDetail(
+  id: number
+): Promise<MistakeFingerprintDetail> {
+  return apiRequest<MistakeFingerprintDetail>(`/api/mistakes/fingerprints/${id}/`, {
+    method: "GET",
+  });
+}
+
+export async function updateMistakeFingerprint(
+  id: number,
+  action: "confirm" | "dismiss" | "restore" | "mark_revision" | "update_note",
+  userNote?: string
+): Promise<MistakeFingerprintDetail> {
+  return apiRequest<MistakeFingerprintDetail>(`/api/mistakes/fingerprints/${id}/`, {
+    method: "PATCH",
+    body: JSON.stringify({ action, user_note: userNote ?? "" }),
+  });
+}
+
+export async function rebuildMistakeFingerprints(): Promise<{
+  rebuilt_count: number;
+}> {
+  return apiRequest<{ rebuilt_count: number }>("/api/mistakes/fingerprints/rebuild/", {
+    method: "POST",
   });
 }

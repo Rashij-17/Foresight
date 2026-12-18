@@ -6,6 +6,7 @@ import type {
   MistakeCategoryItem,
   SubmissionMistakeFinding,
 } from "../types/analysis";
+import { MistakeMemorySection } from "./MistakeMemorySection";
 
 const LAYER_STYLES: Record<
   EpistemicLayerCode,
@@ -60,6 +61,7 @@ export function MistakeIntelligenceView() {
 
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [memoryRefreshSignal, setMemoryRefreshSignal] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
@@ -103,6 +105,7 @@ export function MistakeIntelligenceView() {
         action === "reclassify" ? chosenCat : undefined
       );
       setFindings((prev) => prev.map((f) => (f.id === updated.id ? updated : f)));
+      setMemoryRefreshSignal((prev) => prev + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not record feedback.");
     } finally {
@@ -126,6 +129,9 @@ export function MistakeIntelligenceView() {
           <span>{error}</span>
         </div>
       )}
+
+      {/* Persistent Personal Mistake Memory (Phase 6 Fingerprints) */}
+      <MistakeMemorySection refreshSignal={memoryRefreshSignal} onError={setError} />
 
       {/* Filter Bar */}
       <section className="aurora-card p-5 flex flex-wrap items-center justify-between gap-3">

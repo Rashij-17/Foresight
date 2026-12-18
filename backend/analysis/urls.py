@@ -5,6 +5,9 @@ from django.urls import path
 from .views import (
     FindingFeedbackView,
     MistakeFindingsListView,
+    MistakeFingerprintDetailView,
+    MistakeFingerprintListView,
+    MistakeFingerprintRebuildView,
     SubmissionAnalyzeView,
     TaxonomyListView,
 )
@@ -18,5 +21,20 @@ urlpatterns = [
         "mistakes/findings/<int:pk>/feedback/",
         FindingFeedbackView.as_view(),
         name="mistake-finding-feedback",
+    ),
+    path(
+        "mistakes/fingerprints/",
+        MistakeFingerprintListView.as_view(),
+        name="mistake-fingerprints",
+    ),
+    path(
+        "mistakes/fingerprints/rebuild/",
+        MistakeFingerprintRebuildView.as_view(),
+        name="mistake-fingerprints-rebuild",
+    ),
+    path(
+        "mistakes/fingerprints/<int:pk>/",
+        MistakeFingerprintDetailView.as_view(),
+        name="mistake-fingerprint-detail",
     ),
 ]

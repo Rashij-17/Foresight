@@ -48,6 +48,9 @@ export interface SubmissionMistakeFinding {
   corrective_action: string;
   user_feedback_status: "pending" | "confirmed" | "dismissed" | "reclassified";
   reclassified_category_code: string | null;
+  fingerprint_id?: number | null;
+  algorithmic_pattern?: string;
+  ast_signature?: string;
   created_at: string;
 }
 
@@ -56,4 +59,58 @@ export interface SubmissionAnalysisResponse {
   analysis_status: string;
   analysis: SubmissionAnalysisSummary | null;
   findings: SubmissionMistakeFinding[];
+}
+
+export type LifecycleStatusCode =
+  | "newly_detected"
+  | "recurring"
+  | "under_revision"
+  | "improving"
+  | "resolved"
+  | "insufficient_evidence";
+
+export interface MistakeHistorySnapshotItem {
+  id: number;
+  window_date: string;
+  occurrences_in_window: number;
+  independent_attempts_in_window: number;
+  lifecycle_status: LifecycleStatusCode;
+}
+
+export interface MistakeFingerprintItem {
+  id: number;
+  category_code: string;
+  category_name: string;
+  canonical_key: string;
+  fingerprint_hash: string;
+  title: string;
+  algorithmic_pattern: string;
+  related_concepts: string[];
+  verdict_contexts: string[];
+  lifecycle_status: LifecycleStatusCode;
+  severity: "low" | "medium" | "high" | "critical";
+  evidence_confidence: number;
+  occurrence_count: number;
+  distinct_problem_count: number;
+  independent_clean_streak: number;
+  manual_revision_marked: boolean;
+  is_dismissed: boolean;
+  user_note: string;
+  first_seen_at: string;
+  last_seen_at: string;
+  last_clean_attempt_at: string | null;
+  updated_at: string;
+}
+
+export interface MistakeFingerprintDetail extends MistakeFingerprintItem {
+  feature_vector: Record<string, number>;
+  normalized_ast_tokens: string[];
+  history_snapshots: MistakeHistorySnapshotItem[];
+  occurrences: SubmissionMistakeFinding[];
+}
+
+export interface FingerprintListResponse {
+  count: number;
+  summary: Record<LifecycleStatusCode, number>;
+  results: MistakeFingerprintItem[];
 }

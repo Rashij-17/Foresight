@@ -733,4 +733,148 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
       expect(screen.getByText("+int x = 0;")).toBeInTheDocument();
     });
   });
+
+  it("renders personal mistake memory fingerprints, inspector AST tokens, and revision transition", async () => {
+    localStorage.setItem("foresight_access_token", "fake-access");
+    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+
+    let currentLifecycle = "recurring";
+    const sampleFp = {
+      id: 11,
+      category_code: "BOUNDARY_CONDITIONS",
+      category_name: "Boundary Conditions",
+      canonical_key: "BOUNDARY_CONDITIONS::INCLUSIVE_UPPER_BOUND_INDEXING",
+      fingerprint_hash: "fp-hash-11",
+      title: "Inclusive upper-bound loop / off-by-one array indexing",
+      algorithmic_pattern: "INCLUSIVE_UPPER_BOUND_INDEXING",
+      related_concepts: ["arrays", "binary-search"],
+      verdict_contexts: ["WA", "RE"],
+      lifecycle_status: "recurring",
+      severity: "high",
+      evidence_confidence: 0.85,
+      occurrence_count: 2,
+      distinct_problem_count: 2,
+      independent_clean_streak: 1,
+      manual_revision_marked: false,
+      is_dismissed: false,
+      user_note: "",
+      first_seen_at: "2026-12-01T10:00:00Z",
+      last_seen_at: "2026-12-18T10:00:00Z",
+      last_clean_attempt_at: null,
+      updated_at: "2026-12-18T10:00:00Z",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me/")) {
+        return Promise.resolve(
+          jsonResponse({
+            user: {
+              id: 1,
+              username: "rashij",
+              email: "rashijohari17@gmail.com",
+              onboarding_completed: true,
+              date_joined: "2026-12-17T18:00:00Z",
+            },
+            profile: SAMPLE_PROFILE,
+          })
+        );
+      }
+      if (url.includes("/api/health/")) {
+        return Promise.resolve(
+          jsonResponse({
+            status: "ok",
+            service: "foresight-api",
+            database: "ok",
+            phase: 6,
+            ai_mode: "deterministic_core",
+          })
+        );
+      }
+      if (url.includes("/api/submissions/analytics/")) {
+        return Promise.resolve(jsonResponse(EMPTY_ANALYTICS));
+      }
+      if (url.includes("/api/analysis/taxonomy/")) {
+        return Promise.resolve(jsonResponse({ epistemic_layers: [], categories: [] }));
+      }
+      if (url.includes("/api/mistakes/findings/")) {
+        return Promise.resolve(jsonResponse({ count: 0, results: [] }));
+      }
+      if (url.includes("/api/mistakes/fingerprints/11/") && init?.method === "PATCH") {
+        currentLifecycle = "under_revision";
+        return Promise.resolve(
+          jsonResponse({
+            ...sampleFp,
+            lifecycle_status: currentLifecycle,
+            manual_revision_marked: true,
+            feature_vector: {},
+            normalized_ast_tokens: ["NODE:for_statement", "<="],
+            history_snapshots: [],
+            occurrences: [],
+          })
+        );
+      }
+      if (url.includes("/api/mistakes/fingerprints/11/")) {
+        return Promise.resolve(
+          jsonResponse({
+            ...sampleFp,
+            lifecycle_status: currentLifecycle,
+            feature_vector: {},
+            normalized_ast_tokens: ["NODE:for_statement", "<="],
+            history_snapshots: [
+              {
+                id: 1,
+                window_date: "2026-12-18",
+                occurrences_in_window: 2,
+                independent_attempts_in_window: 0,
+                lifecycle_status: currentLifecycle,
+              },
+            ],
+            occurrences: [],
+          })
+        );
+      }
+      if (url.includes("/api/mistakes/fingerprints/")) {
+        return Promise.resolve(
+          jsonResponse({
+            count: 1,
+            summary: {
+              recurring: currentLifecycle === "recurring" ? 1 : 0,
+              under_revision: currentLifecycle === "under_revision" ? 1 : 0,
+              newly_detected: 0,
+              improving: 0,
+              resolved: 0,
+              insufficient_evidence: 0,
+            },
+            results: [{ ...sampleFp, lifecycle_status: currentLifecycle }],
+          })
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("Phase 6")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Mistake Intelligence" }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Personal Mistake Memory Fingerprints")).toBeInTheDocument();
+      expect(
+        screen.getByText("Inclusive upper-bound loop / off-by-one array indexing")
+      ).toBeInTheDocument();
+      expect(screen.getByText("Recurring: 1")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Inspect Pattern/i }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Fingerprint Inspector")).toBeInTheDocument();
+      expect(screen.getByText("NODE:for_statement")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Revise$/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Under Revision: 1")).toBeInTheDocument();
+    });
+  });
 });
