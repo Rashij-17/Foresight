@@ -653,4 +653,10 @@ Original findings above are preserved verbatim. See [PHASE_1_REPORT.md](file:///
 | **M-08** | Phase 4 | **Resolved & Verified (Partial)** | Wired `DUE` `RevisionItem` into `score_breakdown["revision_priority"]=1.0`, full filtered `count`, prefetched sort removes N+1; full catalog pre-filter deferred |
 | **M-09** | Phase 1–4 | **Reviewed & Preserved** | ML classifiers benchmarked vs deterministic AST rules (RF `0.8193` macro-F1 vs rules `0.9945` F1); ML remains optional, consent-gated & HMAC-verified |
 | **O-03** | Phase 4 | **Resolved & Verified** | Expanded to reproducible 300-case synthetic benchmark (`BENCHMARK_DATASET.json`, `150 dev / 150 holdout`); legacy 8-case runner kept (`7/8`, `cpp_off_by_one` fixed) |
-| **H-13–H-20, M-01–M-04, M-10–M-13, M-15–M-17, O-01–O-02, O-04–O-08** | Phase 5+ | **Open** | Scheduled for subsequent controlled phases |
+| **H-14** | Phase 5 | **Resolved & Verified** | Fixed hero copy denominator mismatch (honest all-time `occurrence_count` & `distinct_problem_count`) |
+| **H-15** | Phase 5 | **Resolved & Verified** | Fixed filtered summary count overwrite in `RevisionQueueSection` & `RecommendationsSection` using status deltas |
+| **H-16** | Phase 5 | **Resolved & Verified** | Added History/URL routing with `popstate` Back/Forward & refresh support in `App.tsx` |
+| **H-17** | Phase 5 | **Partial (Tablet Fixed)** | Header breakpoints aligned on `lg:`; optional ML Classifier UI panel remains open |
+| **H-18** | Phase 5 | **Partial (PWA Complete)** | Full manifest, approved icons, maskables, Apple icon, SW (no `/api/*` caching), offline fallback, install prompt, offline banner; `AbortController`/debounce remains open |
+| **H-19** | Phase 5 | **Resolved & Verified** | Route-level `React.lazy` + `Suspense` splitting (`index` chunk `917.60 kB → 784.60 kB`, 6 lazy view chunks) |
+| **H-13, H-20, M-01–M-04, M-10–M-13, M-15–M-17, O-01–O-02, O-04–O-08** | Backlog | **Open** | Scheduled for subsequent controlled passes |

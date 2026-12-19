@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { LogOut, Link2, Settings, BrainCircuit, Map } from "lucide-react";
 import { fetchMe, logoutUser } from "./api/auth";
 import {
@@ -10,16 +10,64 @@ import {
 } from "./api/client";
 import { fetchApiHealth, type HealthResponse } from "./api/health";
 import { AuthScreen } from "./components/AuthScreen";
-import { IntegrationsView } from "./components/IntegrationsView";
+import { BrandLoadingScreen } from "./components/BrandLoadingScreen";
+import { InstallPrompt } from "./components/InstallPrompt";
+import { OfflineBanner } from "./components/OfflineBanner";
 import { OnboardingWizard } from "./components/OnboardingWizard";
 import { OverviewDashboard } from "./components/OverviewDashboard";
-import { PatternsView } from "./components/PatternsView";
-import { PracticeView } from "./components/PracticeView";
-import { SettingsView } from "./components/SettingsView";
-import { SubmissionsView } from "./components/SubmissionsView";
 import type { AuthUser, UserProfile } from "./types/auth";
 import { NAV_ITEMS, type NavSectionId } from "./types/navigation";
 import type { PlatformId } from "./types/submissions";
+
+// Route-level code splitting (H-19) so initial Overview load stays lean.
+const SubmissionsView = lazy(() =>
+  import("./components/SubmissionsView").then((m) => ({ default: m.SubmissionsView }))
+);
+const PatternsView = lazy(() =>
+  import("./components/PatternsView").then((m) => ({ default: m.PatternsView }))
+);
+const PracticeView = lazy(() =>
+  import("./components/PracticeView").then((m) => ({ default: m.PracticeView }))
+);
+const IntegrationsView = lazy(() =>
+  import("./components/IntegrationsView").then((m) => ({ default: m.IntegrationsView }))
+);
+const SettingsView = lazy(() =>
+  import("./components/SettingsView").then((m) => ({ default: m.SettingsView }))
+);
+
+const PATH_TO_NAV: Record<string, NavSectionId> = {
+  "/": "overview",
+  "/overview": "overview",
+  "/submissions": "submissions",
+  "/patterns": "mistakes",
+  "/mistakes": "mistakes",
+  "/knowledge": "knowledge",
+  "/practice": "recommendations",
+  "/recommendations": "recommendations",
+  "/revision": "revision",
+  "/mentor": "mentor",
+  "/integrations": "integrations",
+  "/settings": "settings",
+};
+
+const NAV_TO_PATH: Record<NavSectionId, string> = {
+  overview: "/",
+  submissions: "/submissions",
+  mistakes: "/patterns",
+  knowledge: "/knowledge",
+  recommendations: "/practice",
+  revision: "/revision",
+  mentor: "/mentor",
+  integrations: "/integrations",
+  settings: "/settings",
+};
+
+function readInitialNav(): NavSectionId {
+  if (typeof window === "undefined") return "overview";
+  const path = window.location.pathname.replace(/\/+$/, "") || "/";
+  return PATH_TO_NAV[path] ?? "overview";
+}
 
 const TOP_NAV: Array<{ id: NavSectionId; label: string }> = [
   { id: "overview", label: "Overview" },
@@ -31,7 +79,7 @@ const TOP_NAV: Array<{ id: NavSectionId; label: string }> = [
 ];
 
 export function App() {
-  const [activeNav, setActiveNav] = useState<NavSectionId>("overview");
+  const [activeNav, setActiveNav] = useState<NavSectionId>(readInitialNav);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [motionPaused, setMotionPaused] = useState<boolean>(() => {
     if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
@@ -146,6 +194,14 @@ export function App() {
     }
   }, [user?.onboarding_completed, loadHealth]);
 
+  useEffect(() => {
+    const onPopState = () => {
+      setActiveNav(readInitialNav());
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
   const navigateTo = useCallback(
     (section: NavSectionId, opts?: { submissionId?: number; verdict?: string }) => {
       setAccountMenuOpen(false);
@@ -155,8 +211,14 @@ export function App() {
         setOpenImporterOnNav(false);
       }
       setActiveNav(section);
-      if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+      if (typeof window !== "undefined") {
+        const nextPath = NAV_TO_PATH[section] ?? "/";
+        if (window.location.pathname !== nextPath && window.history?.pushState) {
+          window.history.pushState({ section }, "", nextPath);
+        }
+        if (typeof window.scrollTo === "function") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
       }
     },
     []
@@ -171,17 +233,7 @@ export function App() {
   }
 
   if (sessionLoading) {
-    return (
-      <div
-        className="min-h-screen flex items-center justify-center"
-        style={{ backgroundColor: "var(--bg-primary)", color: "var(--text-secondary)" }}
-      >
-        <div className="flex items-center gap-3 fs-eyebrow">
-          <span className="fs-nav-dot animate-pulse" />
-          <span>Restoring session</span>
-        </div>
-      </div>
-    );
+    return <BrandLoadingScreen />;
   }
 
   if (!user || !profile) {
@@ -218,9 +270,10 @@ export function App() {
       className="min-h-screen flex flex-col"
       style={{ backgroundColor: "var(--bg-primary)", color: "var(--text-primary)" }}
     >
+      <OfflineBanner />
       {/* Minimal Editorial Horizontal Navigation Bar */}
       <header className="fs-container">
-        <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-x-6 gap-y-4 py-4 md:py-0 md:h-[84px] fs-rule-bottom">
+        <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-6 gap-y-4 py-4 lg:py-0 lg:h-[84px] fs-rule-bottom">
           {/* Left: Lowercase typographic wordmark */}
           <button
             type="button"
@@ -355,6 +408,14 @@ export function App() {
 
       {/* Main Content */}
       <main key={activeNav} className="fs-container flex-1 min-w-0 fs-enter">
+        <Suspense
+          fallback={
+            <div className="py-16 flex items-center justify-center gap-3 fs-eyebrow" style={{ color: "var(--text-muted)" }}>
+              <span className="fs-nav-dot animate-pulse" />
+              <span>Loading view</span>
+            </div>
+          }
+        >
         {activeNav === "overview" ? (
           <OverviewDashboard
             user={user}
@@ -440,7 +501,10 @@ export function App() {
             </p>
           </section>
         )}
+        </Suspense>
       </main>
+
+      <InstallPrompt />
 
       {/* Minimal Editorial Footer & Motion Control */}
       <footer className="fs-container mt-12">

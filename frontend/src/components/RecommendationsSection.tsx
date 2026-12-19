@@ -108,15 +108,17 @@ export function RecommendationsSection() {
       const updated = await submitRecommendationFeedback(rec.id, action);
       setData((prev) => {
         if (!prev) return prev;
+        const oldItem = prev.results.find((item) => item.id === updated.id);
         const nextResults = prev.results.map((item) => (item.id === updated.id ? updated : item));
         const summary: Record<RecommendationStatus, number> = {
-          pending: 0,
-          accepted: 0,
-          completed: 0,
-          dismissed: 0,
+          pending: prev.summary.pending ?? 0,
+          accepted: prev.summary.accepted ?? 0,
+          completed: prev.summary.completed ?? 0,
+          dismissed: prev.summary.dismissed ?? 0,
         };
-        for (const r of nextResults) {
-          summary[r.status] = (summary[r.status] ?? 0) + 1;
+        if (oldItem && oldItem.status !== updated.status) {
+          summary[oldItem.status] = Math.max(0, (summary[oldItem.status] ?? 0) - 1);
+          summary[updated.status] = (summary[updated.status] ?? 0) + 1;
         }
         return { ...prev, results: nextResults, summary };
       });

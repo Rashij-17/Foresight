@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d0c0d" />
+    <meta name="color-scheme" content="dark" />
+    <title>Offline — Foresight</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #0d0c0d;
+        color: #F6F2EA;
+        font-family: "Geist", system-ui, -apple-system, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+      }
+      .card { max-width: 380px; }
+      .icon-wrap {
+        width: 84px;
+        height: 84px;
+        margin: 0 auto 22px;
+        filter: drop-shadow(0 0 28px rgba(255, 119, 83, 0.28));
+      }
+      .icon-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .wordmark {
+        font-size: 18px;
+        font-weight: 500;
+        letter-spacing: -0.04em;
+        color: #F6F2EA;
+        margin: 0 0 18px;
+      }
+      h1 { font-size: 26px; font-weight: 500; letter-spacing: -0.03em; margin: 0 0 10px; }
+      p { color: #BCB8B2; font-size: 14px; line-height: 1.6; margin: 0 0 24px; }
+      button {
+        appearance: none;
+        background: #F6EEE2;
+        color: #101010;
+        border: none;
+        border-radius: 9999px;
+        padding: 10px 22px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      button:hover { opacity: 0.92; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="icon-wrap">
+        <img src="/brand/foresight-keycap-256.png" alt="Foresight" />
+      </div>
+      <p class="wordmark">foresight</p>
+      <h1>You're offline.</h1>
+      <p>Your submissions and mistake patterns will sync again as soon as your connection returns.</p>
+      <button type="button" onclick="window.location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

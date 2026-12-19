@@ -626,6 +626,22 @@ select.fs-input {
   background: #474541;
 }
 
+/* Subtle floating animation for approved Foresight brand keycap splash */
+@keyframes fsKeycapFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.fs-keycap-float {
+  animation: fsKeycapFloat 4.2s ease-in-out infinite;
+  filter: drop-shadow(0 12px 26px rgba(255, 119, 83, 0.22));
+}
+
 /* Reduced Motion Support */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -641,6 +657,7 @@ select.fs-input {
   .fs-skeleton,
   .fs-bar,
   .fs-wave-path,
+  .fs-keycap-float,
   .aurora-graph-edge-active {
     animation: none !important;
   }

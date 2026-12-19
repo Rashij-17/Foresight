@@ -48,14 +48,10 @@ export function HeroPatternSection({
       .slice(0, 5);
 
     if (activeFps.length > 0) {
-      const denom = Math.max(submissions.length, activeFps[0].occurrence_count);
       return activeFps.map((fp, i) => {
         const heading = getHeroHeadingForCategory(fp.category_code, fp.category_name);
         const isRecurring = fp.lifecycle_status === "recurring";
-        const supporting =
-          submissions.length > 0
-            ? `Found in ${fp.occurrence_count} of your last ${denom} submissions across ${fp.distinct_problem_count} problem${fp.distinct_problem_count === 1 ? "" : "s"}.`
-            : `Detected ${fp.occurrence_count} time${fp.occurrence_count === 1 ? "" : "s"} across ${fp.distinct_problem_count} problem${fp.distinct_problem_count === 1 ? "" : "s"}.`;
+        const supporting = `Detected ${fp.occurrence_count} time${fp.occurrence_count === 1 ? "" : "s"} across ${fp.distinct_problem_count} problem${fp.distinct_problem_count === 1 ? "" : "s"} in your analyzed history.`;
         return {
           id: `fp-${fp.id}`,
           eyebrow: isRecurring ? "Recurring pattern" : "Active pattern",

@@ -100,15 +100,17 @@ export function RevisionQueueSection() {
   function updateLocalItem(updated: RevisionItem) {
     setData((prev) => {
       if (!prev) return prev;
+      const oldItem = prev.results.find((item) => item.id === updated.id);
       const nextResults = prev.results.map((item) => (item.id === updated.id ? updated : item));
       const summary: Record<RevisionStatus, number> = {
-        due: 0,
-        scheduled: 0,
-        mastered: 0,
-        snoozed: 0,
+        due: prev.summary.due ?? 0,
+        scheduled: prev.summary.scheduled ?? 0,
+        mastered: prev.summary.mastered ?? 0,
+        snoozed: prev.summary.snoozed ?? 0,
       };
-      for (const r of nextResults) {
-        summary[r.status] = (summary[r.status] ?? 0) + 1;
+      if (oldItem && oldItem.status !== updated.status) {
+        summary[oldItem.status] = Math.max(0, (summary[oldItem.status] ?? 0) - 1);
+        summary[updated.status] = (summary[updated.status] ?? 0) + 1;
       }
       return { ...prev, results: nextResults, summary };
     });

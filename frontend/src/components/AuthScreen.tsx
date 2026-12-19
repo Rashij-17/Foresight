@@ -58,9 +58,19 @@ export function AuthScreen({ onAuthenticated, motionPaused = false }: AuthScreen
         <CopperArtwork variant={0} paused={motionPaused} className="w-full h-full" />
       </div>
 
-      {/* Header wordmark */}
+      {/* Header wordmark with approved brand icon */}
       <header className="fs-container flex items-center justify-between py-2">
-        <span className="fs-wordmark">foresight</span>
+        <span className="inline-flex items-center gap-2.5">
+          <img
+            src="/brand/foresight-keycap-256.png"
+            alt="Foresight"
+            width={26}
+            height={26}
+            className="w-[26px] h-[26px] object-contain shrink-0"
+            draggable={false}
+          />
+          <span className="fs-wordmark">foresight</span>
+        </span>
         <span className="fs-eyebrow hidden sm:inline">Coding mistake intelligence</span>
       </header>
 

@@ -60,6 +60,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   beforeEach(() => {
     localStorage.clear();
     clearStoredTokens();
+    window.history.replaceState({}, "", "/");
     vi.restoreAllMocks();
   });
 
@@ -142,7 +143,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.change(screen.getByLabelText("Daily Target (min)"), {
+    fireEvent.change(await screen.findByLabelText("Daily Target (min)"), {
       target: { value: "60" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save Settings" }));
