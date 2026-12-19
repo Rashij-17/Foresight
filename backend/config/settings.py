@@ -244,8 +244,10 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 # Trusted reverse proxy & HTTPS handling (safe behind Render TLS termination proxy).
+# Disable USE_X_FORWARDED_HOST by default so Vercel /api/* proxy rewrites forwarding
+# `X-Forwarded-Host: <app>.vercel.app` do not trigger Django DisallowedHost 400s.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-USE_X_FORWARDED_HOST = True
+USE_X_FORWARDED_HOST = _get_bool("USE_X_FORWARDED_HOST", default=False)
 SECURE_SSL_REDIRECT = _get_bool("SECURE_SSL_REDIRECT", default=not DEBUG)
 SECURE_REDIRECT_EXEMPT = [r"^api/health/?$"]
 
