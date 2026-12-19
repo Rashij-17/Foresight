@@ -80,7 +80,12 @@ function renderStatus(status: SyncStatusSummary): void {
   if (!status.authenticated) {
     loginForm.hidden = false;
     statusPanel.hidden = true;
-    apiBaseInput.value = status.apiBaseUrl;
+    const saved = (status.apiBaseUrl || "").trim();
+    const isStaleLocal = IS_PROD && saved.startsWith("http://");
+    apiBaseInput.value =
+      !saved || isStaleLocal
+        ? import.meta.env.VITE_API_BASE_URL || ""
+        : saved;
     syncBadge.className = "badge";
     syncDot.className = "dot idle";
     syncBadgeText.textContent = "Signed out";

@@ -56,7 +56,14 @@ export async function getAuthState(): Promise<StoredAuthState> {
     "userId",
     "ownerKey",
   ]);
-  const apiBaseUrl = normalizeApiBase((data.apiBaseUrl as string) || DEFAULT_API_BASE);
+  const rawStoredBase = ((data.apiBaseUrl as string) || "").trim();
+  const isProdMode =
+    typeof import.meta !== "undefined" && import.meta.env?.MODE === "production";
+  const effectiveRawBase =
+    isProdMode && rawStoredBase.startsWith("http://")
+      ? DEFAULT_API_BASE
+      : rawStoredBase || DEFAULT_API_BASE;
+  const apiBaseUrl = normalizeApiBase(effectiveRawBase);
   const username = (data.username as string) || null;
   const userId = typeof data.userId === "number" ? data.userId : null;
   const storedOwner = (data.ownerKey as string) || null;
