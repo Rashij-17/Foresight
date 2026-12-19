@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type TouchEvent } from "react";
 import type { MistakeFingerprintItem } from "../types/analysis";
 import type { SubmissionItem } from "../types/submissions";
-import { CopperArtwork } from "./CopperArtwork";
+import { ForesightLens } from "./ForesightLens";
 import { getHeroHeadingForCategory, VERDICT_META } from "./editorialMeta";
 
 export interface HeroSlide {
@@ -169,23 +169,18 @@ export function HeroPatternSection({
       onTouchEnd={handleTouchEnd}
       aria-label="Recurring mistake highlight"
     >
-      {/* Signature Real-Time Molten Copper Generative Artwork */}
-      <div
-        className="relative md:absolute md:right-[-5%] md:top-0 w-[112%] left-[-6%] md:left-auto md:w-[68%] h-[220px] sm:h-[260px] md:h-full z-[-1] mb-2 md:mb-0"
-        style={{
-          maskImage: "linear-gradient(90deg, transparent 0%, #000 22%, #000 100%)",
-          WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 22%, #000 100%)",
-        }}
-      >
-        <CopperArtwork
+      {/* Signature Real-Time Debugging Illustration — The Foresight Lens */}
+      <div className="relative md:absolute md:right-[-3%] md:top-0 w-[112%] left-[-6%] md:left-auto md:w-[60%] h-[250px] sm:h-[300px] md:h-full z-0 mb-4 md:mb-0">
+        <ForesightLens
           variant={current.artworkVariant}
+          labelHint={`${current.primary} ${current.accent}`}
           paused={motionPaused}
           className="w-full h-full"
         />
       </div>
 
       {/* Left Editorial Copy */}
-      <div className="relative z-10 max-w-2xl">
+      <div className="relative z-10 max-w-2xl pointer-events-auto">
         <div
           className="inline-flex items-center gap-2.5 fs-eyebrow"
           style={{ color: "#ff946f" }}

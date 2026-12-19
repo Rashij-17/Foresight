@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, BrainCircuit, Check, RotateCcw, X } from "lucide-react";
+import { AlertCircle, Check, RotateCcw, X } from "lucide-react";
 import { fetchTaxonomy, listMistakeFindings, submitFindingFeedback } from "../api/analysis";
 import type {
   EpistemicLayerCode,
@@ -120,11 +120,11 @@ export function MistakeIntelligenceView({
   }
 
   return (
-    <div className="space-y-6 aurora-enter">
+    <div className="space-y-14 fs-enter">
       {error && (
         <div
           role="alert"
-          className="aurora-enter rounded-xl border p-3.5 flex items-start gap-2.5 text-xs"
+          className="fs-enter rounded-lg border p-3.5 flex items-start gap-2.5 text-xs"
           style={{
             borderColor: "var(--color-error-border)",
             backgroundColor: "var(--color-error-soft)",
@@ -136,232 +136,231 @@ export function MistakeIntelligenceView({
         </div>
       )}
 
-      {/* Persistent Personal Mistake Memory (Phase 6 Fingerprints) */}
+      {/* Step 1: Persistent Personal Mistake Memory (Clean Editorial Overview) */}
       <MistakeMemorySection
         refreshSignal={memoryRefreshSignal}
         onError={setError}
         onOpenKnowledgeMap={onOpenKnowledgeMap}
       />
 
-      {/* Filter Bar */}
-      <section className="aurora-card p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <BrainCircuit className="w-4 h-4" style={{ color: "var(--accent-primary)" }} />
-          <div>
-            <h2 className="font-display text-sm font-semibold">
-              Submission-by-Submission Review ({totalCount})
+      {/* Step 2: Individual Line-by-Line Findings Review */}
+      <section className="space-y-6 pt-10 fs-rule-top">
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-5 fs-rule-bottom">
+          <div className="space-y-1.5 max-w-2xl">
+            <p className="fs-eyebrow">Step 2 · Verify individual code flags ({totalCount})</p>
+            <h2 className="text-[24px] md:text-[26px] font-medium tracking-[-0.03em]">
+              Line-by-line <em className="font-serif-accent font-normal">review.</em>
             </h2>
-            <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-              Confirm real bugs or dismiss false alarms on individual code lines so your interview
-              coach stays accurate
+            <p className="text-[14px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              Confirm real bugs or dismiss false alarms so your mistake memory, Skill Map, and AI
+              Mentor stay accurate.
             </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter by epistemic layer"
+              value={layerFilter}
+              onChange={(e) => setLayerFilter(e.target.value)}
+              className="fs-input px-3 py-2 text-xs min-h-[38px]"
+            >
+              <option value="">All 6 Layers</option>
+              {Object.entries(LAYER_STYLES).map(([code, meta]) => (
+                <option key={code} value={code}>
+                  {meta.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by mistake category"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="fs-input px-3 py-2 text-xs min-h-[38px]"
+            >
+              <option value="">All Categories</option>
+              {categories.map((cat) => (
+                <option key={cat.code} value={cat.code}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by feedback status"
+              value={feedbackFilter}
+              onChange={(e) => setFeedbackFilter(e.target.value)}
+              className="fs-input px-3 py-2 text-xs min-h-[38px]"
+            >
+              <option value="">All Review States</option>
+              <option value="pending">Pending Review</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="reclassified">Reclassified</option>
+              <option value="dismissed">Dismissed</option>
+            </select>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filter by epistemic layer"
-            value={layerFilter}
-            onChange={(e) => setLayerFilter(e.target.value)}
-            className="aurora-input px-3 py-1.5 text-xs"
-          >
-            <option value="">All 6 Layers</option>
-            {Object.entries(LAYER_STYLES).map(([code, meta]) => (
-              <option key={code} value={code}>
-                {meta.label}
-              </option>
+        {/* Calm Hairline-Separated Findings Stream */}
+        {loading ? (
+          <div className="space-y-4">
+            {[1, 2].map((item) => (
+              <div key={item} className="fs-skeleton h-28 w-full" />
             ))}
-          </select>
-
-          <select
-            aria-label="Filter by mistake category"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="aurora-input px-3 py-1.5 text-xs"
-          >
-            <option value="">All Categories</option>
-            {categories.map((cat) => (
-              <option key={cat.code} value={cat.code}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter by feedback status"
-            value={feedbackFilter}
-            onChange={(e) => setFeedbackFilter(e.target.value)}
-            className="aurora-input px-3 py-1.5 text-xs"
-          >
-            <option value="">All Review States</option>
-            <option value="pending">Pending Review</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="reclassified">Reclassified</option>
-            <option value="dismissed">Dismissed</option>
-          </select>
-        </div>
-      </section>
-
-      {/* Findings List */}
-      {loading ? (
-        <div className="space-y-3">
-          {[1, 2].map((item) => (
-            <div key={item} className="aurora-card p-5 space-y-3">
-              <div className="aurora-skeleton h-4 w-64" />
-              <div className="aurora-skeleton h-12 w-full" />
-            </div>
-          ))}
-        </div>
-      ) : findings.length === 0 ? (
-        <section className="aurora-card p-6 space-y-2">
-          <p className="font-display text-sm font-semibold">No analyzed mistake findings yet</p>
-          <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-            Open any submission in <strong style={{ color: "var(--text-primary)" }}>Submissions</strong>{" "}
-            and click <strong style={{ color: "var(--text-primary)" }}>Analyze C++ / Verdict</strong>{" "}
-            to inspect 6-layer C++ diagnostics and confidence scores here.
-          </p>
-        </section>
-      ) : (
-        <div className="space-y-3.5">
-          {findings.map((finding) => {
-            const layerMeta = LAYER_STYLES[finding.epistemic_layer];
-            const snippet =
-              typeof finding.evidence_payload?.snippet === "string"
-                ? finding.evidence_payload.snippet
-                : null;
-            return (
-              <article
-                key={finding.id}
-                className="aurora-card aurora-card-interactive p-5 space-y-3.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className="px-2.5 py-0.5 rounded-full border text-[11px] font-semibold"
-                      style={{
-                        color: layerMeta.color,
-                        backgroundColor: layerMeta.bg,
-                        borderColor: layerMeta.border,
-                      }}
-                    >
-                      {layerMeta.label}
-                    </span>
-                    <span className="font-display text-xs font-semibold">
-                      {finding.reclassified_category_code
-                        ? `${finding.reclassified_category_code} (was ${finding.category_code})`
-                        : finding.category_name}
-                    </span>
-                    <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      • {finding.problem_title} ({finding.platform.toUpperCase()} {finding.verdict})
-                    </span>
-                  </div>
-
-                  <div
-                    className="flex items-center gap-2.5 font-mono text-[11px]"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    {finding.start_line && <span>Line {finding.start_line}</span>}
-                    <span>Conf: {Math.round(finding.confidence * 100)}%</span>
-                    <code>{finding.source_tool}</code>
-                  </div>
-                </div>
-
-                <p className="text-xs leading-relaxed">{finding.explanation}</p>
-
-                {snippet && (
-                  <pre className="aurora-elevated px-3.5 py-2.5 text-[11px] font-mono overflow-x-auto aurora-code-line-flagged">
-                    <code>{snippet}</code>
-                  </pre>
-                )}
-
-                {finding.corrective_action && (
-                  <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                    <strong style={{ color: "var(--text-primary)" }}>Suggested action:</strong>{" "}
-                    {finding.corrective_action}
-                  </p>
-                )}
-
-                {finding.epistemic_layer !== "CONFIRMED_VERDICT" && (
-                  <div
-                    className="pt-3 border-t flex flex-wrap items-center justify-between gap-2"
-                    style={{ borderColor: "var(--border-subtle)" }}
-                  >
-                    <span className="text-[11px]" style={{ color: "var(--text-secondary)" }}>
-                      Review state:{" "}
-                      <strong className="uppercase font-mono" style={{ color: "var(--text-primary)" }}>
-                        {finding.user_feedback_status}
-                      </strong>
-                    </span>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={busyId === finding.id}
-                        onClick={() => void handleFeedback(finding, "confirm")}
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border text-[11px] font-semibold transition-transform active:scale-[0.98]"
+          </div>
+        ) : findings.length === 0 ? (
+          <div className="py-8 space-y-2 max-w-xl">
+            <p className="text-[16px] font-medium">No analyzed code flags yet</p>
+            <p className="text-[14px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              Open any submission in <strong style={{ color: "var(--text-primary)" }}>Submissions</strong>{" "}
+              and click <strong style={{ color: "var(--text-primary)" }}>Analyze C++ / Verdict</strong>{" "}
+              to inspect exact line-level bugs and confidence scores here.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y" style={{ borderColor: "var(--border-row)" }}>
+            {findings.map((finding) => {
+              const layerMeta = LAYER_STYLES[finding.epistemic_layer];
+              const snippet =
+                typeof finding.evidence_payload?.snippet === "string"
+                  ? finding.evidence_payload.snippet
+                  : null;
+              return (
+                <article key={finding.id} className="py-7 space-y-4">
+                  {/* Clean Meta Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span
+                        className="px-2.5 py-0.5 rounded-full border font-mono text-[10px] uppercase tracking-[0.06em]"
                         style={{
-                          color: "var(--color-success)",
-                          borderColor: "rgba(175, 201, 153, 0.32)",
-                          backgroundColor: "rgba(175, 201, 153, 0.11)",
+                          color: layerMeta.color,
+                          backgroundColor: layerMeta.bg,
+                          borderColor: layerMeta.border,
                         }}
                       >
-                        <Check className="w-3 h-3" />
-                        <span>Confirm</span>
-                      </button>
+                        {layerMeta.label}
+                      </span>
+                      <span className="text-[15px] font-medium">
+                        {finding.reclassified_category_code
+                          ? `${finding.reclassified_category_code} (was ${finding.category_code})`
+                          : finding.category_name}
+                      </span>
+                      <span className="text-[13px]" style={{ color: "var(--text-muted)" }}>
+                        · {finding.problem_title} ({finding.platform.toUpperCase()} {finding.verdict})
+                      </span>
+                    </div>
 
-                      <button
-                        type="button"
-                        disabled={busyId === finding.id}
-                        onClick={() => void handleFeedback(finding, "dismiss")}
-                        className="aurora-btn-secondary inline-flex items-center gap-1 px-3 py-1 text-[11px]"
-                        style={{ color: "var(--text-secondary)" }}
-                      >
-                        <X className="w-3 h-3" />
-                        <span>Dismiss</span>
-                      </button>
-
-                      {categories.length > 0 && (
-                        <div className="inline-flex items-center gap-1.5">
-                          <select
-                            aria-label={`Reclassify finding ${finding.id}`}
-                            value={
-                              reclassifyTarget[finding.id] ??
-                              finding.reclassified_category_code ??
-                              categories[0].code
-                            }
-                            onChange={(e) =>
-                              setReclassifyTarget((prev) => ({
-                                ...prev,
-                                [finding.id]: e.target.value,
-                              }))
-                            }
-                            className="aurora-input px-2.5 py-1 text-[11px]"
-                          >
-                            {categories.map((cat) => (
-                              <option key={cat.code} value={cat.code}>
-                                {cat.code}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            disabled={busyId === finding.id}
-                            onClick={() => void handleFeedback(finding, "reclassify")}
-                            className="aurora-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px]"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                            <span>Reclassify</span>
-                          </button>
-                        </div>
-                      )}
+                    <div
+                      className="flex items-center gap-3 font-mono text-[11px]"
+                      style={{ color: "var(--text-muted)" }}
+                    >
+                      {finding.start_line && <span>Line {finding.start_line}</span>}
+                      <span>{Math.round(finding.confidence * 100)}% conf</span>
                     </div>
                   </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      )}
+
+                  {/* Readable Explanation */}
+                  <p className="text-[14px] leading-relaxed max-w-3xl" style={{ color: "var(--text-primary)" }}>
+                    {finding.explanation}
+                  </p>
+
+                  {/* Clean Flagged Code Line */}
+                  {snippet && (
+                    <pre
+                      className="px-4 py-3 rounded-lg text-[12px] font-mono overflow-x-auto aurora-code-line-flagged"
+                      style={{ backgroundColor: "var(--bg-code)" }}
+                    >
+                      <code>{snippet}</code>
+                    </pre>
+                  )}
+
+                  {/* Concise Fix Suggestion */}
+                  {finding.corrective_action && (
+                    <p className="text-[13px] leading-relaxed max-w-3xl" style={{ color: "var(--text-secondary)" }}>
+                      <strong style={{ color: "var(--color-success)" }}>How to fix:</strong>{" "}
+                      {finding.corrective_action}
+                    </p>
+                  )}
+
+                  {/* Quiet Review Controls */}
+                  {finding.epistemic_layer !== "CONFIRMED_VERDICT" && (
+                    <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-[12px]" style={{ color: "var(--text-muted)" }}>
+                        Status:{" "}
+                        <strong className="uppercase font-mono" style={{ color: "var(--text-primary)" }}>
+                          {finding.user_feedback_status}
+                        </strong>
+                      </span>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={busyId === finding.id}
+                          onClick={() => void handleFeedback(finding, "confirm")}
+                          className="fs-btn-secondary min-h-[34px]"
+                          style={{
+                            color: "var(--color-success)",
+                            borderColor: "rgba(175, 201, 153, 0.32)",
+                          }}
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Confirm</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={busyId === finding.id}
+                          onClick={() => void handleFeedback(finding, "dismiss")}
+                          className="fs-btn-secondary min-h-[34px]"
+                          style={{ color: "var(--text-muted)" }}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Dismiss</span>
+                        </button>
+
+                        {categories.length > 0 && (
+                          <div className="inline-flex items-center gap-1.5 ml-1">
+                            <select
+                              aria-label={`Reclassify finding ${finding.id}`}
+                              value={
+                                reclassifyTarget[finding.id] ??
+                                finding.reclassified_category_code ??
+                                categories[0].code
+                              }
+                              onChange={(e) =>
+                                setReclassifyTarget((prev) => ({
+                                  ...prev,
+                                  [finding.id]: e.target.value,
+                                }))
+                              }
+                              className="fs-input px-2.5 py-1.5 text-[11px] min-h-[34px]"
+                            >
+                              {categories.map((cat) => (
+                                <option key={cat.code} value={cat.code}>
+                                  {cat.code}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={busyId === finding.id}
+                              onClick={() => void handleFeedback(finding, "reclassify")}
+                              className="fs-btn-secondary min-h-[34px]"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              <span>Reclassify</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
