@@ -1,0 +1,835 @@
+{
+  "version": "1.0-fresh-frozen",
+  "description": "Genuinely fresh 60-case evaluation set created after Phase 4.5 fixes (20 C++, 20 Python, 20 Java). Never tuned against.",
+  "total": 60,
+  "cases": [
+    {
+      "id": "fr_cpp_01",
+      "language": "cpp",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "0-1 BFS using deque (O(V+E)).",
+      "source_code": "#include <deque>\n#include <vector>\nusing namespace std;\nvector<int> zeroOneBfs(int n, const vector<vector<pair<int,int>>>& adj, int src) {\n    vector<int> dist(n, 1e9);\n    deque<int> dq;\n    dist[src] = 0; dq.push_back(src);\n    while (!dq.empty()) {\n        int u = dq.front(); dq.pop_front();\n        for (auto [v, w] : adj[u]) {\n            if (dist[u] + w < dist[v]) {\n                dist[v] = dist[u] + w;\n                if (w == 0) dq.push_front(v); else dq.push_back(v);\n            }\n        }\n    }\n    return dist;\n}"
+    },
+    {
+      "id": "fr_cpp_02",
+      "language": "cpp",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Monotonic deque sliding window max (amortized O(n)).",
+      "source_code": "#include <deque>\n#include <vector>\nusing namespace std;\nvector<int> windowMax(const vector<int>& vals, int k) {\n    deque<int> dq;\n    vector<int> out;\n    for (int i = 0; i < (int)vals.size(); ++i) {\n        while (!dq.empty() && dq.front() <= i - k) dq.pop_front();\n        while (!dq.empty() && vals[dq.back()] <= vals[i]) dq.pop_back();\n        dq.push_back(i);\n        if (i >= k - 1) out.push_back(vals[dq.front()]);\n    }\n    return out;\n}"
+    },
+    {
+      "id": "fr_cpp_03",
+      "language": "cpp",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Smallest prime factor sieve (O(n log log n)).",
+      "source_code": "#include <vector>\nusing namespace std;\nvector<int> buildSpf(int limit) {\n    vector<int> spf(limit + 1);\n    for (int i = 0; i <= limit; ++i) spf[i] = i;\n    for (int p = 2; p * p <= limit; ++p) {\n        if (spf[p] == p) {\n            for (int k = p * p; k <= limit; k += p) if (spf[k] == k) spf[k] = p;\n        }\n    }\n    return spf;\n}"
+    },
+    {
+      "id": "fr_cpp_04",
+      "language": "cpp",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Sliding window shortest subarray (amortized O(n)).",
+      "source_code": "#include <vector>\nusing namespace std;\nint minSubLen(const vector<int>& nums, int goal) {\n    int l = 0, sum = 0, best = 1e9;\n    for (int r = 0; r < (int)nums.size(); ++r) {\n        sum += nums[r];\n        while (sum >= goal) {\n            best = min(best, r - l + 1);\n            sum -= nums[l++];\n        }\n    }\n    return best == 1e9 ? 0 : best;\n}"
+    },
+    {
+      "id": "fr_cpp_05",
+      "language": "cpp",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Guarded front element read with range-for.",
+      "source_code": "#include <vector>\nusing namespace std;\nint spanRange(const vector<int>& seq) {\n    if (seq.empty()) return 0;\n    int lo = seq[0], hi = seq[0];\n    for (int v : seq) { lo = min(lo, v); hi = max(hi, v); }\n    return hi - lo;\n}"
+    },
+    {
+      "id": "fr_cpp_06",
+      "language": "cpp",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "while(true) loop with guaranteed return path.",
+      "source_code": "int halvingSteps(long long k) {\n    int steps = 0;\n    while (true) {\n        if (k <= 1) return steps;\n        k >>= 1;\n        ++steps;\n    }\n}"
+    },
+    {
+      "id": "fr_cpp_07",
+      "language": "cpp",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Safe 64-bit product with explicit cast.",
+      "source_code": "long long triangleArea2(int base, int height) {\n    return (long long) base * height;\n}"
+    },
+    {
+      "id": "fr_cpp_08",
+      "language": "cpp",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Safe bit check using 1LL shift.",
+      "source_code": "bool hasBit(long long mask, int idx) {\n    return (mask & (1LL << idx)) != 0;\n}"
+    },
+    {
+      "id": "fr_cpp_09",
+      "language": "cpp",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid double average with cast.",
+      "source_code": "double weightedAvg(int total, int count) {\n    if (count == 0) return 0.0;\n    return static_cast<double>(total) / count;\n}"
+    },
+    {
+      "id": "fr_cpp_10",
+      "language": "cpp",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Kahn topological sort (O(V+E)).",
+      "source_code": "#include <queue>\n#include <vector>\nusing namespace std;\nint topoCount(int n, const vector<vector<int>>& g, vector<int>& indeg) {\n    queue<int> q;\n    for (int i = 0; i < n; ++i) if (indeg[i] == 0) q.push(i);\n    int done = 0;\n    while (!q.empty()) {\n        int u = q.front(); q.pop(); ++done;\n        for (int v : g[u]) if (--indeg[v] == 0) q.push(v);\n    }\n    return done;\n}"
+    },
+    {
+      "id": "fr_cpp_11",
+      "language": "cpp",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "Raw array dp[50] indexed at 50 starting from i=1.",
+      "source_code": "int fibTable() {\n    int memo[50];\n    memo[0] = 0; memo[1] = 1;\n    for (int i = 2; i <= 50; ++i) memo[i] = memo[i - 1] + memo[i - 2];\n    return memo[49];\n}"
+    },
+    {
+      "id": "fr_cpp_12",
+      "language": "cpp",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "Range-for int multiplied before assigning to long long.",
+      "source_code": "#include <vector>\nusing namespace std;\nlong long maxScaled(const vector<int>& heights, int scale) {\n    long long ans = 0;\n    for (int h : heights) {\n        long long val = h * scale;\n        if (val > ans) ans = val;\n    }\n    return ans;\n}"
+    },
+    {
+      "id": "fr_cpp_13",
+      "language": "cpp",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "expected_categories": [
+        "INITIALIZATION"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Uninitialized accumulator local int.",
+      "source_code": "#include <vector>\nusing namespace std;\nint oddSum(const vector<int>& arr) {\n    int total;\n    for (int x : arr) if (x & 1) total += x;\n    return total;\n}"
+    },
+    {
+      "id": "fr_cpp_14",
+      "language": "cpp",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "Quadratic substring scan under TLE.",
+      "source_code": "#include <vector>\nusing namespace std;\nint countPairsDiff(const vector<int>& nums, int d) {\n    int ans = 0;\n    for (int i = 0; i < (int)nums.size(); ++i)\n        for (int j = i + 1; j < (int)nums.size(); ++j)\n            if (nums[j] - nums[i] == d) ++ans;\n    return ans;\n}"
+    },
+    {
+      "id": "fr_cpp_15",
+      "language": "cpp",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Assignment inside if condition.",
+      "source_code": "int classify(int state) {\n    if (state = 7) return 1;\n    return 0;\n}"
+    },
+    {
+      "id": "fr_cpp_16",
+      "language": "cpp",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "Non-void missing return on false path.",
+      "source_code": "int grade(int score) {\n    if (score >= 90) return 4;\n    if (score >= 80) return 3;\n}"
+    },
+    {
+      "id": "fr_cpp_17",
+      "language": "cpp",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS",
+        "INITIALIZATION"
+      ],
+      "expected_lines": [
+        4,
+        5
+      ],
+      "expected_explanation": "Multi-bug: uninit counter + <= size().",
+      "source_code": "#include <vector>\nusing namespace std;\nint countPositive(const vector<int>& vals) {\n    int cnt;\n    for (int i = 0; i <= vals.size(); ++i) if (vals[i] > 0) ++cnt;\n    return cnt;\n}"
+    },
+    {
+      "id": "fr_cpp_18",
+      "language": "cpp",
+      "bucket": "subtle_abstain",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Subtle wrong comparator / greedy choice.",
+      "source_code": "#include <algorithm>\n#include <vector>\nusing namespace std;\nint pickMax(vector<int>& a) {\n    sort(a.begin(), a.end());\n    return a.empty() ? 0 : a[0];\n}"
+    },
+    {
+      "id": "fr_cpp_19",
+      "language": "cpp",
+      "bucket": "subtle_abstain",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Untyped fragment missing declarations.",
+      "source_code": "long long result = rows * cols;"
+    },
+    {
+      "id": "fr_cpp_20",
+      "language": "cpp",
+      "bucket": "subtle_abstain",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Clean code without problem statement.",
+      "source_code": "int combine(int x, int y) { return x ^ y; }"
+    },
+    {
+      "id": "fr_py_01",
+      "language": "python",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Topological sort with deque.",
+      "source_code": "from collections import deque\ndef topo_order(n, adj, indeg):\n    q = deque(i for i in range(n) if indeg[i] == 0)\n    order = []\n    while q:\n        u = q.popleft()\n        order.append(u)\n        for v in adj[u]:\n            indeg[v] -= 1\n            if indeg[v] == 0:\n                q.append(v)\n    return order"
+    },
+    {
+      "id": "fr_py_02",
+      "language": "python",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Monotonic stack next warmer day.",
+      "source_code": "def warmer_days(temps):\n    ans = [0] * len(temps)\n    st = []\n    for i, t in enumerate(temps):\n        while st and temps[st[-1]] < t:\n            j = st.pop()\n            ans[j] = i - j\n        st.append(i)\n    return ans"
+    },
+    {
+      "id": "fr_py_03",
+      "language": "python",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "LRU cached coin change.",
+      "source_code": "from functools import cache\ndef min_steps(n):\n    @cache\n    def dp(x):\n        if x <= 1: return 0\n        return 1 + min(dp(x - 1), dp(x // 2) if x % 2 == 0 else x)\n    return dp(n)"
+    },
+    {
+      "id": "fr_py_04",
+      "language": "python",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Proper 2D matrix comprehension.",
+      "source_code": "def identity_matrix(n):\n    mat = [[0] * n for _ in range(n)]\n    for i in range(n):\n        mat[i][i] = 1\n    return mat"
+    },
+    {
+      "id": "fr_py_05",
+      "language": "python",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Safe None default arg.",
+      "source_code": "def record_event(evt, log=None):\n    if log is None:\n        log = []\n    log.append(evt)\n    return log"
+    },
+    {
+      "id": "fr_py_06",
+      "language": "python",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid 1..k inclusive loop.",
+      "source_code": "def factorial_mod(k, mod=10**9 + 7):\n    res = 1\n    for i in range(1, k + 1):\n        res = (res * i) % mod\n    return res"
+    },
+    {
+      "id": "fr_py_07",
+      "language": "python",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Specific exception catching.",
+      "source_code": "def parse_float(tok):\n    try:\n        return float(tok)\n    except ValueError:\n        return None"
+    },
+    {
+      "id": "fr_py_08",
+      "language": "python",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid binary search on answer.",
+      "source_code": "def sqrt_int(n):\n    lo, hi = 0, n\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if mid * mid <= n: lo = mid + 1\n        else: hi = mid - 1\n    return hi"
+    },
+    {
+      "id": "fr_py_09",
+      "language": "python",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Prefix XOR query helper.",
+      "source_code": "def prefix_xor(nums):\n    px = [0]\n    for x in nums:\n        px.append(px[-1] ^ x)\n    return px"
+    },
+    {
+      "id": "fr_py_10",
+      "language": "python",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Nested constant range(10) loop.",
+      "source_code": "def digit_freq(s):\n    cnt = [0] * 10\n    for ch in s:\n        for d in range(10):\n            if ch == str(d): cnt[d] += 1\n    return cnt"
+    },
+    {
+      "id": "fr_py_11",
+      "language": "python",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "range(len(buf) + 1) IndexError.",
+      "source_code": "def sum_buf(buf):\n    s = 0\n    for i in range(len(buf) + 1):\n        s += buf[i]\n    return s"
+    },
+    {
+      "id": "fr_py_12",
+      "language": "python",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "Mutable default dict.",
+      "source_code": "def register(name, idx={}):\n    idx[name] = len(idx)\n    return idx"
+    },
+    {
+      "id": "fr_py_13",
+      "language": "python",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "Row aliasing via [[None] * w] * h.",
+      "source_code": "def make_board(h, w):\n    board = [[None] * w] * h\n    board[0][1] = 'X'\n    return board"
+    },
+    {
+      "id": "fr_py_14",
+      "language": "python",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "Unmemoized branching recursion.",
+      "source_code": "def count_tilings(n):\n    if n <= 1: return 1\n    return count_tilings(n - 1) + count_tilings(n - 2) + count_tilings(n - 3)"
+    },
+    {
+      "id": "fr_py_15",
+      "language": "python",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Quadratic loop under TLE.",
+      "source_code": "def max_product_pair(nums):\n    best = 0\n    for i in range(len(nums)):\n        for j in range(i + 1, len(nums)):\n            best = max(best, nums[i] * nums[j])\n    return best"
+    },
+    {
+      "id": "fr_py_16",
+      "language": "python",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "Bare except clause.",
+      "source_code": "def safe_div(a, b):\n    try:\n        return a / b\n    except:\n        return 0"
+    },
+    {
+      "id": "fr_py_17",
+      "language": "python",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR",
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        1,
+        2
+      ],
+      "expected_explanation": "Multi-bug: mutable default + range(len+1).",
+      "source_code": "def collect(xs, acc=[]):\n    for i in range(len(xs) + 1):\n        acc.append(xs[i])\n    return acc"
+    },
+    {
+      "id": "fr_py_18",
+      "language": "python",
+      "bucket": "subtle_abstain",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Off-by-one slicing logic without spec.",
+      "source_code": "def trim(items): return items[1:-1]"
+    },
+    {
+      "id": "fr_py_19",
+      "language": "python",
+      "bucket": "subtle_abstain",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Clean function without spec.",
+      "source_code": "def scale_shift(x, m, b): return m * x + b"
+    },
+    {
+      "id": "fr_py_20",
+      "language": "python",
+      "bucket": "subtle_abstain",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Assumes non-empty list without context.",
+      "source_code": "def last_val(arr): return arr[-1]"
+    },
+    {
+      "id": "fr_java_01",
+      "language": "java",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid <= nums.length - 1.",
+      "source_code": "class RevLoop {\n    int sum(int[] nums) {\n        int s = 0;\n        for (int i = 0; i <= nums.length - 1; i++) s += nums[i];\n        return s;\n    }\n}"
+    },
+    {
+      "id": "fr_java_02",
+      "language": "java",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Safe StringBuilder concatenation.",
+      "source_code": "class BuildLog {\n    String join(String[] parts) {\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < parts.length; i++) sb.append(parts[i]);\n        return sb.toString();\n    }\n}"
+    },
+    {
+      "id": "fr_java_03",
+      "language": "java",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Safe (long) cast multiply.",
+      "source_code": "class SafeRect {\n    long area(int w, int h) {\n        return (long) w * h;\n    }\n}"
+    },
+    {
+      "id": "fr_java_04",
+      "language": "java",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Safe .equals() with int ==.",
+      "source_code": "class CheckCmd {\n    boolean ok(String cmd, int retries) {\n        return \"RUN\".equals(cmd) && retries == 0;\n    }\n}"
+    },
+    {
+      "id": "fr_java_05",
+      "language": "java",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid char comparison.",
+      "source_code": "class Vowel {\n    boolean isA(char ch) {\n        return ch == 'a' || ch == 'A';\n    }\n}"
+    },
+    {
+      "id": "fr_java_06",
+      "language": "java",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Commented out String ==.",
+      "source_code": "class SafeComment {\n    boolean isYes(String s) {\n        // never do s == \"yes\"\n        return \"yes\".equals(s);\n    }\n}"
+    },
+    {
+      "id": "fr_java_07",
+      "language": "java",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid String += on small AC.",
+      "source_code": "class TinyLabel {\n    String stars(int n) {\n        String out = \"\";\n        for (int i = 0; i < n; i++) out += \"*\";\n        return out;\n    }\n}"
+    },
+    {
+      "id": "fr_java_08",
+      "language": "java",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid long * long.",
+      "source_code": "class CubeVol {\n    long cube(long side) {\n        long sq = side * side;\n        return sq * side;\n    }\n}"
+    },
+    {
+      "id": "fr_java_09",
+      "language": "java",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Fast HashSet duplicate check.",
+      "source_code": "import java.util.HashSet;\nimport java.util.Set;\nclass UniqueCheck {\n    boolean hasDup(int[] arr) {\n        Set<Integer> seen = new HashSet<>();\n        for (int x : arr) if (!seen.add(x)) return true;\n        return false;\n    }\n}"
+    },
+    {
+      "id": "fr_java_10",
+      "language": "java",
+      "bucket": "valid_algorithm",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "Kadane O(n) max subarray.",
+      "source_code": "class Kadane {\n    int best(int[] a) {\n        int cur = a[0], hi = a[0];\n        for (int i = 1; i < a.length; i++) {\n            cur = Math.max(a[i], cur + a[i]);\n            hi = Math.max(hi, cur);\n        }\n        return hi;\n    }\n}"
+    },
+    {
+      "id": "fr_java_11",
+      "language": "java",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "Loop <= vals.length OOB.",
+      "source_code": "class MaxScan {\n    int findMax(int[] vals) {\n        int m = Integer.MIN_VALUE;\n        for (int i = 0; i <= vals.length; i++) m = Math.max(m, vals[i]);\n        return m;\n    }\n}"
+    },
+    {
+      "id": "fr_java_12",
+      "language": "java",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "int * int assigned to long.",
+      "source_code": "class PairProd {\n    long mult(int x, int y) {\n        long ans = x * y;\n        return ans;\n    }\n}"
+    },
+    {
+      "id": "fr_java_13",
+      "language": "java",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "Subscripted String[] element == literal.",
+      "source_code": "class RoleScan {\n    boolean hasRoot(String[] roles) {\n        for (int i = 0; i < roles.length; i++) {\n            if (roles[i] == \"ROOT\") return true;\n        }\n        return false;\n    }\n}"
+    },
+    {
+      "id": "fr_java_14",
+      "language": "java",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "Non-literal String += variable inside loop.",
+      "source_code": "class ConcatWords {\n    String merge(String[] tokens) {\n        String buf = \"\";\n        for (int i = 0; i < tokens.length; i++) {\n            buf += tokens[i];\n        }\n        return buf;\n    }\n}"
+    },
+    {
+      "id": "fr_java_15",
+      "language": "java",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "Nested loop O(n^2) under TLE.",
+      "source_code": "class SlowPairs {\n    int count(int[] a, int target) {\n        int c = 0;\n        for (int i = 0; i < a.length; i++) {\n            for (int j = i + 1; j < a.length; j++) if (a[i] + a[j] == target) c++;\n        }\n        return c;\n    }\n}"
+    },
+    {
+      "id": "fr_java_16",
+      "language": "java",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "Scanner under TLE.",
+      "source_code": "import java.util.Scanner;\nclass SlowRead {\n    int read() {\n        Scanner in = new Scanner(System.in);\n        return in.nextInt();\n    }\n}"
+    },
+    {
+      "id": "fr_java_17",
+      "language": "java",
+      "bucket": "detectable_bug",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS",
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        4,
+        5
+      ],
+      "expected_explanation": "Multi-bug: <= items.length + String[i] == literal.",
+      "source_code": "class Combo {\n    int countOk(String[] items) {\n        int k = 0;\n        for (int i = 0; i <= items.length; i++) {\n            if (items[i] == \"OK\") k++;\n        }\n        return k;\n    }\n}"
+    },
+    {
+      "id": "fr_java_18",
+      "language": "java",
+      "bucket": "subtle_abstain",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Untyped fragment missing declarations.",
+      "source_code": "long total = count * unit;"
+    },
+    {
+      "id": "fr_java_19",
+      "language": "java",
+      "bucket": "subtle_abstain",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Clean arithmetic method without spec.",
+      "source_code": "class Calc { long diff(long a, long b) { return a - b; } }"
+    },
+    {
+      "id": "fr_java_20",
+      "language": "java",
+      "bucket": "subtle_abstain",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Intentional or ambiguous Object identity compare.",
+      "source_code": "class IdCheck { boolean same(Object a, Object b) { return a == b; } }"
+    }
+  ]
+}

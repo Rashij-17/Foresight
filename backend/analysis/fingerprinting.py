@@ -112,6 +112,68 @@ RULE_PATTERN_MAP: dict[str, tuple[str, str]] = {
         "UNMEMOIZED_BRANCHING_RECURSION",
         "Multi-branch recursion without memoization",
     ),
+    "CPP_ASSIGN_IN_CONDITION": (
+        "ASSIGNMENT_IN_CONDITION",
+        "Accidental assignment (=) inside conditional expression",
+    ),
+    "CPP_DIV_BY_ZERO": (
+        "DIVISION_BY_ZERO_RISK",
+        "Direct division by zero",
+    ),
+    "CPP_INTEGER_DIVISION_LOSS": (
+        "INTEGER_DIVISION_TRUNCATION",
+        "Integer division truncating precision before floating-point assignment",
+    ),
+    # Cross-language mappings (same structural pattern families as C++ where equivalent;
+    # language-specific SubmissionMistake.rule_code values are preserved verbatim!)
+    "PY_RANGE_PLUS_ONE": (
+        "INCLUSIVE_UPPER_BOUND_INDEXING",
+        "Inclusive upper-bound loop / off-by-one array indexing",
+    ),
+    "PY_MUTABLE_DEFAULT_ARG": (
+        "PYTHON_MUTABLE_DEFAULT_STATE",
+        "Mutable default argument shared across calls",
+    ),
+    "PY_NESTED_LIST_ALIASING": (
+        "PYTHON_LIST_ROW_ALIASING",
+        "Nested list multiplication creating shared row references",
+    ),
+    "PY_BARE_EXCEPT": (
+        "BROAD_EXCEPTION_SWALLOW",
+        "Bare except clause swallowing unexpected runtime errors",
+    ),
+    "PY_UNMEMOIZED_RECURSION": (
+        "UNMEMOIZED_BRANCHING_RECURSION",
+        "Multi-branch recursion without memoization",
+    ),
+    "PY_NESTED_LOOP_TLE": (
+        "NESTED_ITERATION_BOTTLENECK",
+        "Quadratic nested iteration / repeated inner-loop work",
+    ),
+    "JAVA_OFF_BY_ONE_BOUND": (
+        "INCLUSIVE_UPPER_BOUND_INDEXING",
+        "Inclusive upper-bound loop / off-by-one array indexing",
+    ),
+    "JAVA_INT_MUL_OVERFLOW": (
+        "SIGNED_32BIT_ARITHMETIC_OVERFLOW",
+        "32-bit signed multiplication or accumulation overflow",
+    ),
+    "JAVA_STRING_REF_EQUALITY": (
+        "REFERENCE_EQUALITY_ON_STRING",
+        "String compared via reference equality (== / !=) instead of .equals()",
+    ),
+    "JAVA_STRING_CONCAT_LOOP": (
+        "QUADRATIC_STRING_CONCAT_LOOP",
+        "Repeated String concatenation inside loop",
+    ),
+    "JAVA_SLOW_SCANNER": (
+        "SLOW_COMPETITIVE_IO",
+        "Slow Scanner input under tight time limit",
+    ),
+    "JAVA_NESTED_LOOP_TLE": (
+        "NESTED_ITERATION_BOTTLENECK",
+        "Quadratic nested iteration / repeated inner-loop work",
+    ),
     "WA_PARTIAL_TESTS_EDGE_CASE": (
         "EXTREMAL_OR_BOUNDARY_EDGE_CASE",
         "Wrong answer after partial passes (extremal edge cases)",
@@ -541,14 +603,127 @@ def _match_or_create_fingerprint(
     return existing
 
 
+# Higher-level cross-language structural concept identifiers.
+# Equivalent bugs across C++, Python, and Java map to the SAME structural concept while
+# keeping distinct concepts (e.g. binary search vs array traversal) strictly separate.
+RULE_STRUCTURAL_CONCEPT_MAP: dict[str, str] = {
+    "CPP_OFF_BY_ONE_LOOP": "ARRAY_TRAVERSAL_UPPER_BOUND",
+    "CPP_OOB_INDEX": "ARRAY_TRAVERSAL_UPPER_BOUND",
+    "PY_RANGE_PLUS_ONE": "ARRAY_TRAVERSAL_UPPER_BOUND",
+    "JAVA_OFF_BY_ONE_BOUND": "ARRAY_TRAVERSAL_UPPER_BOUND",
+    "CPP_BSEARCH_INFINITE_LOOP": "BINARY_SEARCH_TERMINATION",
+    "CPP_INFINITE_LOOP_RISK": "LOOP_TERMINATION_GUARD",
+    "CPP_INT_MUL_OVERFLOW": "INTEGER_OVERFLOW_32BIT",
+    "CPP_INT_SHIFT_OVERFLOW": "INTEGER_OVERFLOW_32BIT",
+    "CPP_ACCUMULATE_INT_OVERFLOW": "INTEGER_OVERFLOW_32BIT",
+    "JAVA_INT_MUL_OVERFLOW": "INTEGER_OVERFLOW_32BIT",
+    "CPP_UNINIT_VAR": "UNINITIALIZED_VARIABLE",
+    "CPP_MEMSET_TRAP": "CONTAINER_INITIALIZATION",
+    "CPP_SUSPICIOUS_VEC_INIT": "CONTAINER_INITIALIZATION",
+    "CPP_MISSING_RETURN": "MISSING_RETURN_PATH",
+    "CPP_ASSIGN_IN_CONDITION": "ASSIGNMENT_IN_CONDITION",
+    "CPP_DIV_BY_ZERO": "DIVISION_BY_ZERO",
+    "CPP_INTEGER_DIVISION_LOSS": "INTEGER_DIVISION_PRECISION",
+    "CPP_SUSPICIOUS_NESTED_LOOP": "NESTED_LOOP_COMPLEXITY",
+    "CPP_NESTED_LOOP_REVIEW": "NESTED_LOOP_COMPLEXITY",
+    "PY_NESTED_LOOP_TLE": "NESTED_LOOP_COMPLEXITY",
+    "JAVA_NESTED_LOOP_TLE": "NESTED_LOOP_COMPLEXITY",
+    "CPP_STRLEN_IN_LOOP": "REPEATED_INNER_LOOP_COMPUTE",
+    "CPP_SORT_INSIDE_LOOP": "REPEATED_INNER_LOOP_COMPUTE",
+    "CPP_LINEAR_FIND_IN_LOOP": "LINEAR_LOOKUP_IN_LOOP",
+    "CPP_RECURSION_NO_BASE": "MISSING_RECURSIVE_BASE_CASE",
+    "CPP_UNMEMOIZED_RECURSION": "UNMEMOIZED_BRANCHING_RECURSION",
+    "PY_UNMEMOIZED_RECURSION": "UNMEMOIZED_BRANCHING_RECURSION",
+    "CPP_PASS_CONTAINER_BY_VALUE": "UNINTENDED_COPY_OR_ALLOC",
+    "CPP_OVERSIZED_ALLOC": "UNINTENDED_COPY_OR_ALLOC",
+    "JAVA_STRING_CONCAT_LOOP": "UNINTENDED_COPY_OR_ALLOC",
+    "JAVA_STRING_REF_EQUALITY": "STRING_REFERENCE_EQUALITY",
+    "JAVA_SLOW_SCANNER": "SLOW_INPUT_OUTPUT",
+    "PY_MUTABLE_DEFAULT_ARG": "MUTABLE_DEFAULT_ARGUMENT",
+    "PY_NESTED_LIST_ALIASING": "NESTED_LIST_ALIASING",
+    "PY_BARE_EXCEPT": "BROAD_EXCEPTION_SWALLOW",
+}
+
+
+def structural_concept_for_rule(rule_code: str) -> str:
+    """Return shared cross-language structural concept identifier for a rule code."""
+    rc = (rule_code or "").upper()
+    return RULE_STRUCTURAL_CONCEPT_MAP.get(rc, rc or "UNCLASSIFIED")
+
+
+def aggregate_cross_language_concepts(user) -> list[dict]:
+    """
+    Higher-level cross-language mistake aggregation for one learner.
+    Preserves historical rule_code, fingerprints, dismissed items, and user isolation.
+    Deduplicates occurrence counts by unique submission_id per structural concept.
+    """
+    rows = (
+        SubmissionMistake.objects.filter(submission__user=user)
+        .exclude(category__is_verdict_category=True)
+        .exclude(user_feedback_status=SubmissionMistake.FeedbackStatus.DISMISSED)
+        .exclude(epistemic_layer=EpistemicLayer.OPTIMIZATION_OPPORTUNITY)
+        .exclude(fingerprint__is_dismissed=True)
+        .select_related("category", "submission", "fingerprint")
+    )
+    groups: dict[str, dict] = {}
+    for m in rows:
+        if m.confidence < 0.65:
+            continue
+        concept_id = structural_concept_for_rule(m.rule_code)
+        g = groups.setdefault(
+            concept_id,
+            {
+                "structural_concept": concept_id,
+                "category_code": m.category.code,
+                "languages": set(),
+                "rule_codes": set(),
+                "submission_ids": set(),
+                "problem_ids": set(),
+                "fingerprint_ids": set(),
+            },
+        )
+        g["languages"].add(m.submission.language)
+        g["rule_codes"].add(m.rule_code)
+        g["submission_ids"].add(m.submission_id)
+        g["problem_ids"].add(m.submission.problem_id)
+        if m.fingerprint_id:
+            g["fingerprint_ids"].add(m.fingerprint_id)
+
+    result = [
+        {
+            "structural_concept": g["structural_concept"],
+            "category_code": g["category_code"],
+            "languages": sorted(g["languages"]),
+            "rule_codes": sorted(g["rule_codes"]),
+            "occurrence_count": len(g["submission_ids"]),
+            "distinct_problem_count": len(g["problem_ids"]),
+            "fingerprint_ids": sorted(g["fingerprint_ids"]),
+            "is_cross_language": len(g["languages"]) > 1,
+        }
+        for g in groups.values()
+    ]
+    result.sort(key=lambda r: (-r["occurrence_count"], -r["distinct_problem_count"], r["structural_concept"]))
+    return result
+
+
+def is_advisory_finding(epistemic_layer: str, confidence: float) -> bool:
+    """True when a finding is an optional advisory suggestion rather than a probable/confirmed bug."""
+    return (
+        epistemic_layer == EpistemicLayer.OPTIMIZATION_OPPORTUNITY
+        or float(confidence or 0.0) < 0.65
+    )
+
+
 def update_memory_for_submission(
     submission: Submission,
     *,
     now: timezone.datetime | None = None,
 ) -> list[MistakeFingerprint]:
     """
-    Link findings from a submission into MistakeFingerprints and evaluate
-    whether clean AC submissions advance independent improvement streaks.
+    Link probable/confirmed findings from a submission into MistakeFingerprints and
+    evaluate whether clean AC submissions advance independent improvement streaks.
+    Optional advisory / low-confidence optimization suggestions never create recurring
+    mistake weaknesses or penalize mastery.
     """
     touched_ids: set[int] = set()
     findings = (
@@ -561,6 +736,14 @@ def update_memory_for_submission(
             if finding.category.is_verdict_category:
                 continue
             if finding.user_feedback_status == SubmissionMistake.FeedbackStatus.DISMISSED:
+                continue
+            # Step 7: Protect personal learning memory from advisory/optional suggestions
+            # and from speculative low-confidence warnings on accepted submissions.
+            # Note: non-AC UNKNOWN_INSUFFICIENT_EVIDENCE records remain trackable for manual
+            # reclassification with lifecycle_status="insufficient_evidence" (never RECURRING).
+            if finding.epistemic_layer == EpistemicLayer.OPTIMIZATION_OPPORTUNITY:
+                continue
+            if submission.verdict == Submission.Verdict.AC and float(finding.confidence) < 0.65:
                 continue
             fp = _match_or_create_fingerprint(finding)
             touched_ids.add(fp.id)

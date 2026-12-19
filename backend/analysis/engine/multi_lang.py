@@ -178,7 +178,7 @@ def run_python_static_pipeline(
                             end_line=node.lineno,
                             explanation=f"Function '{node.name}' uses a mutable default argument (shared across calls).",
                             corrective_action="Default to None and initialize the container inside the function body.",
-                            evidence_payload={"snippet": _snippet(node.lineno), "concept": "Functions & state"},
+                            evidence_payload={"snippet": _snippet(node.lineno), "concept": "Functions & state", "subcategory": "mutable_default", "detection_method": "python_ast"},
                         )
                     )
                     break
@@ -211,7 +211,7 @@ def run_python_static_pipeline(
                         end_line=node.lineno,
                         explanation=f"Recursive function '{node.name}' makes {fn_self_calls} self-calls with no @cache/@lru_cache decorator under TLE verdict.",
                         corrective_action="Add functools.cache / memoization or convert to bottom-up DP.",
-                        evidence_payload={"snippet": _snippet(node.lineno), "branch_calls": fn_self_calls, "concept": "Dynamic programming"},
+                        evidence_payload={"snippet": _snippet(node.lineno), "branch_calls": fn_self_calls, "concept": "Dynamic programming", "subcategory": "unmemoized_recursion", "detection_method": "python_ast"},
                     )
                 )
 
@@ -229,7 +229,7 @@ def run_python_static_pipeline(
                     end_line=node.lineno,
                     explanation="Multiplying a list containing a mutable list/dict/set repeats references to the SAME inner object (mutating one row mutates all rows).",
                     corrective_action="Use a list comprehension instead: [[0] * m for _ in range(n)].",
-                    evidence_payload={"snippet": _snippet(node.lineno), "concept": "2D arrays & aliasing"},
+                    evidence_payload={"snippet": _snippet(node.lineno), "concept": "2D arrays & aliasing", "subcategory": "nested_list_aliasing", "detection_method": "python_ast"},
                 )
             )
 
@@ -247,7 +247,7 @@ def run_python_static_pipeline(
                     end_line=node.lineno,
                     explanation="Bare 'except:' can silently swallow IndexError, ValueError, or KeyboardInterrupt.",
                     corrective_action="Catch specific exception types or guard preconditions explicitly.",
-                    evidence_payload={"snippet": _snippet(node.lineno), "concept": "Error handling"},
+                    evidence_payload={"snippet": _snippet(node.lineno), "concept": "Error handling", "subcategory": "bare_except", "detection_method": "python_ast"},
                 )
             )
 
@@ -265,7 +265,7 @@ def run_python_static_pipeline(
                     end_line=node.lineno,
                     explanation="Loop uses range(len(...) + 1), which accesses one past the valid 0-based sequence index.",
                     corrective_action="Use range(len(seq)) when traversing a 0-based sequence.",
-                    evidence_payload={"snippet": _snippet(node.lineno), "concept": "Array indexing"},
+                    evidence_payload={"snippet": _snippet(node.lineno), "concept": "Array indexing", "subcategory": "range_plus_one", "detection_method": "python_ast"},
                 )
             )
 
@@ -282,7 +282,7 @@ def run_python_static_pipeline(
                 end_line=1,
                 explanation=f"Non-constant nested loop depth {max_depth} detected under TLE verdict (likely O(n^{max_depth})).",
                 corrective_action="Reduce inner search using a dict/set, sorting + two pointers, or prefix sums.",
-                evidence_payload={"concept": "Time complexity"},
+                evidence_payload={"concept": "Time complexity", "subcategory": "nested_loop", "detection_method": "python_ast", "snippet": _snippet(1)},
             )
         )
 
@@ -360,8 +360,10 @@ def _strip_java_literals(line: str) -> str:
 
 
 _STRING_EQ_LITERAL_RE = re.compile(
-    r'(?:"(?:\\.|[^"\\])*"\s*(?:==|!=)\s*[A-Za-z_]\w*|\b[A-Za-z_]\w*\s*(?:==|!=)\s*"(?:\\.|[^"\\])*")'
+    r'(?:"(?:\\.|[^"\\])*"\s*(?:==|!=)\s*[A-Za-z_]\w*(?:\s*\[[^\]]+\])?|\b[A-Za-z_]\w*(?:\s*\[[^\]]+\])?\s*(?:==|!=)\s*"(?:\\.|[^"\\])*")'
 )
+_JAVA_OFF_BY_ONE_RE = re.compile(r"<=\s*[\w\[\].]+\.(?:length|size\(\))(?!\s*-\s*[1-9]\d*)")
+_JAVA_STRING_CONCAT_RE = re.compile(r"\b([A-Za-z_]\w*)\s*\+=\s*(.+?)\s*;")
 
 
 def run_java_static_pipeline(
@@ -380,9 +382,10 @@ def run_java_static_pipeline(
     loop_count = 0
     brace_depth = 0
     loop_brace_stack: list[int] = []
-    # Track declared int/long variable types across methods conservatively
+    # Track declared int/long/String variable types across methods conservatively
     int_vars: set[str] = set()
     long_vars: set[str] = set()
+    string_vars: set[str] = set()
     method_brace_level: int | None = None
 
     for idx, clean_line in enumerate(lines, start=1):
@@ -396,33 +399,45 @@ def run_java_static_pipeline(
         if re.search(r"\b(?:int|long|void|boolean|String|double|float)\s+\w+\s*\([^)]*\)\s*\{", no_lit):
             int_vars = set()
             long_vars = set()
+            string_vars = set()
             method_brace_level = brace_depth + no_lit.count("{")
             m_params = re.search(r"\(([^)]*)\)", no_lit)
             if m_params:
                 for p in m_params.group(1).split(","):
-                    pm = re.match(r"\s*(?:final\s+)?(int|long)\s+([A-Za-z_]\w*)\b", p)
+                    pm = re.match(r"\s*(?:final\s+)?(int|long|String)\s+([A-Za-z_]\w*)\b", p)
                     if pm:
-                        (int_vars if pm.group(1) == "int" else long_vars).add(pm.group(2))
+                        if pm.group(1) == "int":
+                            int_vars.add(pm.group(2))
+                        elif pm.group(1) == "long":
+                            long_vars.add(pm.group(2))
+                        else:
+                            string_vars.add(pm.group(2))
 
-        # Collect local int/long declarations
-        for lm in re.finditer(r"\b(int|long)\s+([A-Za-z_]\w*)\s*(?:=|;|,)", no_lit):
+        # Collect local int/long/String declarations
+        for lm in re.finditer(r"\b(int|long|String)\s+([A-Za-z_]\w*)\s*(?:=|;|,)", no_lit):
             if lm.group(1) == "int":
                 int_vars.add(lm.group(2))
                 long_vars.discard(lm.group(2))
-            else:
+                string_vars.discard(lm.group(2))
+            elif lm.group(1) == "long":
                 long_vars.add(lm.group(2))
                 int_vars.discard(lm.group(2))
+                string_vars.discard(lm.group(2))
+            else:
+                string_vars.add(lm.group(2))
+                int_vars.discard(lm.group(2))
+                long_vars.discard(lm.group(2))
 
-        # 1. Track loop nesting depth
-        is_loop = bool(re.match(r"^(for|while)\s*\(", no_lit))
+        # 1. Track loop nesting depth (supports both multi-line and single-line Java methods)
+        is_loop = bool(re.search(r"\b(for|while)\s*\(", no_lit))
         if is_loop:
             loop_count += 1
             cur_depth += 1
             max_depth = max(max_depth, cur_depth)
             loop_brace_stack.append(brace_depth + no_lit.count("{"))
 
-        # 2. Off-by-one <= .length / <= .size()
-        if is_loop and re.search(r"<=\s*[\w\[\].]+\.(?:length|size\(\))", no_lit):
+        # 2. Off-by-one <= .length / <= .size() (explicitly ignores valid `<= a.length - 1`!)
+        if is_loop and _JAVA_OFF_BY_ONE_RE.search(no_lit):
             findings.append(
                 FindingDraft(
                     category_code="BOUNDARY_CONDITIONS",
@@ -435,14 +450,13 @@ def run_java_static_pipeline(
                     end_line=idx,
                     explanation="Loop bound uses '<= length/size()', which accesses one element past the end.",
                     corrective_action="Use strict '<' for 0-based Java arrays and Lists.",
-                    evidence_payload={"snippet": raw_snippet, "concept": "Array indexing"},
+                    evidence_payload={"snippet": raw_snippet, "concept": "Array indexing", "subcategory": "off_by_one", "detection_method": "java_static_rules"},
                 )
             )
 
         # 3. 32-bit int * int assigned to long (skips long * long and explicit (long) casts!)
         if m_mul := re.search(r"\blong\s+\w+\s*=\s*([A-Za-z_]\w*)\s*\*\s*([A-Za-z_]\w*)\s*;", no_lit):
             op1, op2 = m_mul.group(1), m_mul.group(2)
-            # Only flag when operands are NOT known to be long (and at least one is known int, or unknown default)
             both_long = op1 in long_vars and op2 in long_vars
             either_long = op1 in long_vars or op2 in long_vars
             if not both_long and not either_long and (op1 in int_vars or op2 in int_vars):
@@ -458,11 +472,11 @@ def run_java_static_pipeline(
                         end_line=idx,
                         explanation=f"Multiplying 32-bit int operands '{op1} * {op2}' before assigning to 'long' can overflow.",
                         corrective_action=f"Cast an operand first: (long) {op1} * {op2} or 1L * {op1} * {op2}.",
-                        evidence_payload={"snippet": raw_snippet, "concept": "Integer overflow"},
+                        evidence_payload={"snippet": raw_snippet, "concept": "Integer overflow", "subcategory": "int_mul_overflow", "detection_method": "java_static_rules"},
                     )
                 )
 
-        # 4. String == / != against double-quoted literal ONLY (never flags char 'a' or s.equals("a") && x == 1!)
+        # 4. String == / != against double-quoted literal (supports identifiers AND array/indexed expressions like `tags[i] == "ok"`)
         if _STRING_EQ_LITERAL_RE.search(line):
             findings.append(
                 FindingDraft(
@@ -476,27 +490,30 @@ def run_java_static_pipeline(
                     end_line=idx,
                     explanation="Comparing a Java String with '==' or '!=' checks object identity rather than character content.",
                     corrective_action="Use .equals(...) or Objects.equals(a, b) for String equality.",
-                    evidence_payload={"snippet": raw_snippet, "concept": "Strings & equality"},
+                    evidence_payload={"snippet": raw_snippet, "concept": "Strings & equality", "subcategory": "string_ref_equality", "detection_method": "java_static_rules"},
                 )
             )
 
-        # 5. String concatenation += inside a loop
-        if cur_depth >= 1 and re.search(r'\b\w+\s*\+=\s*.*""', no_lit):
-            findings.append(
-                FindingDraft(
-                    category_code="MEMORY_MANAGEMENT",
-                    epistemic_layer="OPTIMIZATION_OPPORTUNITY",
-                    source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
-                    rule_code="JAVA_STRING_CONCAT_LOOP",
-                    confidence=0.80,
-                    evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
-                    start_line=idx,
-                    end_line=idx,
-                    explanation="Repeated String '+=' inside a loop creates O(n^2) temporary String objects.",
-                    corrective_action="Use StringBuilder.append(...) instead.",
-                    evidence_payload={"snippet": raw_snippet, "concept": "Strings & memory"},
-                )
-            )
+        # 5. String concatenation += inside a loop (literal OR non-literal RHS when LHS is a tracked String variable; silent on AC)
+        if cur_depth >= 1 and verdict != "AC":
+            if m_cat := _JAVA_STRING_CONCAT_RE.search(no_lit):
+                lhs, rhs = m_cat.group(1), m_cat.group(2)
+                if lhs in string_vars or '""' in rhs:
+                    findings.append(
+                        FindingDraft(
+                            category_code="MEMORY_MANAGEMENT",
+                            epistemic_layer="OPTIMIZATION_OPPORTUNITY",
+                            source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
+                            rule_code="JAVA_STRING_CONCAT_LOOP",
+                            confidence=0.80,
+                            evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
+                            start_line=idx,
+                            end_line=idx,
+                            explanation="Repeated String '+=' inside a loop creates O(n^2) temporary String objects.",
+                            corrective_action="Use StringBuilder.append(...) instead.",
+                            evidence_payload={"snippet": raw_snippet, "concept": "Strings & memory", "subcategory": "string_concat_in_loop", "detection_method": "java_static_rules"},
+                        )
+                    )
 
         # 6. Scanner under TLE
         if verdict == "TLE" and "new Scanner(" in no_lit:
@@ -512,7 +529,7 @@ def run_java_static_pipeline(
                     end_line=idx,
                     explanation="java.util.Scanner is slow for large competitive programming inputs.",
                     corrective_action="Switch to BufferedReader + StringTokenizer for fast I/O.",
-                    evidence_payload={"snippet": raw_snippet, "concept": "Fast I/O"},
+                    evidence_payload={"snippet": raw_snippet, "concept": "Fast I/O", "subcategory": "slow_scanner_io", "detection_method": "java_static_rules"},
                 )
             )
 
@@ -524,6 +541,7 @@ def run_java_static_pipeline(
             method_brace_level = None
             int_vars = set()
             long_vars = set()
+            string_vars = set()
 
     if max_depth >= 2 and verdict == "TLE":
         findings.append(
@@ -538,7 +556,7 @@ def run_java_static_pipeline(
                 end_line=1,
                 explanation=f"Nested loop depth {max_depth} detected under TLE verdict.",
                 corrective_action="Replace inner linear scan with HashMap/HashSet or two pointers.",
-                evidence_payload={"concept": "Time complexity"},
+                evidence_payload={"concept": "Time complexity", "subcategory": "nested_loop", "detection_method": "java_static_rules", "snippet": raw_lines[0].strip() if raw_lines else ""},
             )
         )
 

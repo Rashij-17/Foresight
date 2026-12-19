@@ -77,3 +77,35 @@ def snippet_at(lines: list[str], line_no: int) -> str:
     if 1 <= line_no <= len(lines):
         return lines[line_no - 1].strip()[:200]
     return ""
+
+
+class AstIndex:
+    """
+    Single-pass per-submission AST index to avoid repeated full-tree walks.
+    Strictly scoped to one parse invocation — never cached globally.
+    """
+
+    def __init__(self, root: tree_sitter.Node) -> None:
+        self.root = root
+        self.by_type: dict[str, list[tree_sitter.Node]] = {}
+        self.by_node_id_depth: dict[int, int] = {}
+        loop_types = {"for_statement", "for_range_loop", "while_statement", "do_statement"}
+        stack: list[tuple[tree_sitter.Node, int]] = [(root, 0)]
+        while stack:
+            node, loop_depth = stack.pop()
+            self.by_type.setdefault(node.type, []).append(node)
+            self.by_node_id_depth[node.id] = loop_depth
+            next_depth = loop_depth + 1 if node.type in loop_types else loop_depth
+            for child in reversed(node.children):
+                stack.append((child, next_depth))
+
+    def nodes(self, *node_types: str) -> list[tree_sitter.Node]:
+        if len(node_types) == 1:
+            return self.by_type.get(node_types[0], [])
+        out: list[tree_sitter.Node] = []
+        for nt in node_types:
+            out.extend(self.by_type.get(nt, []))
+        return out
+
+    def enclosing_loop_count(self, node: tree_sitter.Node) -> int:
+        return self.by_node_id_depth.get(node.id, 0)

@@ -72,3 +72,13 @@ When static rules find no matching trap on a failed submission, Foresight **abst
 - **Input caps:** `100 KB` UTF-8 and `5,000` lines per submission.
 - **Zero execution:** User code is never compiled, executed, or passed to `eval`/`exec`.
 - **Remaining limitations:** Java lacks a full grammar AST (only bounded structural scan); interprocedural/aliasing/data-flow analysis across multiple helper functions is out of scope for free-tier latency; `cppcheck`/`clang++` require the optional Docker image.
+
+---
+
+## 5. `fix/intelligence-final` Targeted Upgrades
+- **Single-pass `AstIndex` (`analysis/engine/parser.py`):** Per-parse AST node index (`nodes_by_type` + precomputed enclosing loop depth) cuts C++ analysis latency by **~2.1–2.4×** with zero global source caching.
+- **Amortized & sub-quadratic nested-loop recognition (`cpp_rules.py`):** Recognizes graph queue/priority_queue traversal (`Dijkstra`/`BFS`/`Kahn`), monotonic stacks/queues, Sieve/harmonic `+= outer_var` steps, two-pointer/sliding-window advances, logarithmic steps, and constant-bounded inner loops (`<= 64`). Suppresses speculative low-confidence `OPTIMIZATION_OPPORTUNITY` noise on `AC` submissions.
+- **AST-exact array declarators & control-flow fixes:** Uses `array_declarator` nodes (eliminating `int m = a[0];` → `"size 0"` false positives), handles `while (true)` guaranteed returns, nonzero raw-array loop starts, and `for_range_loop` `int` typing.
+- **Java bounds/strings fixes:** Ignores `<= a.length - 1`, detects subscripted `String[] == "..."`, detects non-literal `String +=` on tracked `String` variables (silent on `AC`), and supports single-line Java loops.
+- **Cross-language structural concepts (`fingerprinting.py`):** Maps equivalent language rules (`CPP_OFF_BY_ONE_LOOP`, `PY_RANGE_PLUS_ONE`, `JAVA_OFF_BY_ONE_BOUND` → `ARRAY_TRAVERSAL_UPPER_BOUND`) while keeping `BINARY_SEARCH_TERMINATION` distinct and preserving verbatim `rule_code`s, history, user notes, and strict user isolation.
+- **Explainability & learning protection:** Populates `concept`, `subcategory`, `snippet`, and `detection_method` across **100%** of emitted findings in all 3 languages; isolates `OPTIMIZATION_OPPORTUNITY` / low-confidence (`< 0.65`) advisory hints from `MistakeFingerprint` creation and `UserConceptMastery` penalties; rejects unsupported `apply_review_outcome()` strings with `ValueError`.

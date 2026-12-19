@@ -296,7 +296,18 @@ def sync_user_revision_queue(user) -> list[RevisionItem]:
 def apply_review_outcome(item: RevisionItem, outcome: str) -> RevisionItem:
     """
     Apply an SM-2-inspired spaced repetition review update to `item`.
+    Explicitly rejects unsupported outcome strings rather than silently treating them as failures.
     """
+    valid_outcomes = {
+        RevisionItem.ReviewOutcome.CLEAN,
+        RevisionItem.ReviewOutcome.HINT,
+        RevisionItem.ReviewOutcome.FAILED,
+    }
+    if outcome not in valid_outcomes:
+        raise ValueError(
+            f"Unsupported review outcome {outcome!r}. Expected one of {sorted(valid_outcomes)}."
+        )
+
     now = timezone.now()
     ease = float(item.ease_factor or DEFAULT_EASE)
     interval = max(1, int(item.interval_days or 1))

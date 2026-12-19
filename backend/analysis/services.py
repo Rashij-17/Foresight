@@ -7,7 +7,7 @@ from submissions.models import Submission
 from .engine.cpp_rules import compute_ast_metrics, estimate_cpp_complexity, run_cpp_dsa_rules
 from .engine.external_analyzers import run_clang_sa, run_cppcheck
 from .engine.multi_lang import run_java_static_pipeline, run_python_static_pipeline
-from .engine.parser import UntrustedCodeValidationError, parse_cpp_ast
+from .engine.parser import AstIndex, UntrustedCodeValidationError, parse_cpp_ast
 from .engine.types import ComplexityEstimate, FindingDraft, StaticAnalysisResult
 from .fingerprinting import recompute_fingerprint_lifecycle, update_memory_for_submission
 from knowledge.estimator import recompute_user_knowledge_map
@@ -31,12 +31,13 @@ def run_cpp_static_pipeline(
 ) -> StaticAnalysisResult:
     """Execute in-process Tree-sitter AST rules + optional isolated CLI static analyzers."""
     tree, source_bytes, lines = parse_cpp_ast(source_code)
-    ast_metrics = compute_ast_metrics(tree.root_node, source_bytes, lines)
-    complexity = estimate_cpp_complexity(tree.root_node, source_bytes, ast_metrics)
+    ast_index = AstIndex(tree.root_node)
+    ast_metrics = compute_ast_metrics(tree.root_node, source_bytes, lines, index=ast_index)
+    complexity = estimate_cpp_complexity(tree.root_node, source_bytes, ast_metrics, index=ast_index)
 
     tools_used = ["tree_sitter", "dsa_rule_engine"]
     tool_warnings: list[str] = []
-    findings = run_cpp_dsa_rules(tree.root_node, source_bytes, lines, verdict=verdict)
+    findings = run_cpp_dsa_rules(tree.root_node, source_bytes, lines, verdict=verdict, index=ast_index)
 
     if run_external:
         cpp_findings, cpp_ran, cpp_warn = run_cppcheck(source_code)

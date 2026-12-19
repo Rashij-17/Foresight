@@ -100,12 +100,20 @@ def compute_problem_outcome_score(
         base_score = max(0.45, 1.0 - 0.15 * (first_ac_pos - 1))
 
     # Deduplicate findings per (rule_code, start_line) so re-analysis/retries never double-count.
+    # Ignore optional advisory optimization suggestions & low-confidence (< 0.65) speculation so
+    # accepted/clean solutions with improvement hints never get penalized as mastery errors.
     # Also decay penalties by 0.5x when the learner subsequently solved the problem with AC.
+    from analysis.models import EpistemicLayer
+
     deduped_mistakes: dict[tuple[str, int | None], SubmissionMistake] = {}
     for m in active_mistakes:
         if m.category.is_verdict_category:
             continue
         if m.user_feedback_status == SubmissionMistake.FeedbackStatus.DISMISSED:
+            continue
+        if m.epistemic_layer == EpistemicLayer.OPTIMIZATION_OPPORTUNITY:
+            continue
+        if float(m.confidence) < 0.65 and m.user_feedback_status == SubmissionMistake.FeedbackStatus.PENDING:
             continue
         key = (m.rule_code, m.start_line)
         prev = deduped_mistakes.get(key)
@@ -305,9 +313,15 @@ def recompute_user_knowledge_map(
                 if last_practiced_at is None or latest_sub.submitted_at > last_practiced_at:
                     last_practiced_at = latest_sub.submitted_at
 
+                from analysis.models import EpistemicLayer
+
                 prob_mistakes = mistakes_by_problem.get(pid, [])
                 for m in prob_mistakes:
                     if m.category.is_verdict_category:
+                        continue
+                    if m.epistemic_layer == EpistemicLayer.OPTIMIZATION_OPPORTUNITY:
+                        continue
+                    if float(m.confidence) < 0.65 and m.user_feedback_status == SubmissionMistake.FeedbackStatus.PENDING:
                         continue
                     total_mistakes += 1
                     eff_code = (

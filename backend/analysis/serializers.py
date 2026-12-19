@@ -2,6 +2,7 @@
 
 from rest_framework import serializers
 
+from .fingerprinting import structural_concept_for_rule
 from .models import (
     MistakeCategory,
     MistakeFingerprint,
@@ -47,6 +48,10 @@ class SubmissionMistakeSerializer(serializers.ModelSerializer):
     )
     platform = serializers.CharField(source="submission.platform", read_only=True)
     verdict = serializers.CharField(source="submission.verdict", read_only=True)
+    structural_concept = serializers.SerializerMethodField()
+
+    def get_structural_concept(self, obj: SubmissionMistake) -> str:
+        return structural_concept_for_rule(obj.rule_code)
 
     class Meta:
         model = SubmissionMistake
@@ -62,6 +67,7 @@ class SubmissionMistakeSerializer(serializers.ModelSerializer):
             "epistemic_layer",
             "source_tool",
             "rule_code",
+            "structural_concept",
             "confidence",
             "evidence_level",
             "start_line",
@@ -93,6 +99,21 @@ class MistakeHistorySnapshotSerializer(serializers.ModelSerializer):
 class MistakeFingerprintSerializer(serializers.ModelSerializer):
     category_code = serializers.CharField(source="category.code", read_only=True)
     category_name = serializers.CharField(source="category.name", read_only=True)
+    structural_concept = serializers.SerializerMethodField()
+
+    def get_structural_concept(self, obj: MistakeFingerprint) -> str:
+        # Derive from the fingerprint's first non-dismissed occurrence or pattern family
+        pat = obj.algorithmic_pattern or ""
+        pattern_to_concept = {
+            "INCLUSIVE_UPPER_BOUND_INDEXING": "ARRAY_TRAVERSAL_UPPER_BOUND",
+            "BINARY_SEARCH_BOUND_UPDATE": "BINARY_SEARCH_TERMINATION",
+            "SIGNED_32BIT_ARITHMETIC_OVERFLOW": "INTEGER_OVERFLOW_32BIT",
+            "UNINITIALIZED_LOCAL_SCALAR": "UNINITIALIZED_VARIABLE",
+            "MISSING_NONVOID_RETURN": "MISSING_RETURN_PATH",
+            "NESTED_ITERATION_BOTTLENECK": "NESTED_LOOP_COMPLEXITY",
+            "UNMEMOIZED_BRANCHING_RECURSION": "UNMEMOIZED_BRANCHING_RECURSION",
+        }
+        return pattern_to_concept.get(pat, pat or "UNCLASSIFIED")
 
     class Meta:
         model = MistakeFingerprint
@@ -104,6 +125,7 @@ class MistakeFingerprintSerializer(serializers.ModelSerializer):
             "fingerprint_hash",
             "title",
             "algorithmic_pattern",
+            "structural_concept",
             "related_concepts",
             "verdict_contexts",
             "lifecycle_status",

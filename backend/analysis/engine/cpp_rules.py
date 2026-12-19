@@ -6,7 +6,7 @@ import tree_sitter
 
 from analysis.models import EpistemicLayer, SubmissionMistake
 
-from .parser import find_nodes, line_span, node_text, snippet_at, walk_nodes
+from .parser import AstIndex, find_nodes, line_span, node_text, snippet_at, walk_nodes
 from .types import ComplexityEstimate, FindingDraft
 
 LOOP_NODE_TYPES = ("for_statement", "for_range_loop", "while_statement", "do_statement")
@@ -18,8 +18,25 @@ _LOG_STEP_RE = re.compile(r"(\*=|/=|>>=|<<=)")
 _SIZE_LEQ_RE = re.compile(r"\b([A-Za-z_]\w*)\s*<=\s*([A-Za-z_]\w*\.(?:size|length)\(\))")
 _VAR_LEQ_N_RE = re.compile(r"\b([A-Za-z_]\w*)\s*<=\s*([A-Za-z_]\w*)\b")
 _SHIFT_ONE_RE = re.compile(r"(?<!\d)(?:1|1U)\s*<<\s*([A-Za-z_]\w*|\d+)")
-_FIXED_ARR_RE = re.compile(r"\[(\d+)\]")
 _LARGE_SIZE_RE = re.compile(r"1e(\d+)|(\d{8,})")
+_FOR_INIT_INT_RE = re.compile(r"=\s*(\d+)\b")
+_EMPTY_CHECK_RE = re.compile(r"!\s*([A-Za-z_]\w*)\.empty\s*\(\s*\)")
+_POP_CALL_RE = re.compile(r"\b([A-Za-z_]\w*)\.(?:pop|pop_back|pop_front)\s*\(")
+_STEP_VAR_RE = re.compile(r"\+=\s*([A-Za-z_]\w*)\b")
+_INC_VAR_RE = re.compile(r"\b([A-Za-z_]\w*)\s*\+\+|\+\+\s*([A-Za-z_]\w*)|\b([A-Za-z_]\w*)\s*--|--\s*([A-Za-z_]\w*)")
+
+
+def _ev(lines: list[str], line_no: int | None, concept: str, subcategory: str, **extra) -> dict:
+    """Build standardized explainability evidence payload for C++ findings."""
+    payload: dict = {
+        "concept": concept,
+        "subcategory": subcategory,
+        "detection_method": "tree_sitter_ast",
+    }
+    if line_no is not None and 1 <= line_no <= len(lines):
+        payload["snippet"] = snippet_at(lines, line_no)
+    payload.update(extra)
+    return payload
 
 
 def _is_loop(node: tree_sitter.Node) -> bool:
@@ -61,10 +78,116 @@ def _function_return_type(fn_node: tree_sitter.Node, source_bytes: bytes) -> str
     return node_text(ret_node, source_bytes).strip()
 
 
-def compute_ast_metrics(root: tree_sitter.Node, source_bytes: bytes, lines: list[str]) -> dict:
+def _extract_array_declarators(
+    body: tree_sitter.Node, source_bytes: bytes
+) -> tuple[dict[str, int], dict[str, str]]:
+    """Extract true C array declarations from AST array_declarator nodes only (never rhs subscripts like `int m = a[0];`)."""
+    array_sizes: dict[str, int] = {}
+    array_size_exprs: dict[str, str] = {}
+    for arr_decl in find_nodes(body, "array_declarator"):
+        # Only count real declarations (not parameter arrays if ambiguous)
+        if arr_decl.parent is None or arr_decl.parent.type not in ("declaration", "init_declarator"):
+            continue
+        name_node = arr_decl.child_by_field_name("declarator")
+        size_node = arr_decl.child_by_field_name("size")
+        if name_node is None or size_node is None:
+            continue
+        arr_name = node_text(name_node, source_bytes).strip()
+        sz_txt = node_text(size_node, source_bytes).strip()
+        if not arr_name or not sz_txt:
+            continue
+        array_size_exprs[arr_name] = sz_txt
+        if sz_txt.isdigit():
+            array_sizes[arr_name] = int(sz_txt)
+    return array_sizes, array_size_exprs
+
+
+def _is_amortized_or_subquadratic_nested_loop(
+    outer: tree_sitter.Node,
+    inner: tree_sitter.Node,
+    source_bytes: bytes,
+) -> tuple[bool, str]:
+    """
+    Recognize structurally amortized / sub-quadratic nested loops without hardcoding
+    problem titles or variable names:
+      1. Constant-bounded inner loops (<= 64)
+      2. Logarithmic steps (*=, /=, >>=, <<=)
+      3. Graph traversal queue/priority_queue/BFS/Dijkstra (`while (!q.empty())` + `.pop()` + inner scan over `adj[u]`)
+      4. Monotonic stack/queue (inner `while (!st.empty() ...)` with `.pop()`/`.pop_back()`/`.pop_front()`)
+      5. Sieve / harmonic step (`for (...; ...; m += outer_var)`)
+      6. Two-pointer / sliding window (inner `while` advances pointer/outer index)
+    """
+    inner_txt = node_text(inner, source_bytes)
+    inner_header = inner_txt.split("{", 1)[0]
+    outer_txt = node_text(outer, source_bytes)
+    outer_header = outer_txt.split("{", 1)[0]
+
+    # 1. Small constant inner bound
+    const_match = _CONST_BOUND_RE.search(inner_header)
+    if const_match and int(const_match.group(1)) <= 64:
+        return True, "constant_inner_bound"
+
+    # 2. Logarithmic step
+    if _LOG_STEP_RE.search(inner_header):
+        return True, "logarithmic_step"
+
+    # 3. Outer graph queue / priority_queue traversal (`while (!q.empty())` with `q.pop()` and inner indexed neighbor loop)
+    if outer.type == "while_statement":
+        m_empty = _EMPTY_CHECK_RE.search(outer_header)
+        if m_empty:
+            q_name = m_empty.group(1)
+            if re.search(rf"\b{re.escape(q_name)}\.(?:pop|pop_front|pop_back)\s*\(", outer_txt):
+                # Inner loop scans adjacency container indexed by node (`g[u]`, `adj[node]`, `edges[curr].size()`)
+                if re.search(r":\s*[A-Za-z_]\w*\s*\[[^\]]+\]", inner_header) or re.search(
+                    r"\.\s*size\s*\(\s*\)", inner_header
+                ) and "[" in inner_header:
+                    return True, "graph_queue_traversal"
+
+    # 4. Monotonic stack / monotonic queue (inner `while (!s.empty() ...) { ... s.pop(); }`)
+    if inner.type == "while_statement":
+        m_empty = _EMPTY_CHECK_RE.search(inner_header)
+        if m_empty:
+            st_name = m_empty.group(1)
+            if re.search(rf"\b{re.escape(st_name)}\.(?:pop|pop_back|pop_front)\s*\(", inner_txt):
+                return True, "monotonic_stack_or_queue"
+
+    # 5. Sieve / harmonic progression (`for (int m = ...; ...; m += outer_idx)`)
+    if outer.type == "for_statement" and inner.type == "for_statement":
+        m_outer_idx = re.search(r"\b(?:int|long|size_t)?\s*([A-Za-z_]\w*)\s*=", outer_header)
+        m_inner_step = _STEP_VAR_RE.search(inner_header)
+        if m_outer_idx and m_inner_step and m_outer_idx.group(1) == m_inner_step.group(1):
+            return True, "harmonic_sieve_step"
+
+    # 6. Amortized two-pointer / sliding window (inner `while` advances outer index or declared pointer)
+    if inner.type == "while_statement":
+        outer_idx = re.search(r"\b([A-Za-z_]\w*)\s*<", outer_header)
+        if outer_idx and re.search(rf"\b{re.escape(outer_idx.group(1))}\s*\+\+|\+\+\s*{re.escape(outer_idx.group(1))}", inner_txt):
+            return True, "two_pointer_outer_advance"
+        # Check if outer loop is a standard `for` / `while` and inner `while` advances a distinct pointer via ++/--
+        inner_body = inner.child_by_field_name("body")
+        if inner_body is not None:
+            inner_btxt = node_text(inner_body, source_bytes)
+            if _INC_VAR_RE.search(inner_btxt) and inner_header.count("<=") + inner_header.count(">=") + inner_header.count(">") + inner_header.count("<") >= 1:
+                if outer.type == "for_statement" and not re.search(r"\bfor\s*\(", inner_btxt):
+                    # Ensure pointer isn't freshly declared inside the outer loop right before this inner while
+                    m_ptr = _INC_VAR_RE.search(inner_btxt)
+                    ptr = next((g for g in m_ptr.groups() if g), "") if m_ptr else ""
+                    if ptr and not re.search(rf"\b(?:int|long|size_t)\s+{re.escape(ptr)}\s*=", outer_txt.split(inner_header, 1)[0].split("{", 1)[-1]):
+                        return True, "sliding_window_pointer"
+
+    return False, ""
+
+
+def compute_ast_metrics(
+    root: tree_sitter.Node,
+    source_bytes: bytes,
+    lines: list[str],
+    index: AstIndex | None = None,
+) -> dict:
     """Extract structural C++ AST metrics for complexity estimation and fingerprinting."""
-    functions = find_nodes(root, "function_definition")
-    loops = find_nodes(root, *LOOP_NODE_TYPES)
+    idx = index or AstIndex(root)
+    functions = idx.nodes("function_definition")
+    loops = idx.nodes(*LOOP_NODE_TYPES)
     max_depth = _loop_nesting_depth(root)
 
     recursive_fns: list[str] = []
@@ -81,9 +204,8 @@ def compute_ast_metrics(root: tree_sitter.Node, source_bytes: bytes, lines: list
                 recursive_fns.append(name)
                 break
 
-    calls = find_nodes(root, "call_expression")
     has_sort = False
-    for c in calls:
+    for c in idx.nodes("call_expression"):
         callee = c.child_by_field_name("function")
         if callee:
             cname = node_text(callee, source_bytes).strip()
@@ -104,11 +226,11 @@ def compute_ast_metrics(root: tree_sitter.Node, source_bytes: bytes, lines: list
 
 
 def _rule_uninitialized_vars(
-    root: tree_sitter.Node, source_bytes: bytes, lines: list[str]
+    root: tree_sitter.Node, source_bytes: bytes, lines: list[str], index: AstIndex
 ) -> list[FindingDraft]:
     """Rule 1: Local primitive declarations without initialization read before assignment."""
     findings: list[FindingDraft] = []
-    for fn in find_nodes(root, "function_definition"):
+    for fn in index.nodes("function_definition"):
         body = fn.child_by_field_name("body")
         if body is None:
             continue
@@ -152,7 +274,7 @@ def _rule_uninitialized_vars(
                         evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                         start_line=line_no,
                         end_line=line_no,
-                        evidence_payload={"variable": var_name, "snippet": snippet_at(lines, line_no)},
+                        evidence_payload=_ev(lines, line_no, "Variables & initialization", "uninitialized_var", variable=var_name),
                         explanation=f"Local variable '{var_name}' ({type_text}) is declared without an initializer.",
                         corrective_action=f"Initialize '{var_name}' explicitly at declaration (e.g. {type_text} {var_name} = 0;).",
                     )
@@ -161,12 +283,12 @@ def _rule_uninitialized_vars(
 
 
 def _rule_loop_boundaries_and_oob(
-    root: tree_sitter.Node, source_bytes: bytes, lines: list[str]
+    root: tree_sitter.Node, source_bytes: bytes, lines: list[str], index: AstIndex
 ) -> list[FindingDraft]:
     """Rules 2 & 3: Off-by-one loop conditions (<= .size(), <= n on 0-indexed, raw C arrays) and i+1 OOB."""
     findings: list[FindingDraft] = []
 
-    for fn in find_nodes(root, "function_definition"):
+    for fn in index.nodes("function_definition"):
         body = fn.child_by_field_name("body")
         if body is None:
             continue
@@ -182,15 +304,8 @@ def _rule_loop_boundaries_and_oob(
                     zero_indexed_vectors[m_vec.group(1)] = m_vec.group(2)
         known_sized_vars = set(zero_indexed_vectors.values())
 
-        array_sizes: dict[str, int] = {}
-        array_size_exprs: dict[str, str] = {}
-        for decl in find_nodes(body, "declaration"):
-            decl_text = node_text(decl, source_bytes)
-            if m := re.search(r"\b([A-Za-z_]\w*)\s*\[(\d+)\]", decl_text):
-                array_sizes[m.group(1)] = int(m.group(2))
-                array_size_exprs[m.group(1)] = m.group(2)
-            elif m_var := re.search(r"\b(?:int|long|char|double|float|bool|auto)\s+([A-Za-z_]\w*)\s*\[([A-Za-z_]\w*)\]", decl_text):
-                array_size_exprs[m_var.group(1)] = m_var.group(2)
+        # Strictly use AST array_declarator nodes so `int m = a[0];` is NEVER mistaken for `int a[0];`.
+        array_sizes, array_size_exprs = _extract_array_declarators(body, source_bytes)
 
         for loop in find_nodes(body, "for_statement"):
             loop_body = loop.child_by_field_name("body")
@@ -214,18 +329,20 @@ def _rule_loop_boundaries_and_oob(
                         evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                         start_line=s_line,
                         end_line=e_line,
-                        evidence_payload={"condition": cond_text, "snippet": snippet_at(lines, s_line)},
+                        evidence_payload=_ev(lines, s_line, "Array indexing", "off_by_one", condition=cond_text),
                         explanation=f"Loop condition '{cond_text}' uses '<=' against {m.group(2)}, reading one past the valid 0-based index range.",
                         corrective_action="Use strict '<' when indexing 0-based containers up to .size() or .length().",
                     )
                 )
                 continue
 
-            if "= 0" in init_text or "=0" in init_text:
+            m_init_int = _FOR_INIT_INT_RE.search(init_text)
+            init_start = int(m_init_int.group(1)) if m_init_int else None
+            if init_start is not None and init_start >= 0:
                 if m := _VAR_LEQ_N_RE.search(cond_text):
                     idx_var, bound_var = m.group(1), m.group(2)
                     loop_body_text = node_text(loop_body, source_bytes) if loop_body else ""
-                    if bound_var in known_sized_vars and re.search(rf"\[\s*{re.escape(idx_var)}\s*\]", loop_body_text):
+                    if init_start == 0 and bound_var in known_sized_vars and re.search(rf"\[\s*{re.escape(idx_var)}\s*\]", loop_body_text):
                         findings.append(
                             FindingDraft(
                                 category_code="BOUNDARY_CONDITIONS",
@@ -236,16 +353,15 @@ def _rule_loop_boundaries_and_oob(
                                 evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                                 start_line=s_line,
                                 end_line=e_line,
-                                evidence_payload={"condition": cond_text, "snippet": snippet_at(lines, s_line)},
+                                evidence_payload=_ev(lines, s_line, "Array indexing", "off_by_one", condition=cond_text),
                                 explanation=f"0-indexed loop '{cond_text}' indexes with '{idx_var}' up to '{bound_var}' inclusively on a size-'{bound_var}' vector.",
                                 corrective_action=f"Change '{idx_var} <= {bound_var}' to '{idx_var} < {bound_var}' or allocate size '{bound_var} + 1'.",
                             )
                         )
                         continue
-                    # Check raw fixed-size or variable-sized C arrays: `for (int i = 0; i <= 5; ++i) a[i]`
+                    # Check raw fixed-size or variable-sized C arrays (supports nonzero starts like `int i = 2; i <= n`):
                     for arr_name, sz_expr in array_size_exprs.items():
                         if re.search(rf"\b{re.escape(arr_name)}\s*\[\s*{re.escape(idx_var)}\s*\]", loop_body_text):
-                            # Trigger when bound equals array size constant OR equals array size var OR equals local `int n = <size>;`
                             bound_matches = bound_var == sz_expr
                             if not bound_matches and sz_expr.isdigit():
                                 bound_matches = bool(
@@ -262,8 +378,8 @@ def _rule_loop_boundaries_and_oob(
                                         evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                                         start_line=s_line,
                                         end_line=e_line,
-                                        evidence_payload={"condition": cond_text, "array": arr_name, "size": sz_expr, "snippet": snippet_at(lines, s_line)},
-                                        explanation=f"0-indexed loop '{cond_text}' accesses '{arr_name}[{idx_var}]' past the end of array '{arr_name}[{sz_expr}]'.",
+                                        evidence_payload=_ev(lines, s_line, "Array indexing", "off_by_one", condition=cond_text, array=arr_name, size=sz_expr),
+                                        explanation=f"Loop '{cond_text}' accesses '{arr_name}[{idx_var}]' past the end of array '{arr_name}[{sz_expr}]'.",
                                         corrective_action=f"Change '{idx_var} <= {bound_var}' to '{idx_var} < {bound_var}'.",
                                     )
                                 )
@@ -272,7 +388,7 @@ def _rule_loop_boundaries_and_oob(
                     idx_var, bound_num = m_num.group(1), int(m_num.group(2))
                     loop_body_text = node_text(loop_body, source_bytes) if loop_body else ""
                     for arr_name, arr_sz in array_sizes.items():
-                        if bound_num >= arr_sz and re.search(rf"\b{re.escape(arr_name)}\s*\[\s*{re.escape(idx_var)}\s*\]", loop_body_text):
+                        if bound_num >= arr_sz and init_start < arr_sz and re.search(rf"\b{re.escape(arr_name)}\s*\[\s*{re.escape(idx_var)}\s*\]", loop_body_text):
                             findings.append(
                                 FindingDraft(
                                     category_code="BOUNDARY_CONDITIONS",
@@ -283,8 +399,8 @@ def _rule_loop_boundaries_and_oob(
                                     evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                                     start_line=s_line,
                                     end_line=e_line,
-                                    evidence_payload={"condition": cond_text, "array": arr_name, "size": arr_sz, "snippet": snippet_at(lines, s_line)},
-                                    explanation=f"0-indexed loop '{cond_text}' allows '{idx_var} = {bound_num}' on array '{arr_name}[{arr_sz}]' (valid indices 0..{arr_sz - 1}).",
+                                    evidence_payload=_ev(lines, s_line, "Array indexing", "off_by_one", condition=cond_text, array=arr_name, size=arr_sz),
+                                    explanation=f"Loop '{cond_text}' allows '{idx_var} = {bound_num}' on array '{arr_name}[{arr_sz}]' (valid indices 0..{arr_sz - 1}).",
                                     corrective_action=f"Change '{idx_var} <= {bound_num}' to '{idx_var} < {arr_sz}'.",
                                 )
                             )
@@ -302,7 +418,7 @@ def _rule_loop_boundaries_and_oob(
                         evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                         start_line=s_line,
                         end_line=e_line,
-                        evidence_payload={"condition": cond_text, "snippet": snippet_at(lines, s_line)},
+                        evidence_payload=_ev(lines, s_line, "2D arrays & matrix bounds", "matrix_oob", condition=cond_text),
                         explanation=f"Loop condition '{cond_text}' uses '<=' against {m_mat.group(2)}, reading one column past the end.",
                         corrective_action="Use strict '<' for 0-based 2D matrix traversal.",
                     )
@@ -335,7 +451,7 @@ def _rule_loop_boundaries_and_oob(
                                         evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                                         start_line=sl,
                                         end_line=el,
-                                        evidence_payload={"expression": sub_txt, "snippet": snippet_at(lines, sl)},
+                                        evidence_payload=_ev(lines, sl, "Array indexing", "oob_next_index", expression=sub_txt),
                                         explanation=f"Subscript '{sub_txt}' accesses '{idx_var} + 1' inside loop bounded by '{cond_text}' without an explicit guard.",
                                         corrective_action=f"Stop the loop at '{bound_expr} - 1' or guard '{idx_var} + 1 < {bound_expr}' before indexing.",
                                     )
@@ -359,7 +475,7 @@ def _rule_loop_boundaries_and_oob(
                             evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                             start_line=sl,
                             end_line=el,
-                            evidence_payload={"expression": txt, "declared_size": array_sizes[arr_name]},
+                            evidence_payload=_ev(lines, sl, "Array indexing", "out_of_bounds", expression=txt, declared_size=array_sizes[arr_name]),
                             explanation=f"Constant index {idx_val} is out of bounds for array '{arr_name}' of size {array_sizes[arr_name]}.",
                             corrective_action="Ensure indices remain strictly within [0, size - 1].",
                         )
@@ -369,23 +485,13 @@ def _rule_loop_boundaries_and_oob(
 
 
 def _rule_integer_overflow(
-    root: tree_sitter.Node, source_bytes: bytes, lines: list[str]
+    root: tree_sitter.Node, source_bytes: bytes, lines: list[str], index: AstIndex
 ) -> list[FindingDraft]:
     """Rule 4: 32-bit int shift (1 << k), int*int into 64-bit, or accumulate(..., 0)."""
     findings: list[FindingDraft] = []
-    full_text = source_bytes.decode("utf-8", errors="replace")
-
-    # Collect declared 32-bit `int` variable identifiers (excluding `long long`)
-    int32_vars: set[str] = set()
-    for decl in find_nodes(root, "declaration", "parameter_declaration"):
-        d_txt = node_text(decl, source_bytes)
-        if re.match(r"^\s*(?:const\s+)?int\b", d_txt) and "long" not in d_txt:
-            for ident in re.findall(r"\b([A-Za-z_]\w*)\b", re.sub(r"^\s*(?:const\s+)?int\b", "", d_txt)):
-                if ident not in {"main", "vector", "std"}:
-                    int32_vars.add(ident)
 
     # 1 << k without 1LL
-    for bin_expr in find_nodes(root, "binary_expression"):
+    for bin_expr in index.nodes("binary_expression"):
         txt = node_text(bin_expr, source_bytes).strip()
         if m := _SHIFT_ONE_RE.search(txt):
             rhs = m.group(1)
@@ -403,14 +509,14 @@ def _rule_integer_overflow(
                         evidence_level=SubmissionMistake.EvidenceLevel.HIGH if is_large_const else SubmissionMistake.EvidenceLevel.MEDIUM,
                         start_line=sl,
                         end_line=el,
-                        evidence_payload={"expression": txt, "snippet": snippet_at(lines, sl)},
+                        evidence_payload=_ev(lines, sl, "Bit manipulation & overflow", "shift_overflow", expression=txt),
                         explanation=f"32-bit shift '{txt}' overflows signed int for shifts >= 31.",
                         corrective_action="Use '1LL << ...' for 64-bit bitmasks.",
                     )
                 )
 
-    # int * int multiplication (incl. n * (n + 1)) without 1LL/long long cast, scoped per function
-    for fn in find_nodes(root, "function_definition"):
+    # int * int multiplication (incl. n * (n + 1) and range-for `for (int x : w)`) without 1LL/long long cast
+    for fn in index.nodes("function_definition"):
         fn_ret = _function_return_type(fn, source_bytes)
         fn_body = fn.child_by_field_name("body")
         if fn_body is None:
@@ -426,6 +532,16 @@ def _rule_integer_overflow(
                         dname = ch.child_by_field_name("declarator")
                         if dname and dname.type == "identifier":
                             fn_int32.add(node_text(dname, source_bytes))
+        for rf in find_nodes(fn_body, "for_range_loop"):
+            rf_type = rf.child_by_field_name("type")
+            rf_decl = rf.child_by_field_name("declarator")
+            if rf_type and rf_decl:
+                t_txt = node_text(rf_type, source_bytes).strip()
+                if re.match(r"^(?:const\s+)?int\b", t_txt) and "long" not in t_txt:
+                    for ch in walk_nodes(rf_decl):
+                        if ch.type == "identifier":
+                            fn_int32.add(node_text(ch, source_bytes))
+                            break
 
         for decl in find_nodes(fn_body, "declaration"):
             d_txt = node_text(decl, source_bytes)
@@ -457,7 +573,7 @@ def _rule_integer_overflow(
                                 evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                                 start_line=sl,
                                 end_line=el,
-                                evidence_payload={"expression": m_txt, "snippet": snippet_at(lines, sl)},
+                                evidence_payload=_ev(lines, sl, "Integer overflow", "int_mul_overflow", expression=m_txt),
                                 explanation=f"Multiplying 32-bit int operands '{m_txt}' overflows before widening to 64-bit.",
                                 corrective_action=f"Cast before multiplying (e.g., 1LL * {node_text(left, source_bytes).strip()} * {node_text(right, source_bytes).strip()}).",
                             )
@@ -494,7 +610,7 @@ def _rule_integer_overflow(
                         evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                         start_line=sl,
                         end_line=el,
-                        evidence_payload={"expression": c_txt, "snippet": snippet_at(lines, sl)},
+                        evidence_payload=_ev(lines, sl, "Integer overflow", "accumulate_int_overflow", expression=c_txt),
                         explanation="std::accumulate with initial value '0' performs 32-bit addition even if returned as long long.",
                         corrective_action="Pass '0LL' as the third argument to std::accumulate.",
                     )
@@ -534,15 +650,25 @@ def _stmt_definitely_returns(node: tree_sitter.Node | None, source_bytes: bytes)
                 if not find_nodes(case, "return_statement"):
                     all_cases_return = False
         return has_default and all_cases_return
+    if node.type in ("while_statement", "do_statement"):
+        cond = node.child_by_field_name("condition")
+        body = node.child_by_field_name("body")
+        if cond is not None and body is not None:
+            c_txt = node_text(cond, source_bytes).strip()
+            if c_txt in {"(true)", "(1)", "true", "1"}:
+                has_break = bool(find_nodes(body, "break_statement"))
+                has_return = bool(find_nodes(body, "return_statement"))
+                if has_return and not has_break:
+                    return True
     return False
 
 
 def _rule_missing_return(
-    root: tree_sitter.Node, source_bytes: bytes, lines: list[str]
+    root: tree_sitter.Node, source_bytes: bytes, lines: list[str], index: AstIndex
 ) -> list[FindingDraft]:
     """Rule 5: Non-void function (excluding main) lacking guaranteed return paths."""
     findings: list[FindingDraft] = []
-    for fn in find_nodes(root, "function_definition"):
+    for fn in index.nodes("function_definition"):
         name = _function_name(fn, source_bytes)
         ret_type = _function_return_type(fn, source_bytes)
         if not name or name == "main" or not ret_type or ret_type == "void":
@@ -563,7 +689,7 @@ def _rule_missing_return(
                     evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                     start_line=sl,
                     end_line=sl,
-                    evidence_payload={"function": name, "return_type": ret_type},
+                    evidence_payload=_ev(lines, sl, "Control flow", "missing_return", function=name, return_type=ret_type),
                     explanation=f"Non-void function '{name}' (returns {ret_type}) has no guaranteed return statement along all control-flow paths.",
                     corrective_action="Ensure every execution path (including else/default branches) ends with a return statement.",
                 )
@@ -572,13 +698,13 @@ def _rule_missing_return(
 
 
 def _rule_vector_and_memory(
-    root: tree_sitter.Node, source_bytes: bytes, lines: list[str]
+    root: tree_sitter.Node, source_bytes: bytes, lines: list[str], index: AstIndex
 ) -> list[FindingDraft]:
     """Rule 6: Suspicious vector initialization, VLA, memset trap, or oversized allocation."""
     findings: list[FindingDraft] = []
     full_text = source_bytes.decode("utf-8", errors="replace")
 
-    for decl in find_nodes(root, "declaration"):
+    for decl in index.nodes("declaration"):
         d_txt = node_text(decl, source_bytes)
         sl, el = line_span(decl)
 
@@ -596,7 +722,7 @@ def _rule_vector_and_memory(
                         evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                         start_line=sl,
                         end_line=el,
-                        evidence_payload={"vector": vec_name, "snippet": snippet_at(lines, sl)},
+                        evidence_payload=_ev(lines, sl, "Vectors & initialization", "vec_presize_push_back", vector=vec_name),
                         explanation=f"Vector '{vec_name}' is pre-sized in declaration and also appended via push_back(), leaving leading zeros.",
                         corrective_action=f"Either assign '{vec_name}[i] = ...' after pre-sizing or omit initial size when using push_back().",
                     )
@@ -621,13 +747,13 @@ def _rule_vector_and_memory(
                         evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                         start_line=sl,
                         end_line=el,
-                        evidence_payload={"size_expr": size_expr, "snippet": snippet_at(lines, sl)},
+                        evidence_payload=_ev(lines, sl, "Memory limits", "oversized_alloc", size_expr=size_expr),
                         explanation=f"Allocation size '{size_expr}' (~10^{exp} elements) likely exceeds typical 256 MB judge memory limits.",
                         corrective_action="Reduce state dimensions, compress coordinates, or optimize space (e.g. rolling DP).",
                     )
                 )
 
-    for call in find_nodes(root, "call_expression"):
+    for call in index.nodes("call_expression"):
         c_txt = node_text(call, source_bytes)
         if m := re.search(r"\bmemset\s*\([^,]+,\s*([^,]+),", c_txt):
             fill_val = m.group(1).strip()
@@ -643,7 +769,7 @@ def _rule_vector_and_memory(
                         evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                         start_line=sl,
                         end_line=el,
-                        evidence_payload={"expression": c_txt},
+                        evidence_payload=_ev(lines, sl, "Arrays & initialization", "memset_non_trivial", expression=c_txt),
                         explanation=f"memset fills bytes rather than elements; passing '{fill_val}' corrupts multi-byte ints.",
                         corrective_action="Use std::fill / std::vector::assign for non-zero/non-(-1) initialization.",
                     )
@@ -653,11 +779,11 @@ def _rule_vector_and_memory(
 
 
 def _rule_unnecessary_aux_ds_copies(
-    root: tree_sitter.Node, source_bytes: bytes, lines: list[str]
+    root: tree_sitter.Node, source_bytes: bytes, lines: list[str], index: AstIndex
 ) -> list[FindingDraft]:
     """Rule 7: Passing heavy STL containers by value in helper functions."""
     findings: list[FindingDraft] = []
-    for fn in find_nodes(root, "function_definition"):
+    for fn in index.nodes("function_definition"):
         name = _function_name(fn, source_bytes)
         if name == "main":
             continue
@@ -685,7 +811,7 @@ def _rule_unnecessary_aux_ds_copies(
                         evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                         start_line=sl,
                         end_line=el,
-                        evidence_payload={"parameter": p_txt, "function": name},
+                        evidence_payload=_ev(lines, sl, "Memory & references", "pass_by_value", parameter=p_txt, function=name),
                         explanation=f"Container parameter '{p_txt}' in '{name}' is passed by value, copying O(n) elements per call.",
                         corrective_action="Pass read-only containers as 'const &', or '&' when mutating in place.",
                     )
@@ -698,14 +824,16 @@ def _rule_nested_loops_and_redundant_compute(
     source_bytes: bytes,
     lines: list[str],
     verdict: str,
+    index: AstIndex,
 ) -> list[FindingDraft]:
-    """Rules 8, 11, 12: Suspicious nested loops (cautious!), redundant loop calls, linear find in loop."""
+    """Rules 8, 11, 12: Suspicious nested loops (amortized/subquadratic-aware!), redundant loop calls, linear find."""
     findings: list[FindingDraft] = []
     is_tle = verdict == "TLE"
+    is_ac = verdict == "AC"
 
-    # Rule 8: Suspicious nested loops — inspect bounds before assuming O(n^2)
-    for loop in find_nodes(root, *LOOP_NODE_TYPES):
-        enclosing = _enclosing_loop_count(loop)
+    # Rule 8: Suspicious nested loops — recognize Dijkstra/BFS/monotonic stack/Sieve/two-pointer/const/log bounds
+    for loop in index.nodes(*LOOP_NODE_TYPES):
+        enclosing = index.enclosing_loop_count(loop)
         if enclosing != 1:
             continue
         outer = loop.parent
@@ -714,25 +842,13 @@ def _rule_nested_loops_and_redundant_compute(
         if outer is None:
             continue
 
-        inner_txt = node_text(loop, source_bytes)
-        inner_header = inner_txt.split("{", 1)[0]
-        # Exclude constant-bounded inner loops (e.g., j < 26) and logarithmic steps (j *= 2)
-        const_match = _CONST_BOUND_RE.search(inner_header)
-        if const_match and int(const_match.group(1)) <= 64:
-            continue
-        if _LOG_STEP_RE.search(inner_header):
+        is_safe_nested, _reason = _is_amortized_or_subquadratic_nested_loop(outer, loop, source_bytes)
+        if is_safe_nested:
             continue
 
-        # Exclude obvious amortized two-pointer where inner while advances outer index
-        if loop.type == "while_statement" and re.search(r"\b([A-Za-z_]\w*)\+\+", inner_txt):
-            outer_header = node_text(outer, source_bytes).split("{", 1)[0]
-            outer_idx = re.search(r"\b([A-Za-z_]\w*)\s*<", outer_header)
-            if outer_idx and f"{outer_idx.group(1)}++" in inner_txt:
-                continue
-
-        sl, el = line_span(loop)
+        sl, _el = line_span(loop)
         max_sub_depth = _loop_nesting_depth(outer)
-        if max_sub_depth >= 3 or is_tle:
+        if is_tle or (max_sub_depth >= 3 and not is_ac):
             findings.append(
                 FindingDraft(
                     category_code="COMPLEXITY",
@@ -743,13 +859,13 @@ def _rule_nested_loops_and_redundant_compute(
                     evidence_level=SubmissionMistake.EvidenceLevel.HIGH if is_tle else SubmissionMistake.EvidenceLevel.MEDIUM,
                     start_line=sl,
                     end_line=sl,
-                    evidence_payload={"nesting_depth": max_sub_depth, "snippet": snippet_at(lines, sl)},
-                    explanation=f"Nested loop (depth {max_sub_depth}) without constant or logarithmic bound detected"
+                    evidence_payload=_ev(lines, sl, "Time complexity", "nested_loop", nesting_depth=max_sub_depth),
+                    explanation=f"Nested loop (depth {max_sub_depth}) without constant, logarithmic, or amortized bound detected"
                     + (" on a TLE submission." if is_tle else "."),
                     corrective_action="Verify input bounds; consider hashing, prefix sums, sorting + two pointers, or binary search.",
                 )
             )
-        else:
+        elif not is_ac:
             findings.append(
                 FindingDraft(
                     category_code="COMPLEXITY",
@@ -760,14 +876,14 @@ def _rule_nested_loops_and_redundant_compute(
                     evidence_level=SubmissionMistake.EvidenceLevel.LOW,
                     start_line=sl,
                     end_line=sl,
-                    evidence_payload={"nesting_depth": max_sub_depth, "snippet": snippet_at(lines, sl)},
+                    evidence_payload=_ev(lines, sl, "Time complexity", "nested_loop_review", nesting_depth=max_sub_depth),
                     explanation="Nested loop present; verify whether outer * inner iterations stay within ~10^7 operations.",
                     corrective_action="Confirm inner bound is small or replace linear inner scan if constraints reach 10^5.",
                 )
             )
 
     # Rule 11: Redundant computations (`strlen(s)` in loop condition or `sort()` inside loop)
-    for loop in find_nodes(root, "for_statement", "while_statement"):
+    for loop in index.nodes("for_statement", "while_statement"):
         cond = loop.child_by_field_name("condition")
         if cond and "strlen(" in node_text(cond, source_bytes):
             sl, el = line_span(cond)
@@ -781,15 +897,15 @@ def _rule_nested_loops_and_redundant_compute(
                     evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                     start_line=sl,
                     end_line=el,
-                    evidence_payload={"snippet": snippet_at(lines, sl)},
+                    evidence_payload=_ev(lines, sl, "Strings & complexity", "strlen_in_loop"),
                     explanation="Calling strlen() in loop condition re-scans the C-string on every iteration, turning O(n) into O(n^2).",
                     corrective_action="Cache strlen() once before the loop or use std::string::size().",
                 )
             )
 
-    for call in find_nodes(root, "call_expression"):
+    for call in index.nodes("call_expression"):
         c_txt = node_text(call, source_bytes)
-        if _enclosing_loop_count(call) >= 1:
+        if index.enclosing_loop_count(call) >= 1:
             if re.match(r"^(?:std::)?sort\s*\(", c_txt.strip()):
                 sl, el = line_span(call)
                 findings.append(
@@ -802,7 +918,7 @@ def _rule_nested_loops_and_redundant_compute(
                         evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                         start_line=sl,
                         end_line=el,
-                        evidence_payload={"snippet": snippet_at(lines, sl)},
+                        evidence_payload=_ev(lines, sl, "Sorting & complexity", "sort_in_loop"),
                         explanation="Sorting inside a loop repeats O(k log k) work per iteration.",
                         corrective_action="Check if sorting once outside the loop or maintaining a heap/multiset avoids repeated sorts.",
                     )
@@ -819,7 +935,7 @@ def _rule_nested_loops_and_redundant_compute(
                         evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                         start_line=sl,
                         end_line=el,
-                        evidence_payload={"snippet": snippet_at(lines, sl)},
+                        evidence_payload=_ev(lines, sl, "Hashing & lookup", "linear_find_in_loop"),
                         explanation="Linear std::find() called inside a loop yields O(n) per iteration.",
                         corrective_action="Use an unordered_set / unordered_map or binary_search on sorted data for faster lookup.",
                     )
@@ -829,12 +945,12 @@ def _rule_nested_loops_and_redundant_compute(
 
 
 def _rule_recursion_and_infinite_loops(
-    root: tree_sitter.Node, source_bytes: bytes, lines: list[str]
+    root: tree_sitter.Node, source_bytes: bytes, lines: list[str], index: AstIndex
 ) -> list[FindingDraft]:
     """Rules 9 & 10: Missing recursive base cases, unmemoized branching, and infinite loop risks."""
     findings: list[FindingDraft] = []
 
-    for fn in find_nodes(root, "function_definition"):
+    for fn in index.nodes("function_definition"):
         name = _function_name(fn, source_bytes)
         if not name or name == "main":
             continue
@@ -870,7 +986,7 @@ def _rule_recursion_and_infinite_loops(
                     evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                     start_line=sl,
                     end_line=first_call_line,
-                    evidence_payload={"function": name, "snippet": snippet_at(lines, sl)},
+                    evidence_payload=_ev(lines, sl, "Recursion & base cases", "recursion_no_base", function=name),
                     explanation=f"Recursive function '{name}' invokes itself without an observable conditional base-case return.",
                     corrective_action="Add an explicit base case at the top of the recursive function.",
                 )
@@ -887,14 +1003,14 @@ def _rule_recursion_and_infinite_loops(
                     evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                     start_line=sl,
                     end_line=first_call_line,
-                    evidence_payload={"function": name, "branch_calls": len(self_calls)},
+                    evidence_payload=_ev(lines, sl, "Dynamic programming & recursion", "unmemoized_recursion", function=name, branch_calls=len(self_calls)),
                     explanation=f"Function '{name}' makes {len(self_calls)} recursive calls without visible memoization/DP table.",
                     corrective_action="Verify whether overlapping subproblems cause exponential O(2^n) runtime and memoize if needed.",
                 )
             )
 
     # Rule 10: while(true) without break/return or binary search mid-stagnation (`l = mid`)
-    for wh in find_nodes(root, "while_statement"):
+    for wh in index.nodes("while_statement"):
         cond = wh.child_by_field_name("condition")
         body = wh.child_by_field_name("body")
         if cond is None or body is None:
@@ -916,7 +1032,7 @@ def _rule_recursion_and_infinite_loops(
                         evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                         start_line=sl,
                         end_line=sl,
-                        evidence_payload={"snippet": snippet_at(lines, sl)},
+                        evidence_payload=_ev(lines, sl, "Control flow & termination", "infinite_loop"),
                         explanation="Infinite loop 'while (true)' contains no visible break or return statement.",
                         corrective_action="Add a terminating condition or break/return path.",
                     )
@@ -936,7 +1052,7 @@ def _rule_recursion_and_infinite_loops(
                         evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                         start_line=sl,
                         end_line=el,
-                        evidence_payload={"snippet": snippet_at(lines, sl)},
+                        evidence_payload=_ev(lines, sl, "Binary search bounds", "binary_search_infinite_loop"),
                         explanation="Binary search assigns 'l = mid' without ceiling mid ((l + r + 1) / 2), which can loop infinitely when r == l + 1.",
                         corrective_action="Use upper-mid '(l + r + 1) / 2' when shrinking with 'l = mid', or shrink with 'l = mid + 1'.",
                     )
@@ -952,14 +1068,14 @@ def _rule_recursion_and_infinite_loops(
                         evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                         start_line=sl,
                         end_line=el,
-                        evidence_payload={"snippet": snippet_at(lines, sl)},
+                        evidence_payload=_ev(lines, sl, "Binary search bounds", "binary_search_infinite_loop"),
                         explanation="Binary search assigns 'r = mid' while using ceiling mid ((l + r + 1) / 2), which can loop infinitely when r == l + 1.",
                         corrective_action="Use floor mid '(l + r) / 2' when shrinking with 'r = mid', or shrink with 'r = mid - 1'.",
                     )
                 )
 
     # Rule 13: Accidental assignment in if condition, literal div-by-zero, and int-div assigned to double
-    for if_node in find_nodes(root, "if_statement"):
+    for if_node in index.nodes("if_statement"):
         cond = if_node.child_by_field_name("condition")
         if cond is None:
             continue
@@ -978,13 +1094,13 @@ def _rule_recursion_and_infinite_loops(
                         evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                         start_line=sl,
                         end_line=el,
-                        evidence_payload={"expression": expr_txt, "snippet": snippet_at(lines, sl)},
+                        evidence_payload=_ev(lines, sl, "Conditions & operators", "assignment_in_condition", expression=expr_txt),
                         explanation=f"Condition performs assignment '{expr_txt}' using '=' instead of equality comparison '=='.",
                         corrective_action=f"Replace '=' with '==' if you intended to compare.",
                     )
                 )
 
-    for bin_expr in find_nodes(root, "binary_expression"):
+    for bin_expr in index.nodes("binary_expression"):
         op_node = bin_expr.child_by_field_name("operator")
         right = bin_expr.child_by_field_name("right")
         if op_node and right and node_text(op_node, source_bytes).strip() == "/":
@@ -1000,13 +1116,13 @@ def _rule_recursion_and_infinite_loops(
                         evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                         start_line=sl,
                         end_line=el,
-                        evidence_payload={"expression": node_text(bin_expr, source_bytes).strip()},
+                        evidence_payload=_ev(lines, sl, "Arithmetic safety", "division_by_zero", expression=node_text(bin_expr, source_bytes).strip()),
                         explanation="Expression divides directly by literal 0 (undefined behavior / runtime error).",
                         corrective_action="Guard divisor against zero before dividing.",
                     )
                 )
 
-    for fn in find_nodes(root, "function_definition"):
+    for fn in index.nodes("function_definition"):
         int_vars: set[str] = set()
         for decl in find_nodes(fn, "parameter_declaration", "declaration"):
             d_txt = node_text(decl, source_bytes).strip()
@@ -1023,7 +1139,7 @@ def _rule_recursion_and_infinite_loops(
             continue
         for decl in find_nodes(body, "declaration"):
             d_txt = node_text(decl, source_bytes).strip()
-            if re.match(r"^(?:double|float)\b", d_txt) and "(double)" not in d_txt and "static_cast<double>" not in d_txt:
+            if re.match(r"^(?:double|float)\b", d_txt) and "(double)" not in d_txt and "static_cast<double>" not in d_txt and "1.0 *" not in d_txt:
                 for div_expr in find_nodes(decl, "binary_expression"):
                     op_n = div_expr.child_by_field_name("operator")
                     l_n = div_expr.child_by_field_name("left")
@@ -1043,7 +1159,7 @@ def _rule_recursion_and_infinite_loops(
                                     evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                                     start_line=sl,
                                     end_line=el,
-                                    evidence_payload={"expression": node_text(div_expr, source_bytes).strip()},
+                                    evidence_payload=_ev(lines, sl, "Arithmetic & types", "integer_division_loss", expression=node_text(div_expr, source_bytes).strip()),
                                     explanation=f"Integer division '{lt} / {rt}' truncates fractional precision before storing into floating-point variable.",
                                     corrective_action=f"Cast an operand first: static_cast<double>({lt}) / {rt}.",
                                 )
@@ -1054,7 +1170,10 @@ def _rule_recursion_and_infinite_loops(
 
 
 def estimate_cpp_complexity(
-    root: tree_sitter.Node, source_bytes: bytes, ast_metrics: dict
+    root: tree_sitter.Node,
+    source_bytes: bytes,
+    ast_metrics: dict,
+    index: AstIndex | None = None,
 ) -> ComplexityEstimate:
     """
     Conservative asymptotic complexity estimator.
@@ -1095,8 +1214,9 @@ def estimate_cpp_complexity(
         reason = "Sort call detected without loops." if has_sort else "No loops or recursion detected."
         return ComplexityEstimate(time_complexity=time_est, space_complexity=space_est, reason=reason)
 
+    idx = index or AstIndex(root)
     if max_depth == 1:
-        loops = find_nodes(root, *LOOP_NODE_TYPES)
+        loops = idx.nodes(*LOOP_NODE_TYPES)
         all_log = loops and all(_LOG_STEP_RE.search(node_text(lp, source_bytes).split("{", 1)[0]) for lp in loops)
         if all_log:
             return ComplexityEstimate(
@@ -1109,23 +1229,46 @@ def estimate_cpp_complexity(
         return ComplexityEstimate(time_complexity=time_est, space_complexity=space_est, reason=reason)
 
     # Nested loops (depth >= 2): inspect carefully rather than assuming O(n^2)
-    loops = find_nodes(root, *LOOP_NODE_TYPES)
+    loops = idx.nodes(*LOOP_NODE_TYPES)
     non_trivial_nested = False
+    amortized_reasons: set[str] = set()
     for lp in loops:
-        if _enclosing_loop_count(lp) >= 1:
-            hdr = node_text(lp, source_bytes).split("{", 1)[0]
-            cm = _CONST_BOUND_RE.search(hdr)
-            if cm and int(cm.group(1)) <= 64:
-                continue
-            if _LOG_STEP_RE.search(hdr):
-                return ComplexityEstimate(
-                    time_complexity="O(n log n)",
-                    space_complexity=space_est,
-                    reason="Nested loop uses a logarithmic step (*=, /=, >>=).",
-                )
+        if idx.enclosing_loop_count(lp) >= 1:
+            outer = lp.parent
+            while outer and not _is_loop(outer):
+                outer = outer.parent
+            if outer is not None:
+                is_safe, reason_tag = _is_amortized_or_subquadratic_nested_loop(outer, lp, source_bytes)
+                if is_safe:
+                    amortized_reasons.add(reason_tag)
+                    if reason_tag == "logarithmic_step":
+                        return ComplexityEstimate(
+                            time_complexity="O(n log n)",
+                            space_complexity=space_est,
+                            reason="Nested loop uses a logarithmic step (*=, /=, >>=).",
+                        )
+                    continue
             non_trivial_nested = True
 
     if not non_trivial_nested:
+        if "graph_queue_traversal" in amortized_reasons:
+            return ComplexityEstimate(
+                time_complexity="O((V + E) log V) / O(V + E)",
+                space_complexity=space_est,
+                reason="Queue/priority_queue traversal scans adjacency lists per dequeued node.",
+            )
+        if "harmonic_sieve_step" in amortized_reasons:
+            return ComplexityEstimate(
+                time_complexity="O(n log log n) / harmonic",
+                space_complexity=space_est,
+                reason="Inner loop steps by outer loop variable (harmonic / sieve pattern).",
+            )
+        if amortized_reasons & {"monotonic_stack_or_queue", "two_pointer_outer_advance", "sliding_window_pointer"}:
+            return ComplexityEstimate(
+                time_complexity="O(n) amortized" if not has_sort else "O(n log n)",
+                space_complexity=space_est,
+                reason="Amortized inner loop pattern detected (monotonic stack/queue or two-pointer advance).",
+            )
         return ComplexityEstimate(
             time_complexity="O(n)" if not has_sort else "O(n log n)",
             space_complexity=space_est,
@@ -1152,15 +1295,17 @@ def run_cpp_dsa_rules(
     lines: list[str],
     *,
     verdict: str = "UNKNOWN",
+    index: AstIndex | None = None,
 ) -> list[FindingDraft]:
-    """Run all 12 deterministic C++ DSA static rules on a parsed Tree-sitter AST."""
+    """Run all deterministic C++ DSA static rules on a parsed Tree-sitter AST using a single AstIndex."""
+    idx = index or AstIndex(root)
     findings: list[FindingDraft] = []
-    findings.extend(_rule_uninitialized_vars(root, source_bytes, lines))
-    findings.extend(_rule_loop_boundaries_and_oob(root, source_bytes, lines))
-    findings.extend(_rule_integer_overflow(root, source_bytes, lines))
-    findings.extend(_rule_missing_return(root, source_bytes, lines))
-    findings.extend(_rule_vector_and_memory(root, source_bytes, lines))
-    findings.extend(_rule_unnecessary_aux_ds_copies(root, source_bytes, lines))
-    findings.extend(_rule_nested_loops_and_redundant_compute(root, source_bytes, lines, verdict))
-    findings.extend(_rule_recursion_and_infinite_loops(root, source_bytes, lines))
+    findings.extend(_rule_uninitialized_vars(root, source_bytes, lines, idx))
+    findings.extend(_rule_loop_boundaries_and_oob(root, source_bytes, lines, idx))
+    findings.extend(_rule_integer_overflow(root, source_bytes, lines, idx))
+    findings.extend(_rule_missing_return(root, source_bytes, lines, idx))
+    findings.extend(_rule_vector_and_memory(root, source_bytes, lines, idx))
+    findings.extend(_rule_unnecessary_aux_ds_copies(root, source_bytes, lines, idx))
+    findings.extend(_rule_nested_loops_and_redundant_compute(root, source_bytes, lines, verdict, idx))
+    findings.extend(_rule_recursion_and_infinite_loops(root, source_bytes, lines, idx))
     return findings
