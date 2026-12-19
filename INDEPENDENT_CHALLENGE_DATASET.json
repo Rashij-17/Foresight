@@ -1,0 +1,2931 @@
+{
+  "version": "1.0-frozen",
+  "description": "Foresight Phase 4.5 independent frozen challenge dataset (50 C++, 50 Python, 50 Java). Not derived by renaming BENCHMARK_DATASET.json templates; never tune rules against this file.",
+  "total": 150,
+  "cases": [
+    {
+      "id": "ch_cpp_001",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 2*10^5",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "off_by_one"
+      ],
+      "expected_lines": [
+        7
+      ],
+      "expected_explanation": "Prefix loop uses i <= prices.size(), reading past the end of prices vector.",
+      "source_code": "#include <vector>\nusing namespace std;\nint maxProfit(vector<int>& prices) {\n    int minP = 1e9;\n    int best = 0;\n    for (int i = 0; i <= prices.size(); ++i) {\n        if (prices[i] < minP) minP = prices[i];\n        else best = max(best, prices[i] - minP);\n    }\n    return best;\n}"
+    },
+    {
+      "id": "ch_cpp_002",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "n <= 10^9",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_subcategories": [
+        "int_mul_overflow"
+      ],
+      "expected_lines": [
+        6
+      ],
+      "expected_explanation": "Square of 32-bit int overflows before widening to long long.",
+      "source_code": "#include <cmath>\nlong long sumOfSquaresDiff(int x, int y) {\n    if (x == y) return 0;\n    long long sx = x * x;\n    long long sy = y * y;\n    return sx > sy ? sx - sy : sy - sx;\n}"
+    },
+    {
+      "id": "ch_cpp_003",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "n <= 1000",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "out_of_bounds"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "Fixed array dp[100] indexed at dp[100] inside loop i <= 100.",
+      "source_code": "#include <cstring>\nint stairs() {\n    int dp[100];\n    memset(dp, 0, sizeof(dp));\n    dp[0] = 1; dp[1] = 1;\n    for (int i = 2; i <= 100; ++i) {\n        dp[i] = dp[i - 1] + dp[i - 2];\n    }\n    return dp[99];\n}"
+    },
+    {
+      "id": "ch_cpp_004",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "n <= 5000",
+      "expected_categories": [
+        "INITIALIZATION"
+      ],
+      "expected_subcategories": [
+        "memset_non_trivial"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "memset(dist, 0x3f, ...) is actually okay only as bytes, whereas memset(dist, 127, ...) or memset(dist, 7, ...) sets unexpected int values.",
+      "source_code": "#include <cstring>\nint initWeights() {\n    int dist[256];\n    memset(dist, 7, sizeof(dist));\n    return dist[10];\n}"
+    },
+    {
+      "id": "ch_cpp_005",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_subcategories": [
+        "pass_by_value"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Passing vector<int> nums by value copies the whole array on every call.",
+      "source_code": "#include <vector>\nusing namespace std;\nint countEven(vector<int> nums) {\n    int total = 0;\n    for (int v : nums) {\n        if ((v & 1) == 0) ++total;\n    }\n    return total;\n}"
+    },
+    {
+      "id": "ch_cpp_006",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "assignment_in_condition"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "Single '=' assigns 1 to flag instead of comparing with '=='.",
+      "source_code": "int checkMode(int flag, int val) {\n    if (flag = 1) {\n        return val * 2;\n    }\n    return val;\n}"
+    },
+    {
+      "id": "ch_cpp_007",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "general",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "integer_division_loss"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "a / b performs integer division before assigning to double ratio.",
+      "source_code": "double computeRatio(int passed, int total) {\n    if (total == 0) return 0.0;\n    double ratio = passed / total;\n    return ratio;\n}"
+    },
+    {
+      "id": "ch_cpp_008",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_subcategories": [
+        "missing_return"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "Non-void function lacks return statement along the else path.",
+      "source_code": "int signCategory(int temperature) {\n    if (temperature > 30) return 2;\n    if (temperature > 15) return 1;\n}"
+    },
+    {
+      "id": "ch_cpp_009",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "binary-search",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "binary_search_infinite_loop"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "Floor mid paired with lo = mid stalls when hi == lo + 1.",
+      "source_code": "int findFirst(int lo, int hi, int target) {\n    while (lo < hi) {\n        int mid = (lo + hi) / 2;\n        if (mid < target) lo = mid;\n        else hi = mid - 1;\n    }\n    return lo;\n}"
+    },
+    {
+      "id": "ch_cpp_010",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "INITIALIZATION"
+      ],
+      "expected_subcategories": [
+        "vec_presize_push_back"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "Vector is pre-sized to n zeros and then populated via push_back, doubling length.",
+      "source_code": "#include <vector>\nusing namespace std;\nvector<int> buildSquares(int n) {\n    vector<int> res(n);\n    for (int i = 0; i < n; ++i) {\n        res.push_back(i * i);\n    }\n    return res;\n}"
+    },
+    {
+      "id": "ch_cpp_011",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "two-pointers",
+      "constraints": "n <= 2*10^5",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "nested_loop"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "Quadratic subarray sum check exceeds time limit for n <= 2*10^5.",
+      "source_code": "#include <vector>\nusing namespace std;\nint countTargetSubarrays(const vector<int>& a, int k) {\n    int ans = 0;\n    for (int i = 0; i < (int)a.size(); ++i) {\n        int s = 0;\n        for (int j = i; j < (int)a.size(); ++j) {\n            s += a[j];\n            if (s == k) ++ans;\n        }\n    }\n    return ans;\n}"
+    },
+    {
+      "id": "ch_cpp_012",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "len <= 2*10^5",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "strlen_in_loop"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "Calling strlen(text) in loop condition re-scans string every iteration.",
+      "source_code": "#include <cstring>\nint countDigits(const char* text) {\n    int digits = 0;\n    for (int i = 0; i < strlen(text); ++i) {\n        if (text[i] >= '0' && text[i] <= '9') ++digits;\n    }\n    return digits;\n}"
+    },
+    {
+      "id": "ch_cpp_013",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "hard",
+      "concept": "dp",
+      "constraints": "n <= 42",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "unmemoized_recursion"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "Exponential tribonacci recursion without memoization times out at n <= 42.",
+      "source_code": "int tribonacci(int n) {\n    if (n == 0) return 0;\n    if (n <= 2) return 1;\n    return tribonacci(n - 1) + tribonacci(n - 2) + tribonacci(n - 3);\n}"
+    },
+    {
+      "id": "ch_cpp_014",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "bit-manipulation",
+      "constraints": "k <= 50",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_subcategories": [
+        "shift_overflow"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "1 << k shifts a 32-bit signed int; overflows when k >= 31.",
+      "source_code": "long long powerOfTwo(int k) {\n    long long mask = 1 << k;\n    return mask - 1;\n}"
+    },
+    {
+      "id": "ch_cpp_015",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "difficulty": "medium",
+      "concept": "matrix",
+      "constraints": "n,m <= 1000",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "matrix_oob"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "Inner column loop uses <= grid[0].size(), causing out-of-bounds read.",
+      "source_code": "#include <vector>\nusing namespace std;\nint gridSum(const vector<vector<int>>& grid) {\n    int s = 0;\n    for (int r = 0; r < (int)grid.size(); ++r) {\n        for (int col = 0; col <= grid[0].size(); ++col) {\n            s += grid[r][col];\n        }\n    }\n    return s;\n}"
+    },
+    {
+      "id": "ch_cpp_016",
+      "language": "cpp",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "general",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "division_by_zero"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "Literal division by zero causes undefined behavior / SIGFPE.",
+      "source_code": "int brokenMod(int v) {\n    int denom = 0;\n    return v / 0;\n}"
+    },
+    {
+      "id": "ch_cpp_017",
+      "language": "cpp",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "INITIALIZATION",
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "uninitialized_var",
+        "off_by_one"
+      ],
+      "expected_lines": [
+        4,
+        5
+      ],
+      "expected_explanation": "Both uninitialized accumulator total and off-by-one loop <= a.size().",
+      "source_code": "#include <vector>\nusing namespace std;\nint sumWithBug(const vector<int>& a) {\n    int total;\n    for (int i = 0; i <= a.size(); ++i) {\n        total += a[i];\n    }\n    return total;\n}"
+    },
+    {
+      "id": "ch_cpp_018",
+      "language": "cpp",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT",
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_subcategories": [
+        "pass_by_value",
+        "int_mul_overflow"
+      ],
+      "expected_lines": [
+        3,
+        5
+      ],
+      "expected_explanation": "Vector passed by value AND int product overflows before assigning to long long.",
+      "source_code": "#include <vector>\nusing namespace std;\nlong long pairwiseEnergy(vector<int> w, int factor) {\n    long long best = 0;\n    for (int x : w) {\n        long long e = x * factor;\n        if (e > best) best = e;\n    }\n    return best;\n}"
+    },
+    {
+      "id": "ch_cpp_019",
+      "language": "cpp",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR",
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "missing_return",
+        "assignment_in_condition"
+      ],
+      "expected_lines": [
+        2,
+        3
+      ],
+      "expected_explanation": "Accidental assignment inside if condition AND missing return when condition is false.",
+      "source_code": "int evaluate(int code) {\n    if (code = 42) {\n        return 100;\n    }\n}"
+    },
+    {
+      "id": "ch_cpp_020",
+      "language": "cpp",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "sorting",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT",
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "pass_by_value",
+        "sort_in_loop"
+      ],
+      "expected_lines": [
+        4,
+        6
+      ],
+      "expected_explanation": "Passes vector by value and sorts inside a loop repeatedly.",
+      "source_code": "#include <algorithm>\n#include <vector>\nusing namespace std;\nint repeatedSortSum(vector<int> arr, int queries) {\n    int acc = 0;\n    for (int q = 0; q < queries; ++q) {\n        sort(arr.begin(), arr.end());\n        acc += arr[0];\n    }\n    return acc;\n}"
+    },
+    {
+      "id": "ch_cpp_021",
+      "language": "cpp",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS",
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_subcategories": [
+        "off_by_one",
+        "oversized_alloc"
+      ],
+      "expected_lines": [
+        4,
+        5
+      ],
+      "expected_explanation": "Huge allocation vector<int>(1e9) and off-by-one loop <= n.",
+      "source_code": "#include <vector>\nusing namespace std;\nint allocateAndFill(int n) {\n    vector<int> big(1000000000);\n    for (int i = 0; i <= n; ++i) big[i] = i;\n    return big[0];\n}"
+    },
+    {
+      "id": "ch_cpp_022",
+      "language": "cpp",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "greedy",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "wrong_greedy_order"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Interval scheduling sorted by start time instead of end time gives wrong answer in O(n log n).",
+      "source_code": "#include <algorithm>\n#include <vector>\nusing namespace std;\nint maxIntervals(vector<pair<int,int>>& segs) {\n    sort(segs.begin(), segs.end());\n    int cnt = 0, lastEnd = -1e9;\n    for (const auto& s : segs) {\n        if (s.first >= lastEnd) {\n            ++cnt;\n            lastEnd = s.second;\n        }\n    }\n    return cnt;\n}"
+    },
+    {
+      "id": "ch_cpp_023",
+      "language": "cpp",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "sliding-window",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "wrong_window_shrink"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Uses 'if' instead of 'while' when shrinking window sum >= target.",
+      "source_code": "#include <vector>\nusing namespace std;\nint minWindow(const vector<int>& a, int target) {\n    int l = 0, s = 0, ans = 1e9;\n    for (int r = 0; r < (int)a.size(); ++r) {\n        s += a[r];\n        if (s >= target) {\n            ans = min(ans, r - l + 1);\n            s -= a[l++];\n        }\n    }\n    return ans == 1e9 ? 0 : ans;\n}"
+    },
+    {
+      "id": "ch_cpp_024",
+      "language": "cpp",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "negative_modulo"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "C++ % operator preserves negative sign, returning negative index/remainder.",
+      "source_code": "int wrapIndex(int pos, int delta, int n) {\n    return (pos + delta) % n;\n}"
+    },
+    {
+      "id": "ch_cpp_025",
+      "language": "cpp",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "n <= 10^4",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "wrong_dp_transition"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "0/1 knapsack iterates capacity forward, reusing items multiple times (unbounded instead of 0/1).",
+      "source_code": "#include <vector>\nusing namespace std;\nint knapsack01(const vector<int>& wt, const vector<int>& val, int W) {\n    vector<int> dp(W + 1, 0);\n    for (int i = 0; i < (int)wt.size(); ++i) {\n        for (int w = wt[i]; w <= W; ++w) {\n            dp[w] = max(dp[w], dp[w - wt[i]] + val[i]);\n        }\n    }\n    return dp[W];\n}"
+    },
+    {
+      "id": "ch_cpp_026",
+      "language": "cpp",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "edge-cases",
+      "constraints": "n >= 0",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_subcategories": [
+        "empty_input"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Assumes non-empty vector and crashes or gives wrong result when input is empty.",
+      "source_code": "#include <vector>\nusing namespace std;\nint firstLastDiff(const vector<int>& a) {\n    return a.back() - a.front();\n}"
+    },
+    {
+      "id": "ch_cpp_027",
+      "language": "cpp",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "graphs",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "wrong_visited_timing"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Marks BFS node visited on pop instead of push, allowing duplicate pushes.",
+      "source_code": "#include <queue>\n#include <vector>\nusing namespace std;\nint bfsCount(const vector<vector<int>>& adj, int src) {\n    vector<bool> vis(adj.size(), false);\n    queue<int> q;\n    q.push(src);\n    int seen = 0;\n    while (!q.empty()) {\n        int u = q.front(); q.pop();\n        if (vis[u]) continue;\n        vis[u] = true; ++seen;\n        for (int v : adj[u]) q.push(v);\n    }\n    return seen;\n}"
+    },
+    {
+      "id": "ch_cpp_028",
+      "language": "cpp",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "binary-search",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "wrong_bs_condition"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Returns insertion index even when target is absent (problem expects -1).",
+      "source_code": "#include <vector>\nusing namespace std;\nint findExact(const vector<int>& a, int t) {\n    int l = 0, r = (int)a.size();\n    while (l < r) {\n        int m = l + (r - l) / 2;\n        if (a[m] < t) l = m + 1;\n        else r = m;\n    }\n    return l;\n}"
+    },
+    {
+      "id": "ch_cpp_029",
+      "language": "cpp",
+      "bucket": "constraint_dependent",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 80",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "O(n^2) pair check is completely valid and passes because n <= 80.",
+      "source_code": "#include <vector>\nusing namespace std;\nint countPairsSmall(const vector<int>& a, int target) {\n    int cnt = 0;\n    for (int i = 0; i < (int)a.size(); ++i) {\n        for (int j = i + 1; j < (int)a.size(); ++j) {\n            if (a[i] + a[j] == target) ++cnt;\n        }\n    }\n    return cnt;\n}"
+    },
+    {
+      "id": "ch_cpp_030",
+      "language": "cpp",
+      "bucket": "constraint_dependent",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 1000",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "a * b fits easily in 32-bit int given constraint a, b <= 1000.",
+      "source_code": "int smallRectArea(int a, int b) {\n    return a * b;\n}"
+    },
+    {
+      "id": "ch_cpp_031",
+      "language": "cpp",
+      "bucket": "constraint_dependent",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "nested_loop"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "Same O(n^2) pattern times out under n <= 10^5.",
+      "source_code": "#include <vector>\nusing namespace std;\nint countClosePairs(const vector<int>& a, int d) {\n    int cnt = 0;\n    for (int i = 0; i < (int)a.size(); ++i) {\n        for (int j = i + 1; j < (int)a.size(); ++j) {\n            if (abs(a[i] - a[j]) <= d) ++cnt;\n        }\n    }\n    return cnt;\n}"
+    },
+    {
+      "id": "ch_cpp_032",
+      "language": "cpp",
+      "bucket": "insufficient_evidence",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "unknown",
+      "constraints": "unknown",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Insufficient evidence: clean helper without problem statement cannot explain WA.",
+      "source_code": "int compute(int x, int y) {\n    return x + y;\n}"
+    },
+    {
+      "id": "ch_cpp_033",
+      "language": "cpp",
+      "bucket": "ambiguous_fragment",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "unknown",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Untyped fragment with no variable declarations; abstain rather than guess overflow.",
+      "source_code": "long long total = width * height;"
+    },
+    {
+      "id": "ch_cpp_034",
+      "language": "cpp",
+      "bucket": "insufficient_evidence",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "hard",
+      "concept": "dp",
+      "constraints": "unknown",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Clean O(n) Kadane-style loop; WA could be overflow, all-negative handling, or wrong problem.",
+      "source_code": "#include <vector>\nusing namespace std;\nlong long bestSub(const vector<long long>& a) {\n    long long cur = 0, best = 0;\n    for (long long x : a) {\n        cur = max(0LL, cur + x);\n        best = max(best, cur);\n    }\n    return best;\n}"
+    },
+    {
+      "id": "ch_cpp_035",
+      "language": "cpp",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "graphs",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (graphs)",
+      "source_code": "#include <queue>\n#include <vector>\nusing namespace std;\nvector<int> dijkstra(int n, const vector<vector<pair<int,int>>>& g, int s) {\n    const int INF = 1e9;\n    vector<int> dist(n, INF);\n    priority_queue<pair<int,int>, vector<pair<int,int>>, greater<>> pq;\n    dist[s] = 0; pq.push({0, s});\n    while (!pq.empty()) {\n        auto [d, u] = pq.top(); pq.pop();\n        if (d > dist[u]) continue;\n        for (auto [v, w] : g[u]) {\n            if (d + w < dist[v]) { dist[v] = d + w; pq.push({dist[v], v}); }\n        }\n    }\n    return dist;\n}"
+    },
+    {
+      "id": "ch_cpp_036",
+      "language": "cpp",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "trees",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (trees)",
+      "source_code": "#include <vector>\nusing namespace std;\nstruct DSU {\n    vector<int> p, r;\n    DSU(int n) : p(n), r(n, 0) { for (int i = 0; i < n; ++i) p[i] = i; }\n    int find(int x) { return p[x] == x ? x : p[x] = find(p[x]); }\n    bool unite(int a, int b) {\n        a = find(a); b = find(b);\n        if (a == b) return false;\n        if (r[a] < r[b]) swap(a, b);\n        p[b] = a; if (r[a] == r[b]) ++r[a];\n        return true;\n    }\n};"
+    },
+    {
+      "id": "ch_cpp_037",
+      "language": "cpp",
+      "bucket": "valid_unconventional",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_unconventional (arrays)",
+      "source_code": "#include <vector>\nusing namespace std;\nint lastElement(const vector<int>& a) {\n    int n = (int)a.size();\n    int ans = 0;\n    for (int i = 0; i <= n - 1; ++i) {\n        ans = a[i];\n    }\n    return ans;\n}"
+    },
+    {
+      "id": "ch_cpp_038",
+      "language": "cpp",
+      "bucket": "valid_unconventional",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_unconventional (math)",
+      "source_code": "#include <vector>\nusing namespace std;\nvector<int> sieve(int n) {\n    vector<bool> prime(n + 1, true);\n    prime[0] = prime[1] = false;\n    for (int p = 2; 1LL * p * p <= n; ++p) {\n        if (prime[p]) {\n            for (int m = p * p; m <= n; m += p) prime[m] = false;\n        }\n    }\n    vector<int> out;\n    for (int i = 2; i <= n; ++i) if (prime[i]) out.push_back(i);\n    return out;\n}"
+    },
+    {
+      "id": "ch_cpp_039",
+      "language": "cpp",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "stacks",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (stacks)",
+      "source_code": "#include <stack>\n#include <vector>\nusing namespace std;\nvector<int> nextGreater(const vector<int>& a) {\n    int n = (int)a.size();\n    vector<int> ans(n, -1);\n    stack<int> st;\n    for (int i = 0; i < n; ++i) {\n        while (!st.empty() && a[st.top()] < a[i]) {\n            ans[st.top()] = a[i]; st.pop();\n        }\n        st.push(i);\n    }\n    return ans;\n}"
+    },
+    {
+      "id": "ch_cpp_040",
+      "language": "cpp",
+      "bucket": "valid_unconventional",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "simulation",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_unconventional (simulation)",
+      "source_code": "int collatzSteps(long long n) {\n    int steps = 0;\n    while (true) {\n        if (n <= 1) return steps;\n        n = (n % 2 == 0) ? n / 2 : 3 * n + 1;\n        ++steps;\n    }\n}"
+    },
+    {
+      "id": "ch_cpp_041",
+      "language": "cpp",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (strings)",
+      "source_code": "#include <string>\nusing namespace std;\nbool isPalindrome(const string& s) {\n    int l = 0, r = (int)s.size() - 1;\n    while (l < r) {\n        if (s[l] != s[r]) return false;\n        ++l; --r;\n    }\n    return true;\n}"
+    },
+    {
+      "id": "ch_cpp_042",
+      "language": "cpp",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (math)",
+      "source_code": "#include <numeric>\n#include <vector>\nusing namespace std;\nlong long safeSum(const vector<int>& nums) {\n    return accumulate(nums.begin(), nums.end(), 0LL);\n}"
+    },
+    {
+      "id": "ch_cpp_043",
+      "language": "cpp",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (arrays)",
+      "source_code": "#include <vector>\nusing namespace std;\nint majorityVote(const vector<int>& nums) {\n    int cand = 0, votes = 0;\n    for (int x : nums) {\n        if (votes == 0) cand = x;\n        votes += (x == cand) ? 1 : -1;\n    }\n    return cand;\n}"
+    },
+    {
+      "id": "ch_cpp_044",
+      "language": "cpp",
+      "bucket": "valid_unconventional",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_unconventional (dp)",
+      "source_code": "#include <vector>\nusing namespace std;\nint fibIter(int n) {\n    if (n <= 1) return n;\n    int a = 0, b = 1;\n    for (int i = 2; i <= n; ++i) {\n        int nxt = a + b; a = b; b = nxt;\n    }\n    return b;\n}"
+    },
+    {
+      "id": "ch_cpp_045",
+      "language": "cpp",
+      "bucket": "valid_unconventional",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "bit-manipulation",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_unconventional (bit-manipulation)",
+      "source_code": "int popcountFast(unsigned int x) {\n    int cnt = 0;\n    while (x) {\n        x &= (x - 1);\n        ++cnt;\n    }\n    return cnt;\n}"
+    },
+    {
+      "id": "ch_cpp_046",
+      "language": "cpp",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "intervals",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (intervals)",
+      "source_code": "#include <algorithm>\n#include <vector>\nusing namespace std;\nvector<pair<int,int>> mergeIntervals(vector<pair<int,int>>& segs) {\n    if (segs.empty()) return {};\n    sort(segs.begin(), segs.end());\n    vector<pair<int,int>> out;\n    out.push_back(segs[0]);\n    for (size_t i = 1; i < segs.size(); ++i) {\n        if (segs[i].first <= out.back().second)\n            out.back().second = max(out.back().second, segs[i].second);\n        else out.push_back(segs[i]);\n    }\n    return out;\n}"
+    },
+    {
+      "id": "ch_cpp_047",
+      "language": "cpp",
+      "bucket": "valid_unconventional",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_unconventional (arrays)",
+      "source_code": "#include <vector>\nusing namespace std;\nint maxSubarraySum(const vector<int>& a) {\n    if (a.empty()) return 0;\n    int cur = a[0], best = a[0];\n    for (size_t i = 1; i < a.size(); ++i) {\n        cur = max(a[i], cur + a[i]);\n        best = max(best, cur);\n    }\n    return best;\n}"
+    },
+    {
+      "id": "ch_cpp_048",
+      "language": "cpp",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "binary-search",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (binary-search)",
+      "source_code": "#include <vector>\nusing namespace std;\nint lowerBoundManual(const vector<int>& a, int t) {\n    int lo = 0, hi = (int)a.size();\n    while (lo < hi) {\n        int mid = lo + (hi - lo) / 2;\n        if (a[mid] < t) lo = mid + 1;\n        else hi = mid;\n    }\n    return lo;\n}"
+    },
+    {
+      "id": "ch_cpp_049",
+      "language": "cpp",
+      "bucket": "valid_unconventional",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_unconventional (math)",
+      "source_code": "double safeAverage(int sum, int count) {\n    if (count == 0) return 0.0;\n    return static_cast<double>(sum) / count;\n}"
+    },
+    {
+      "id": "ch_cpp_050",
+      "language": "cpp",
+      "bucket": "correct_but_inefficient",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 50",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid correct_but_inefficient (arrays)",
+      "source_code": "#include <vector>\nusing namespace std;\nbool hasDuplicateAcceptedSmallN(const vector<int>& a) {\n    for (size_t i = 0; i < a.size(); ++i) {\n        for (size_t j = i + 1; j < a.size(); ++j) {\n            if (a[i] == a[j]) return true;\n        }\n    }\n    return false;\n}"
+    },
+    {
+      "id": "ch_py_001",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_subcategories": [
+        "mutable_default"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "Mutable list default shares state across calls to collect_paths.",
+      "source_code": "def collect_paths(node, seen=[]):\n    if node is None:\n        return seen\n    seen.append(node)\n    return seen"
+    },
+    {
+      "id": "ch_py_002",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "caching",
+      "constraints": "general",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_subcategories": [
+        "mutable_default"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "Mutable dict default memo persists across independent queries.",
+      "source_code": "def memo_square(k, cache={}):\n    if k not in cache:\n        cache[k] = k * k\n    return cache[k]"
+    },
+    {
+      "id": "ch_py_003",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "matrix",
+      "constraints": "n,m <= 300",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_subcategories": [
+        "nested_list_aliasing"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "DP matrix rows alias the same list object via multiplication.",
+      "source_code": "def make_dp_table(rows, cols):\n    dp = [[0] * cols] * rows\n    for r in range(rows):\n        dp[r][0] = r\n    return dp"
+    },
+    {
+      "id": "ch_py_004",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "graphs",
+      "constraints": "n <= 500",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_subcategories": [
+        "nested_list_aliasing"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "Adjacency matrix initialized via [[False] * n] * n shares rows.",
+      "source_code": "def add_edge(n, edges):\n    adj = [[False] * n] * n\n    for u, v in edges:\n        adj[u][v] = True\n    return adj"
+    },
+    {
+      "id": "ch_py_005",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "len <= 10^5",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "range_plus_one"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Iterates range(len(word) + 1) and indexes word[pos], raising IndexError.",
+      "source_code": "def char_pairs(word):\n    out = []\n    for pos in range(len(word) + 1):\n        out.append(word[pos])\n    return out"
+    },
+    {
+      "id": "ch_py_006",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "range_plus_one"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Iterates range(0, len(values) + 1) indexing values[idx].",
+      "source_code": "def running_max(values):\n    hi = -10**18\n    for idx in range(0, len(values) + 1):\n        hi = max(hi, values[idx])\n    return hi"
+    },
+    {
+      "id": "ch_py_007",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "n <= 40",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "unmemoized_recursion"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "Branching coin-change recursion without @cache/@lru_cache explodes exponentially.",
+      "source_code": "def climb_options(step):\n    if step < 0:\n        return 0\n    if step == 0:\n        return 1\n    return climb_options(step - 1) + climb_options(step - 2) + climb_options(step - 3)"
+    },
+    {
+      "id": "ch_py_008",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "hard",
+      "concept": "dp",
+      "constraints": "m,n <= 20",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "unmemoized_recursion"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "Grid unique-paths recursion recomputes overlapping subproblems.",
+      "source_code": "def unique_paths(r, c):\n    if r == 0 or c == 0:\n        return 1\n    return unique_paths(r - 1, c) + unique_paths(r, c - 1)"
+    },
+    {
+      "id": "ch_py_009",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "nested_loop"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "O(n^2) nested loop counting inversions times out for n <= 10^5.",
+      "source_code": "def count_inversions_naive(seq):\n    inv = 0\n    for i in range(len(seq)):\n        for j in range(i + 1, len(seq)):\n            if seq[i] > seq[j]:\n                inv += 1\n    return inv"
+    },
+    {
+      "id": "ch_py_010",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "nested_loop"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Nested iteration over queries and items is quadratic under TLE.",
+      "source_code": "def common_elements(left, right):\n    found = 0\n    for x in left:\n        for y in right:\n            if x == y:\n                found += 1\n    return found"
+    },
+    {
+      "id": "ch_py_011",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_subcategories": [
+        "bare_except"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "Bare except hides KeyError/TypeError/KeyboardInterrupt.",
+      "source_code": "def lookup_weight(graph, key):\n    try:\n        return graph[key][\"weight\"]\n    except:\n        return -1"
+    },
+    {
+      "id": "ch_py_012",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "parsing",
+      "constraints": "general",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_subcategories": [
+        "bare_except"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "Bare except swallows unexpected runtime failures during parsing.",
+      "source_code": "def extract_ratio(line):\n    parts = line.split(\",\")\n    try:\n        return float(parts[0]) / float(parts[1])\n    except:\n        return 0.0"
+    },
+    {
+      "id": "ch_py_013",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_subcategories": [
+        "mutable_default"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "Set literal default argument accumulates values across calls.",
+      "source_code": "def track_unique(item, registry={\"seed\"}):\n    registry.add(item)\n    return len(registry)"
+    },
+    {
+      "id": "ch_py_014",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "matrix",
+      "constraints": "n <= 1000",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "nested_loop"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Double nested loop scanning distance matrix times out.",
+      "source_code": "def farthest_pair_sq(pts):\n    best = 0\n    for i in range(len(pts)):\n        for j in range(i + 1, len(pts)):\n            dx = pts[i][0] - pts[j][0]\n            dy = pts[i][1] - pts[j][1]\n            best = max(best, dx * dx + dy * dy)\n    return best"
+    },
+    {
+      "id": "ch_py_015",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "range_plus_one"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Index out of range due to len(scores) + 1 upper bound.",
+      "source_code": "def prefix_sum_bad(scores):\n    out = []\n    cur = 0\n    for k in range(len(scores) + 1):\n        cur += scores[k]\n        out.append(cur)\n    return out"
+    },
+    {
+      "id": "ch_py_016",
+      "language": "python",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "n <= 100",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_subcategories": [
+        "nested_list_aliasing"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "Grid created with [['.'] * w] * h mirrors edits across all rows.",
+      "source_code": "def draw_diagonal(h, w):\n    canvas = [['.'] * w] * h\n    for i in range(min(h, w)):\n        canvas[i][i] = '#'\n    return canvas"
+    },
+    {
+      "id": "ch_py_017",
+      "language": "python",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "matrix",
+      "constraints": "n,m <= 100",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR",
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "nested_list_aliasing",
+        "range_plus_one"
+      ],
+      "expected_lines": [
+        2,
+        3
+      ],
+      "expected_explanation": "Both aliased 2D matrix AND range(len(items) + 1) off-by-one.",
+      "source_code": "def fill_matrix(items):\n    m = [[0] * 3] * 3\n    for i in range(len(items) + 1):\n        m[0][0] += items[i]\n    return m"
+    },
+    {
+      "id": "ch_py_018",
+      "language": "python",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR",
+        "EDGE_CASES"
+      ],
+      "expected_subcategories": [
+        "mutable_default",
+        "bare_except"
+      ],
+      "expected_lines": [
+        1,
+        4
+      ],
+      "expected_explanation": "Mutable default list AND bare except clause in same function.",
+      "source_code": "def safe_append(val, store=[]):\n    try:\n        store.append(int(val))\n    except:\n        pass\n    return store"
+    },
+    {
+      "id": "ch_py_019",
+      "language": "python",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "n <= 40",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR",
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "mutable_default",
+        "unmemoized_recursion"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "Mutable default argument AND exponential unmemoized branching recursion.",
+      "source_code": "def bad_fib(n, log=[]):\n    log.append(n)\n    if n <= 1:\n        return n\n    return bad_fib(n - 1) + bad_fib(n - 2)"
+    },
+    {
+      "id": "ch_py_020",
+      "language": "python",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "COMPLEXITY",
+        "EDGE_CASES"
+      ],
+      "expected_subcategories": [
+        "nested_loop",
+        "bare_except"
+      ],
+      "expected_lines": [
+        3,
+        6
+      ],
+      "expected_explanation": "Quadratic nested loop under TLE AND bare except swallowing errors.",
+      "source_code": "def pair_div_count(arr):\n    ans = 0\n    for i in range(len(arr)):\n        for j in range(len(arr)):\n            try:\n                if arr[i] % arr[j] == 0:\n                    ans += 1\n            except:\n                pass\n    return ans"
+    },
+    {
+      "id": "ch_py_021",
+      "language": "python",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "n <= 100",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR",
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "mutable_default",
+        "range_plus_one"
+      ],
+      "expected_lines": [
+        1,
+        2
+      ],
+      "expected_explanation": "Mutable default list AND out-of-bounds range(len(seq) + 1).",
+      "source_code": "def copy_all(seq, dst=[]):\n    for i in range(len(seq) + 1):\n        dst.append(seq[i])\n    return dst"
+    },
+    {
+      "id": "ch_py_022",
+      "language": "python",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "sliding-window",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "wrong_window_update"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Doesn't advance left pointer past old index when duplicate precedes window start.",
+      "source_code": "def longest_unique(s):\n    seen = {}\n    left = 0\n    best = 0\n    for i, ch in enumerate(s):\n        if ch in seen:\n            left = seen[ch] + 1\n        seen[ch] = i\n        best = max(best, i - left + 1)\n    return best"
+    },
+    {
+      "id": "ch_py_023",
+      "language": "python",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "binary-search",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "wrong_bs_bound"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Uses hi = len(a) - 1 with while lo < hi, skipping the last element.",
+      "source_code": "def search_sorted(a, target):\n    lo, hi = 0, len(a) - 1\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if a[mid] == target:\n            return mid\n        if a[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return -1"
+    },
+    {
+      "id": "ch_py_024",
+      "language": "python",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "general",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "wrong_floor_div_negative"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Python // rounds toward -inf; differs from truncation toward zero for negatives.",
+      "source_code": "def trunc_div_pair(a, b):\n    return a // b"
+    },
+    {
+      "id": "ch_py_025",
+      "language": "python",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "greedy",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "wrong_sort_key"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Sorts strings lexicographically instead of concatenation order for largest number.",
+      "source_code": "def largest_number(nums):\n    parts = sorted(map(str, nums), reverse=True)\n    return \"\".join(parts)"
+    },
+    {
+      "id": "ch_py_026",
+      "language": "python",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "edge-cases",
+      "constraints": "n >= 0",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_subcategories": [
+        "empty_input"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Assumes non-empty list without guard.",
+      "source_code": "def median_sorted(nums):\n    return nums[len(nums) // 2]"
+    },
+    {
+      "id": "ch_py_027",
+      "language": "python",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "in_place_mutation_during_iter"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Removes elements while iterating forward, skipping adjacent matches.",
+      "source_code": "def drop_evens(nums):\n    for x in nums:\n        if x % 2 == 0:\n            nums.remove(x)\n    return nums"
+    },
+    {
+      "id": "ch_py_028",
+      "language": "python",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "wrong_base_case"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "House robber returns max(nums) instead of handling 1- or 2-element cases properly.",
+      "source_code": "def rob_linear(nums):\n    prev, cur = 0, 0\n    for x in nums:\n        prev, cur = cur, max(cur, prev + x)\n    return prev"
+    },
+    {
+      "id": "ch_py_029",
+      "language": "python",
+      "bucket": "constraint_dependent",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 100",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "O(n^2) passes comfortably under n <= 100.",
+      "source_code": "def has_pair_sum_small(nums, target):\n    for i in range(len(nums)):\n        for j in range(i + 1, len(nums)):\n            if nums[i] + nums[j] == target:\n                return True\n    return False"
+    },
+    {
+      "id": "ch_py_030",
+      "language": "python",
+      "bucket": "constraint_dependent",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "n <= 15",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Small n <= 15 makes plain recursion fast enough.",
+      "source_code": "def tiny_fib(n):\n    if n <= 1:\n        return n\n    return tiny_fib(n - 1) + tiny_fib(n - 2)"
+    },
+    {
+      "id": "ch_py_031",
+      "language": "python",
+      "bucket": "constraint_dependent",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "nested_loop"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "O(n^2) fails under n <= 10^5.",
+      "source_code": "def max_diff_naive(nums):\n    ans = 0\n    for i in range(len(nums)):\n        for j in range(i + 1, len(nums)):\n            ans = max(ans, abs(nums[i] - nums[j]))\n    return ans"
+    },
+    {
+      "id": "ch_py_032",
+      "language": "python",
+      "bucket": "insufficient_evidence",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "unknown",
+      "constraints": "unknown",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Insufficient evidence: clean function without spec.",
+      "source_code": "def normalize(x, scale):\n    return x * scale"
+    },
+    {
+      "id": "ch_py_033",
+      "language": "python",
+      "bucket": "ambiguous_fragment",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "unknown",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Fragment lacks context on whether n is 0-indexed or 1-indexed.",
+      "source_code": "total = sum(arr[1:n])"
+    },
+    {
+      "id": "ch_py_034",
+      "language": "python",
+      "bucket": "insufficient_evidence",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "hard",
+      "concept": "graphs",
+      "constraints": "unknown",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Clean BFS skeleton; WA could stem from graph construction or problem edge case.",
+      "source_code": "from collections import deque\ndef reachable(adj, start):\n    seen = {start}\n    q = deque([start])\n    while q:\n        u = q.popleft()\n        for v in adj.get(u, ()):\n            if v not in seen:\n                seen.add(v)\n                q.append(v)\n    return len(seen)"
+    },
+    {
+      "id": "ch_py_035",
+      "language": "python",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "graphs",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (graphs)",
+      "source_code": "import heapq\ndef dijkstra(n, adj, src):\n    dist = [float('inf')] * n\n    dist[src] = 0\n    pq = [(0, src)]\n    while pq:\n        d, u = heapq.heappop(pq)\n        if d > dist[u]:\n            continue\n        for v, w in adj[u]:\n            nd = d + w\n            if nd < dist[v]:\n                dist[v] = nd\n                heapq.heappush(pq, (nd, v))\n    return dist"
+    },
+    {
+      "id": "ch_py_036",
+      "language": "python",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "trees",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (trees)",
+      "source_code": "class UnionFind:\n    def __init__(self, n):\n        self.p = list(range(n))\n    def find(self, x):\n        while self.p[x] != x:\n            self.p[x] = self.p[self.p[x]]\n            x = self.p[x]\n        return x\n    def union(self, a, b):\n        ra, rb = self.find(a), self.find(b)\n        if ra != rb:\n            self.p[ra] = rb"
+    },
+    {
+      "id": "ch_py_037",
+      "language": "python",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (dp)",
+      "source_code": "from functools import lru_cache\ndef edit_distance(a, b):\n    @lru_cache(maxsize=None)\n    def dp(i, j):\n        if i == len(a): return len(b) - j\n        if j == len(b): return len(a) - i\n        if a[i] == b[j]: return dp(i + 1, j + 1)\n        return 1 + min(dp(i + 1, j), dp(i, j + 1), dp(i + 1, j + 1))\n    return dp(0, 0)"
+    },
+    {
+      "id": "ch_py_038",
+      "language": "python",
+      "bucket": "valid_unconventional",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_unconventional (math)",
+      "source_code": "def binomial_row(k):\n    row = [1]\n    for i in range(1, k + 1):\n        row.append(row[-1] * (k - i + 1) // i)\n    return row"
+    },
+    {
+      "id": "ch_py_039",
+      "language": "python",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (arrays)",
+      "source_code": "def subarray_sum_equals_k(nums, k):\n    counts = {0: 1}\n    prefix = 0\n    ans = 0\n    for x in nums:\n        prefix += x\n        ans += counts.get(prefix - k, 0)\n        counts[prefix] = counts.get(prefix, 0) + 1\n    return ans"
+    },
+    {
+      "id": "ch_py_040",
+      "language": "python",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (strings)",
+      "source_code": "def group_anagrams(words):\n    buckets = {}\n    for w in words:\n        key = tuple(sorted(w))\n        buckets.setdefault(key, []).append(w)\n    return list(buckets.values())"
+    },
+    {
+      "id": "ch_py_041",
+      "language": "python",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "stacks",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (stacks)",
+      "source_code": "def valid_parens(s):\n    pairs = {')': '(', ']': '[', '}': '{'}\n    st = []\n    for ch in s:\n        if ch in pairs:\n            if not st or st.pop() != pairs[ch]:\n                return False\n        else:\n            st.append(ch)\n    return not st"
+    },
+    {
+      "id": "ch_py_042",
+      "language": "python",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "matrix",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (matrix)",
+      "source_code": "def zero_grid(rows, cols):\n    return [[0 for _ in range(cols)] for _ in range(rows)]"
+    },
+    {
+      "id": "ch_py_043",
+      "language": "python",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (implementation)",
+      "source_code": "def push_log(entry, history=None):\n    if history is None:\n        history = []\n    history.append(entry)\n    return history"
+    },
+    {
+      "id": "ch_py_044",
+      "language": "python",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "parsing",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (parsing)",
+      "source_code": "def parse_ints(tokens):\n    out = []\n    for t in tokens:\n        try:\n            out.append(int(t))\n        except ValueError:\n            continue\n    return out"
+    },
+    {
+      "id": "ch_py_045",
+      "language": "python",
+      "bucket": "valid_unconventional",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_unconventional (strings)",
+      "source_code": "def char_hist(text):\n    freq = [0] * 26\n    for ch in text:\n        for idx in range(26):\n            if ord(ch) - 97 == idx:\n                freq[idx] += 1\n    return freq"
+    },
+    {
+      "id": "ch_py_046",
+      "language": "python",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "sliding-window",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (sliding-window)",
+      "source_code": "def max_window_sum(nums, k):\n    if k <= 0 or k > len(nums):\n        return 0\n    win = sum(nums[:k])\n    best = win\n    for i in range(k, len(nums)):\n        win += nums[i] - nums[i - k]\n        best = max(best, win)\n    return best"
+    },
+    {
+      "id": "ch_py_047",
+      "language": "python",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "binary-search",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (binary-search)",
+      "source_code": "def ship_within_days(weights, days):\n    lo, hi = max(weights), sum(weights)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        need, load = 1, 0\n        for w in weights:\n            if load + w > mid:\n                need += 1\n                load = 0\n            load += w\n        if need <= days:\n            hi = mid\n        else:\n            lo = mid + 1\n    return lo"
+    },
+    {
+      "id": "ch_py_048",
+      "language": "python",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "intervals",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (intervals)",
+      "source_code": "def non_overlapping_count(intervals):\n    intervals = sorted(intervals, key=lambda x: x[1])\n    end = float('-inf')\n    kept = 0\n    for s, e in intervals:\n        if s >= end:\n            kept += 1\n            end = e\n    return kept"
+    },
+    {
+      "id": "ch_py_049",
+      "language": "python",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (dp)",
+      "source_code": "def lis_length(nums):\n    import bisect\n    tails = []\n    for x in nums:\n        pos = bisect.bisect_left(tails, x)\n        if pos == len(tails):\n            tails.append(x)\n        else:\n            tails[pos] = x\n    return len(tails)"
+    },
+    {
+      "id": "ch_py_050",
+      "language": "python",
+      "bucket": "correct_but_inefficient",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 80",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid correct_but_inefficient (arrays)",
+      "source_code": "def count_eq_small(nums):\n    res = 0\n    for i in range(len(nums)):\n        for j in range(i + 1, len(nums)):\n            if nums[i] == nums[j]:\n                res += 1\n    return res"
+    },
+    {
+      "id": "ch_java_001",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "off_by_one"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "Loop condition i <= temps.length throws ArrayIndexOutOfBoundsException.",
+      "source_code": "class DailyTemps {\n    int peak(int[] temps) {\n        int best = Integer.MIN_VALUE;\n        for (int i = 0; i <= temps.length; i++) {\n            best = Math.max(best, temps[i]);\n        }\n        return best;\n    }\n}"
+    },
+    {
+      "id": "ch_java_002",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "off_by_one"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "Loop condition idx <= items.size() throws IndexOutOfBoundsException.",
+      "source_code": "import java.util.List;\nclass SumItems {\n    int total(List<Integer> items) {\n        int sum = 0;\n        for (int idx = 0; idx <= items.size(); idx++) {\n            sum += items.get(idx);\n        }\n        return sum;\n    }\n}"
+    },
+    {
+      "id": "ch_java_003",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_subcategories": [
+        "int_mul_overflow"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "int multiplication rows * cols overflows before widening to long.",
+      "source_code": "class GridCells {\n    long totalCells(int rows, int cols) {\n        long count = rows * cols;\n        return count;\n    }\n}"
+    },
+    {
+      "id": "ch_java_004",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "x <= 10^5",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_subcategories": [
+        "int_mul_overflow"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "int * int overflows before being added into long area.",
+      "source_code": "class BoxVolume {\n    long faceArea(int width, int height) {\n        int extra = 1;\n        long area = width * height;\n        return area + extra;\n    }\n}"
+    },
+    {
+      "id": "ch_java_005",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "general",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "string_ref_equality"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Compares String reference with == \"ADMIN\" instead of .equals().",
+      "source_code": "class AuthCheck {\n    boolean isAdmin(String role) {\n        if (role == \"ADMIN\") {\n            return true;\n        }\n        return false;\n    }\n}"
+    },
+    {
+      "id": "ch_java_006",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "general",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "string_ref_equality"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Uses != against String literal instead of !.equals().",
+      "source_code": "class TokenCheck {\n    boolean nonEmptyWord(String token) {\n        return token != \"STOP\";\n    }\n}"
+    },
+    {
+      "id": "ch_java_007",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_subcategories": [
+        "string_concat_in_loop"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "String += inside loop creates O(n^2) copies; use StringBuilder.",
+      "source_code": "class CsvJoiner {\n    String joinWords(String[] words) {\n        String out = \"\";\n        for (int i = 0; i < words.length; i++) {\n            out += words[i];\n        }\n        return out;\n    }\n}"
+    },
+    {
+      "id": "ch_java_008",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_subcategories": [
+        "string_concat_in_loop"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "Repeated += on String inside for loop causes quadratic allocations.",
+      "source_code": "class Banner {\n    String repeatDash(int n) {\n        String line = \"\";\n        for (int k = 0; k < n; k++) {\n            line += \"-\";\n        }\n        return line;\n    }\n}"
+    },
+    {
+      "id": "ch_java_009",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "nested_loop"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "O(n^2) duplicate detection times out on large arrays.",
+      "source_code": "class DuplicateFinder {\n    boolean hasDup(int[] data) {\n        for (int i = 0; i < data.length; i++) {\n            for (int j = i + 1; j < data.length; j++) {\n                if (data[i] == data[j]) return true;\n            }\n        }\n        return false;\n    }\n}"
+    },
+    {
+      "id": "ch_java_010",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "easy",
+      "concept": "io",
+      "constraints": "n <= 2*10^5",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "slow_scanner_io"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "java.util.Scanner is slow for competitive programming input under TLE.",
+      "source_code": "import java.util.Scanner;\nclass FastInputNeeded {\n    void solve() {\n        Scanner reader = new Scanner(System.in);\n        int n = reader.nextInt();\n        System.out.println(n);\n    }\n}"
+    },
+    {
+      "id": "ch_java_011",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_subcategories": [
+        "int_mul_overflow"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "int operands multiplied before assignment to long result.",
+      "source_code": "class CombHelper {\n    long pairProduct(int left, int right) {\n        long prod = left * right;\n        return prod;\n    }\n}"
+    },
+    {
+      "id": "ch_java_012",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "RE",
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "off_by_one"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "Reverse/forward bound i <= scores.length exceeds valid index scores.length - 1.",
+      "source_code": "class ScoreCounter {\n    int countPos(int[] scores) {\n        int c = 0;\n        for (int i = 0; i <= scores.length; i++) {\n            if (scores[i] > 0) c++;\n        }\n        return c;\n    }\n}"
+    },
+    {
+      "id": "ch_java_013",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "general",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "string_ref_equality"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Compares command String with \"QUIT\" using ==.",
+      "source_code": "class CliParser {\n    boolean shouldExit(String cmd) {\n        if (\"QUIT\" == cmd) return true;\n        return false;\n    }\n}"
+    },
+    {
+      "id": "ch_java_014",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_subcategories": [
+        "string_concat_in_loop"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "Concatenates digits onto String inside loop instead of StringBuilder.",
+      "source_code": "class DigitStr {\n    String build(int[] digits) {\n        String s = \"\";\n        for (int i = 0; i < digits.length; i++) {\n            s += digits[i];\n        }\n        return s;\n    }\n}"
+    },
+    {
+      "id": "ch_java_015",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "nested_loop"
+      ],
+      "expected_lines": [
+        5
+      ],
+      "expected_explanation": "Nested array traversal counts pairs in O(n^2) under TLE.",
+      "source_code": "class PairCount {\n    int countLess(int[] a, int limit) {\n        int ans = 0;\n        for (int i = 0; i < a.length; i++) {\n            for (int j = i + 1; j < a.length; j++) {\n                if (a[i] + a[j] < limit) ans++;\n            }\n        }\n        return ans;\n    }\n}"
+    },
+    {
+      "id": "ch_java_016",
+      "language": "java",
+      "bucket": "bug_complete_solution",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "n <= 10^9",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_subcategories": [
+        "int_mul_overflow"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Square n * n computed as 32-bit int overflows before widening to long.",
+      "source_code": "class SquareSum {\n    long sq(int side) {\n        long res = side * side;\n        return res;\n    }\n}"
+    },
+    {
+      "id": "ch_java_017",
+      "language": "java",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS",
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_subcategories": [
+        "off_by_one",
+        "string_concat_in_loop"
+      ],
+      "expected_lines": [
+        4,
+        5
+      ],
+      "expected_explanation": "Both i <= words.length AND String += inside the loop.",
+      "source_code": "class BadJoin {\n    String join(String[] words) {\n        String res = \"\";\n        for (int i = 0; i <= words.length; i++) {\n            res += words[i];\n        }\n        return res;\n    }\n}"
+    },
+    {
+      "id": "ch_java_018",
+      "language": "java",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "general",
+      "expected_categories": [
+        "INTEGER_OVERFLOW",
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "int_mul_overflow",
+        "string_ref_equality"
+      ],
+      "expected_lines": [
+        3,
+        4
+      ],
+      "expected_explanation": "32-bit int overflow AND String == comparison in same method.",
+      "source_code": "class OrderRule {\n    long price(int qty, int unit, String tier) {\n        long total = qty * unit;\n        if (tier == \"VIP\") return total / 2;\n        return total;\n    }\n}"
+    },
+    {
+      "id": "ch_java_019",
+      "language": "java",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "io",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "COMPLEXITY",
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_subcategories": [
+        "slow_scanner_io",
+        "string_concat_in_loop"
+      ],
+      "expected_lines": [
+        4,
+        7
+      ],
+      "expected_explanation": "Scanner I/O AND String concatenation inside loop.",
+      "source_code": "import java.util.Scanner;\nclass EchoAll {\n    String readAll(int n) {\n        Scanner sc = new Scanner(System.in);\n        String out = \"\";\n        for (int i = 0; i < n; i++) {\n            out += sc.next();\n        }\n        return out;\n    }\n}"
+    },
+    {
+      "id": "ch_java_020",
+      "language": "java",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "COMPLEXITY",
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_subcategories": [
+        "nested_loop",
+        "off_by_one"
+      ],
+      "expected_lines": [
+        4,
+        5
+      ],
+      "expected_explanation": "Nested O(n^2) loop AND <= a.length out-of-bounds.",
+      "source_code": "class BadPairs {\n    int count(int[] a) {\n        int c = 0;\n        for (int i = 0; i <= a.length; i++) {\n            for (int j = 0; j < a.length; j++) {\n                if (a[i] == a[j]) c++;\n            }\n        }\n        return c;\n    }\n}"
+    },
+    {
+      "id": "ch_java_021",
+      "language": "java",
+      "bucket": "multi_mistake",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS",
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "off_by_one",
+        "string_ref_equality"
+      ],
+      "expected_lines": [
+        4,
+        5
+      ],
+      "expected_explanation": "Array bound <= tags.length AND String == literal check.",
+      "source_code": "class TagCount {\n    int hits(String[] tags) {\n        int h = 0;\n        for (int i = 0; i <= tags.length; i++) {\n            if (tags[i] == \"ok\") h++;\n        }\n        return h;\n    }\n}"
+    },
+    {
+      "id": "ch_java_022",
+      "language": "java",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "wrong_max_init"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Initializes max to 0, returning wrong answer when all elements are negative.",
+      "source_code": "class MaxNegBug {\n    int maxVal(int[] a) {\n        int best = 0;\n        for (int x : a) if (x > best) best = x;\n        return best;\n    }\n}"
+    },
+    {
+      "id": "ch_java_023",
+      "language": "java",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "general",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "null_dereference_risk"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Calls s.equals without checking s != null first when null is valid input.",
+      "source_code": "class SafeEqBug {\n    boolean match(String s) {\n        return s.equals(\"ready\");\n    }\n}"
+    },
+    {
+      "id": "ch_java_024",
+      "language": "java",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "binary-search",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "bs_mid_overflow_old"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Computes (l + r) / 2 which overflows for very large indices.",
+      "source_code": "class MidOverflow {\n    int search(int[] a, int target) {\n        int l = 0, r = a.length - 1;\n        while (l <= r) {\n            int mid = (l + r) / 2;\n            if (a[mid] == target) return mid;\n            if (a[mid] < target) l = mid + 1;\n            else r = mid - 1;\n        }\n        return -1;\n    }\n}"
+    },
+    {
+      "id": "ch_java_025",
+      "language": "java",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "general",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "integer_division_loss"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Integer division a / b truncates before returning double.",
+      "source_code": "class AvgBug {\n    double average(int sum, int n) {\n        return sum / n;\n    }\n}"
+    },
+    {
+      "id": "ch_java_026",
+      "language": "java",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "collections",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "boxed_integer_eq"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Compares two Integer wrapper objects with == (fails outside -128..127 cache).",
+      "source_code": "class BoxedEq {\n    boolean sameValue(Integer a, Integer b) {\n        return a == b;\n    }\n}"
+    },
+    {
+      "id": "ch_java_027",
+      "language": "java",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_subcategories": [
+        "empty_input"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Accesses a[0] without checking empty array.",
+      "source_code": "class FirstElem {\n    int head(int[] a) {\n        return a[0];\n    }\n}"
+    },
+    {
+      "id": "ch_java_028",
+      "language": "java",
+      "bucket": "incorrect_but_efficient",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "n <= 10^4",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_subcategories": [
+        "wrong_initial_dp"
+      ],
+      "expected_lines": [],
+      "expected_explanation": "Coin change DP initializes unreachable entries to Integer.MAX_VALUE and adds 1, causing wraparound.",
+      "source_code": "import java.util.Arrays;\nclass CoinChangeBug {\n    int minCoins(int[] coins, int amount) {\n        int[] dp = new int[amount + 1];\n        Arrays.fill(dp, Integer.MAX_VALUE);\n        dp[0] = 0;\n        for (int a = 1; a <= amount; a++) {\n            for (int c : coins) if (c <= a) dp[a] = Math.min(dp[a], dp[a - c] + 1);\n        }\n        return dp[amount] == Integer.MAX_VALUE ? -1 : dp[amount];\n    }\n}"
+    },
+    {
+      "id": "ch_java_029",
+      "language": "java",
+      "bucket": "constraint_dependent",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 50",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Nested loop is acceptable when n <= 50.",
+      "source_code": "class SmallPairs {\n    int count(int[] a, int t) {\n        int c = 0;\n        for (int i = 0; i < a.length; i++) {\n            for (int j = i + 1; j < a.length; j++) if (a[i] + a[j] == t) c++;\n        }\n        return c;\n    }\n}"
+    },
+    {
+      "id": "ch_java_030",
+      "language": "java",
+      "bucket": "constraint_dependent",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "n <= 20",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "String += on tiny fixed n <= 20 passes with AC.",
+      "source_code": "class TinyConcat {\n    String repeat(int n) {\n        String s = \"\";\n        for (int i = 0; i < n; i++) s += \"x\";\n        return s;\n    }\n}"
+    },
+    {
+      "id": "ch_java_031",
+      "language": "java",
+      "bucket": "constraint_dependent",
+      "is_correct": false,
+      "expect_abstain": false,
+      "verdict": "TLE",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 2*10^5",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_subcategories": [
+        "nested_loop"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "O(n^2) times out for n <= 2*10^5.",
+      "source_code": "class BigPairs {\n    int count(int[] a, int t) {\n        int c = 0;\n        for (int i = 0; i < a.length; i++) {\n            for (int j = i + 1; j < a.length; j++) if (a[i] + a[j] == t) c++;\n        }\n        return c;\n    }\n}"
+    },
+    {
+      "id": "ch_java_032",
+      "language": "java",
+      "bucket": "ambiguous_fragment",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "unknown",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Untyped fragment missing parameter types; abstain honestly.",
+      "source_code": "long product = left * right;"
+    },
+    {
+      "id": "ch_java_033",
+      "language": "java",
+      "bucket": "insufficient_evidence",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "medium",
+      "concept": "unknown",
+      "constraints": "unknown",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Clean method without spec; cannot deduce WA root cause.",
+      "source_code": "class MathHelper {\n    long combine(long a, long b) {\n        return a + b;\n    }\n}"
+    },
+    {
+      "id": "ch_java_034",
+      "language": "java",
+      "bucket": "insufficient_evidence",
+      "is_correct": false,
+      "expect_abstain": true,
+      "verdict": "WA",
+      "difficulty": "hard",
+      "concept": "graphs",
+      "constraints": "unknown",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Clean DFS component counter; WA may be disconnected graph spec.",
+      "source_code": "import java.util.List;\nclass Component {\n    void dfs(int u, List<List<Integer>> g, boolean[] vis) {\n        vis[u] = true;\n        for (int v : g.get(u)) if (!vis[v]) dfs(v, g, vis);\n    }\n}"
+    },
+    {
+      "id": "ch_java_035",
+      "language": "java",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (arrays)",
+      "source_code": "import java.util.HashMap;\nimport java.util.Map;\nclass TwoSumFast {\n    int[] solve(int[] nums, int target) {\n        Map<Integer, Integer> seen = new HashMap<>();\n        for (int i = 0; i < nums.length; i++) {\n            int need = target - nums[i];\n            if (seen.containsKey(need)) return new int[]{seen.get(need), i};\n            seen.put(nums[i], i);\n        }\n        return new int[0];\n    }\n}"
+    },
+    {
+      "id": "ch_java_036",
+      "language": "java",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (strings)",
+      "source_code": "class SafeBuilder {\n    String buildCsv(String[] cols) {\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < cols.length; i++) {\n            if (i > 0) sb.append(',');\n            sb.append(cols[i]);\n        }\n        return sb.toString();\n    }\n}"
+    },
+    {
+      "id": "ch_java_037",
+      "language": "java",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (math)",
+      "source_code": "class SafeWideMul {\n    long area(int width, int height) {\n        return (long) width * height;\n    }\n}"
+    },
+    {
+      "id": "ch_java_038",
+      "language": "java",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (math)",
+      "source_code": "class SafeLongParams {\n    long volume(long a, long b, long c) {\n        return a * b * c;\n    }\n}"
+    },
+    {
+      "id": "ch_java_039",
+      "language": "java",
+      "bucket": "valid_unconventional",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_unconventional (strings)",
+      "source_code": "class CommentedTrap {\n    boolean check(String status, int code) {\n        // if (status == \"OK\") avoid ref equality\n        return \"OK\".equals(status) && code == 200;\n    }\n}"
+    },
+    {
+      "id": "ch_java_040",
+      "language": "java",
+      "bucket": "valid_unconventional",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_unconventional (strings)",
+      "source_code": "class CharCompare {\n    boolean isVowel(char c) {\n        return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u';\n    }\n}"
+    },
+    {
+      "id": "ch_java_041",
+      "language": "java",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "binary-search",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (binary-search)",
+      "source_code": "class CleanBinarySearch {\n    int find(int[] nums, int target) {\n        int lo = 0, hi = nums.length - 1;\n        while (lo <= hi) {\n            int mid = lo + (hi - lo) / 2;\n            if (nums[mid] == target) return mid;\n            if (nums[mid] < target) lo = mid + 1;\n            else hi = mid - 1;\n        }\n        return -1;\n    }\n}"
+    },
+    {
+      "id": "ch_java_042",
+      "language": "java",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "sliding-window",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (sliding-window)",
+      "source_code": "class MaxSumK {\n    int solve(int[] a, int k) {\n        int sum = 0;\n        for (int i = 0; i < k; i++) sum += a[i];\n        int best = sum;\n        for (int i = k; i < a.length; i++) {\n            sum += a[i] - a[i - k];\n            best = Math.max(best, sum);\n        }\n        return best;\n    }\n}"
+    },
+    {
+      "id": "ch_java_043",
+      "language": "java",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (dp)",
+      "source_code": "class ClimbStairs {\n    int count(int n) {\n        if (n <= 2) return n;\n        int a = 1, b = 2;\n        for (int i = 3; i <= n; i++) {\n            int next = a + b;\n            a = b; b = next;\n        }\n        return b;\n    }\n}"
+    },
+    {
+      "id": "ch_java_044",
+      "language": "java",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "stacks",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (stacks)",
+      "source_code": "import java.util.ArrayDeque;\nimport java.util.Deque;\nclass Brackets {\n    boolean ok(String s) {\n        Deque<Character> st = new ArrayDeque<>();\n        for (int i = 0; i < s.length(); i++) {\n            char c = s.charAt(i);\n            if (c == '(') st.push(c);\n            else if (c == ')') {\n                if (st.isEmpty()) return false;\n                st.pop();\n            }\n        }\n        return st.isEmpty();\n    }\n}"
+    },
+    {
+      "id": "ch_java_045",
+      "language": "java",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "io",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (io)",
+      "source_code": "import java.io.BufferedReader;\nimport java.io.IOException;\nimport java.io.InputStreamReader;\nclass FastIo {\n    String readFirst() throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        return br.readLine();\n    }\n}"
+    },
+    {
+      "id": "ch_java_046",
+      "language": "java",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (arrays)",
+      "source_code": "class DutchFlag {\n    void sortColors(int[] a) {\n        int lo = 0, mid = 0, hi = a.length - 1;\n        while (mid <= hi) {\n            if (a[mid] == 0) { int t = a[lo]; a[lo++] = a[mid]; a[mid++] = t; }\n            else if (a[mid] == 2) { int t = a[mid]; a[mid] = a[hi]; a[hi--] = t; }\n            else mid++;\n        }\n    }\n}"
+    },
+    {
+      "id": "ch_java_047",
+      "language": "java",
+      "bucket": "valid_unconventional",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_unconventional (arrays)",
+      "source_code": "class PrefixRange {\n    int sum(int[] a) {\n        int s = 0;\n        for (int i = 0; i <= a.length - 1; i++) s += a[i];\n        return s;\n    }\n}"
+    },
+    {
+      "id": "ch_java_048",
+      "language": "java",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (math)",
+      "source_code": "class GcdIter {\n    int gcd(int a, int b) {\n        while (b != 0) {\n            int t = a % b; a = b; b = t;\n        }\n        return a;\n    }\n}"
+    },
+    {
+      "id": "ch_java_049",
+      "language": "java",
+      "bucket": "valid_complete",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "trees",
+      "constraints": "standard",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid valid_complete (trees)",
+      "source_code": "class TreeNode {\n    int val; TreeNode left, right;\n    int depth(TreeNode root) {\n        if (root == null) return 0;\n        return 1 + Math.max(depth(root.left), depth(root.right));\n    }\n}"
+    },
+    {
+      "id": "ch_java_050",
+      "language": "java",
+      "bucket": "correct_but_inefficient",
+      "is_correct": true,
+      "expect_abstain": false,
+      "verdict": "AC",
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 40",
+      "expected_categories": [],
+      "expected_subcategories": [],
+      "expected_lines": [],
+      "expected_explanation": "Valid correct_but_inefficient (arrays)",
+      "source_code": "class SmallBrute {\n    boolean eqExists(int[] a) {\n        for (int i = 0; i < a.length; i++) {\n            for (int j = i + 1; j < a.length; j++) if (a[i] == a[j]) return true;\n        }\n        return false;\n    }\n}"
+    }
+  ]
+}
