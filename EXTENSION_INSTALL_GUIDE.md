@@ -1,9 +1,9 @@
 # Foresight Sync — Chrome Extension Installation Guide
 
-Install **Foresight Sync** in under 2 minutes to automatically capture your LeetCode submissions and analyze recurring programming mistakes on **[Foresight](https://foresight-nu-tawny.vercel.app)**.
+Install **Foresight Sync (v0.3.0)** in under 2 minutes to automatically capture your **LeetCode** and **Codeforces** source code & submissions and analyze recurring programming mistakes on **[Foresight](https://foresight-nu-tawny.vercel.app)**.
 
 > **Works on:** Google Chrome, Microsoft Edge, Brave, Arc, and other Chromium-based browsers (Manifest V3).  
-> **Privacy:** Only captures submissions on LeetCode when you are signed in and capture is active. Never collects unrelated browsing history, passwords, or LeetCode session cookies.
+> **Privacy:** Only captures submissions on LeetCode and Codeforces when you are signed in and capture is active. Never collects unrelated browsing history, passwords, or third-party session cookies.
 
 ---
 
@@ -49,8 +49,11 @@ Download the latest packaged build (**v0.2.0**, ~41 KB) using either direct link
    https://foresight-8st1.onrender.com
    ```
 4. Sign in with your Foresight username/email and password.
-5. Open any problem on **[leetcode.com/problems](https://leetcode.com/problemset/)** and click **Submit** (*Run Code* is ignored automatically).
-6. Within seconds, your submission appears under **Submissions** on [Foresight](https://foresight-nu-tawny.vercel.app/submissions).
+5. **LeetCode:** Open any problem on **[leetcode.com/problems](https://leetcode.com/problemset/)** and click **Submit** (*Run Code* is ignored automatically).
+6. **Codeforces (full source code!):**
+   - **New submissions:** Submit directly on any Codeforces **Submit** or **Problem** page — the extension saves your source code before reload and syncs it automatically once judging finishes on the status page.
+   - **Past submissions:** Open any of your own submission pages (`codeforces.com/contest/<id>/submission/<subId>` or `.../problemset/submission/<id>/<subId>`) and click **`Sync code to Foresight ↗`** right above the code block. It attaches source code straight onto existing metadata-only rows with **no duplicates**!
+7. Within seconds, your submission and AST mistake analysis appear under **Submissions** on [Foresight](https://foresight-nu-tawny.vercel.app/submissions).
 
 ---
 

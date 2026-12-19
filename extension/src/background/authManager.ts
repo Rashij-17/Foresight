@@ -147,6 +147,7 @@ export async function loginToForesight(input: {
     lastSyncedProblem: null,
     lastError: null,
     contestLockoutActive: false,
+    cfPendingSubmit: null,
     isProcessing: false,
     processingStartedAt: 0,
   });
@@ -251,6 +252,7 @@ async function clearAuthSession(previousOwnerKey: string | null): Promise<void> 
     lastSyncedProblem: null,
     lastError: null,
     contestLockoutActive: false,
+    cfPendingSubmit: null,
     isProcessing: false,
     processingStartedAt: 0,
   });

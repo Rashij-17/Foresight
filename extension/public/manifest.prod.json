@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Foresight Sync",
-  "version": "0.2.3",
-  "description": "Opt-in, privacy-conscious coding submission capture companion for Foresight (LeetCode).",
+  "version": "0.3.0",
+  "description": "Opt-in, privacy-conscious coding submission capture companion for Foresight (LeetCode & Codeforces).",
   "permissions": ["storage", "alarms"],
   "host_permissions": [
     "https://foresight-8st1.onrender.com/*",
     "https://leetcode.com/*",
-    "https://www.leetcode.com/*"
+    "https://www.leetcode.com/*",
+    "https://codeforces.com/*",
+    "https://www.codeforces.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*"
@@ -29,7 +31,20 @@
     {
       "matches": [
         "https://leetcode.com/*",
-        "https://www.leetcode.com/*"
+        "https://www.leetcode.com/*",
+        "https://codeforces.com/contest/*/submission/*",
+        "https://codeforces.com/gym/*/submission/*",
+        "https://codeforces.com/problemset/submission/*/*",
+        "https://codeforces.com/contest/*/submit*",
+        "https://codeforces.com/gym/*/submit*",
+        "https://codeforces.com/problemset/submit*",
+        "https://codeforces.com/contest/*/problem/*",
+        "https://codeforces.com/gym/*/problem/*",
+        "https://codeforces.com/problemset/problem/*/*",
+        "https://codeforces.com/contest/*/my*",
+        "https://codeforces.com/contest/*/status*",
+        "https://codeforces.com/gym/*/my*",
+        "https://codeforces.com/problemset/status*"
       ],
       "js": ["content.js"],
       "run_at": "document_idle"

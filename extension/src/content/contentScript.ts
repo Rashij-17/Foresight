@@ -1,8 +1,24 @@
 import type { PlatformSyncAdapter } from "../adapters/base";
+import {
+  CodeforcesAdapter,
+  isCodeforcesStatusPage,
+  isCodeforcesSubmissionPage,
+  isCodeforcesSubmitPage,
+} from "../adapters/codeforcesAdapter";
 import { resolveAdapter } from "../adapters/registry";
 import { normalizeCapturePayload } from "../core/normalizer";
+import type { CodeSnapshot } from "../core/types";
 import { captureCodeSnapshot } from "./snapshotManager";
 import { waitForVerdict } from "./verdictObserver";
+
+const CF_PENDING_KEY = "cfPendingSubmit";
+const CF_PENDING_TTL_MS = 10 * 60 * 1000;
+
+interface CfPendingSubmit {
+  ownerKey: string;
+  snapshot: CodeSnapshot;
+  savedAt: number;
+}
 
 let toastTimerId: ReturnType<typeof setTimeout> | null = null;
 
@@ -177,9 +193,207 @@ class ContentLifecycleManager {
       .sendMessage({ type: "SET_CONTEST_LOCKOUT", active: isContestRoute })
       .catch(() => {});
 
+    // Codeforces-specific lifecycle:
+    //  - Submit / problem pages save snapshot to storage before CF POST-reloads.
+    //  - Status pages complete pending submit once judging finishes.
+    //  - Submission view pages show a clean one-click "Sync code to Foresight" button.
+    if (adapter instanceof CodeforcesAdapter) {
+      if (isCodeforcesSubmissionPage(url)) {
+        this.mountCodeforcesSyncButton(adapter, url);
+        return;
+      }
+      if (isCodeforcesStatusPage(url)) {
+        this.watchCodeforcesPendingSubmit(adapter);
+        return;
+      }
+      if (isCodeforcesSubmitPage(url)) {
+        this.detachListeners = adapter.attachSubmitListener(document, () => {
+          this.handleCodeforcesFormSubmit(adapter);
+        });
+        return;
+      }
+    }
+
     this.detachListeners = adapter.attachSubmitListener(document, () => {
       this.handleSubmit(adapter);
     });
+  }
+
+  private handleCodeforcesFormSubmit(adapter: CodeforcesAdapter): void {
+    // Capture synchronously before Codeforces submits the POST form and reloads the page.
+    let snapshot: CodeSnapshot | null = null;
+    try {
+      snapshot = captureCodeSnapshot(adapter, document);
+    } catch (err) {
+      showCaptureToast(
+        err instanceof Error ? err.message : "Could not capture Codeforces source.",
+        "error"
+      );
+      return;
+    }
+    if (!snapshot) return;
+
+    const savedSnapshot = snapshot;
+    showCaptureToast(`Capturing ${savedSnapshot.problem.title}...`, "warning");
+    void (async () => {
+      try {
+        const status = await chrome.runtime.sendMessage({ type: "GET_SYNC_STATUS" });
+        if (!status?.authenticated || !status?.syncEnabled || status?.paused) return;
+        const ownerKey = status.username ? String(status.username).toLowerCase() : "active";
+        const pending: CfPendingSubmit = {
+          ownerKey,
+          snapshot: savedSnapshot,
+          savedAt: Date.now(),
+        };
+        await chrome.storage.local.set({ [CF_PENDING_KEY]: pending });
+      } catch {
+        // Non-blocking: CF form submission continues uninterrupted
+      }
+    })();
+  }
+
+  private watchCodeforcesPendingSubmit(adapter: CodeforcesAdapter): void {
+    this.abortPendingSubmission();
+    const controller = new AbortController();
+    this.pendingAbort = controller;
+
+    void (async () => {
+      let pollId: ReturnType<typeof setInterval> | null = null;
+      let timeoutId: ReturnType<typeof setTimeout> | null = null;
+      try {
+        const stored = await chrome.storage.local.get([CF_PENDING_KEY]);
+        const pending = stored?.[CF_PENDING_KEY] as CfPendingSubmit | undefined;
+        if (!pending || Date.now() - pending.savedAt > CF_PENDING_TTL_MS) {
+          if (pending) await chrome.storage.local.remove([CF_PENDING_KEY]);
+          return;
+        }
+        const status = await chrome.runtime.sendMessage({ type: "GET_SYNC_STATUS" });
+        if (!status?.authenticated || !status?.syncEnabled || status?.paused) return;
+        const currentOwner = status.username ? String(status.username).toLowerCase() : "active";
+        if (pending.ownerKey !== currentOwner) {
+          await chrome.storage.local.remove([CF_PENDING_KEY]);
+          return;
+        }
+
+        const expectedId = pending.snapshot.problem.external_id;
+        showCaptureToast(`Waiting for verdict on ${pending.snapshot.problem.title}...`, "warning");
+
+        const finishPending = async () => {
+          if (controller.signal.aborted) return false;
+          const match = adapter.extractLatestStatusRow(document, expectedId);
+          if (!match) return false;
+          await chrome.storage.local.remove([CF_PENDING_KEY]);
+          const enrichedSnapshot: CodeSnapshot = {
+            ...pending.snapshot,
+            problem: {
+              ...pending.snapshot.problem,
+              external_id: pending.snapshot.problem.external_id || match.problemId,
+              title: pending.snapshot.problem.title || match.title,
+            },
+          };
+          const payload = normalizeCapturePayload(enrichedSnapshot, match.verdict);
+          const res = await chrome.runtime.sendMessage({ type: "ENQUEUE_CAPTURE", payload });
+          if (res?.ok && res.synced > 0) {
+            showCaptureToast(`Synced ${payload.title} · ${payload.verdict}`, "success");
+          } else if (res?.ok && res.remaining > 0) {
+            showCaptureToast(`Queued ${payload.title} · ${payload.verdict}`, "warning");
+          } else {
+            showCaptureToast(res?.error || res?.status?.lastError || "Sync failed.", "error");
+          }
+          return true;
+        };
+
+        if (await finishPending()) return;
+        await new Promise<void>((resolve) => {
+          const cleanup = () => {
+            if (pollId !== null) clearInterval(pollId);
+            if (timeoutId !== null) clearTimeout(timeoutId);
+            controller.signal.removeEventListener("abort", cleanup);
+            resolve();
+          };
+          controller.signal.addEventListener("abort", cleanup, { once: true });
+          pollId = setInterval(() => {
+            void finishPending().then((done) => {
+              if (done) cleanup();
+            });
+          }, 1500);
+          timeoutId = setTimeout(cleanup, 90_000);
+        });
+      } catch {
+        // Silent failure on status page poll; user can still click Sync on /submission/<id>
+      } finally {
+        if (pollId !== null) clearInterval(pollId);
+        if (timeoutId !== null) clearTimeout(timeoutId);
+        if (this.pendingAbort === controller) this.pendingAbort = null;
+      }
+    })();
+  }
+
+  private mountCodeforcesSyncButton(adapter: CodeforcesAdapter, url: string): void {
+    const existing = document.getElementById("foresight-cf-sync-btn");
+    existing?.remove();
+    const sourcePre = document.getElementById("program-source-text");
+    if (!sourcePre) return;
+
+    const btn = document.createElement("button");
+    btn.id = "foresight-cf-sync-btn";
+    btn.type = "button";
+    btn.textContent = "Sync code to Foresight ↗";
+    btn.style.cssText = [
+      "margin: 6px 0 8px",
+      "padding: 6px 14px",
+      "border-radius: 999px",
+      "border: 1px solid rgba(255, 195, 160, 0.45)",
+      "background: #151514",
+      "color: #F6EEE2",
+      "font: 500 12px/1.2 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+      "cursor: pointer",
+    ].join(";");
+
+    const onClick = () => {
+      btn.disabled = true;
+      btn.textContent = "Syncing...";
+      void (async () => {
+        try {
+          const status = await chrome.runtime.sendMessage({ type: "GET_SYNC_STATUS" });
+          if (!status?.authenticated) {
+            showCaptureToast("Open extension popup to sign in first.", "warning");
+            btn.textContent = "Sync code to Foresight ↗";
+            return;
+          }
+          const extracted = adapter.extractSubmissionPageCapture(document, url);
+          if (!extracted) {
+            showCaptureToast("No finished verdict or source code found on this page.", "warning");
+            btn.textContent = "Sync code to Foresight ↗";
+            return;
+          }
+          const payload = normalizeCapturePayload(extracted.snapshot, extracted.verdict);
+          const res = await chrome.runtime.sendMessage({ type: "ENQUEUE_CAPTURE", payload });
+          if (res?.ok && res.synced > 0) {
+            showCaptureToast(`Synced ${payload.title} · ${payload.verdict}`, "success");
+            btn.textContent = "Synced to Foresight ✓";
+          } else if (res?.ok && res.remaining > 0) {
+            showCaptureToast(`Queued ${payload.title} · ${payload.verdict}`, "warning");
+            btn.textContent = "Queued (retry pending)";
+          } else {
+            showCaptureToast(res?.error || res?.status?.lastError || "Sync failed.", "error");
+            btn.textContent = "Sync code to Foresight ↗";
+          }
+        } catch (err) {
+          showCaptureToast(err instanceof Error ? err.message : "Sync failed.", "error");
+          btn.textContent = "Sync code to Foresight ↗";
+        } finally {
+          btn.disabled = false;
+        }
+      })();
+    };
+
+    btn.addEventListener("click", onClick);
+    sourcePre.parentElement?.insertBefore(btn, sourcePre);
+    this.detachListeners = () => {
+      btn.removeEventListener("click", onClick);
+      btn.remove();
+    };
   }
 
   private handleSubmit(adapter: PlatformSyncAdapter): void {

@@ -26,8 +26,8 @@ const CONFIGURED_APP_URL =
   import.meta.env.VITE_APP_URL || (IS_PROD ? "" : "http://localhost:5173");
 
 if (IS_PROD) {
-  if (pageSupportLabel) pageSupportLabel.textContent = "LeetCode sync active";
-  if (platformsSummary) platformsSummary.textContent = "LeetCode";
+  if (pageSupportLabel) pageSupportLabel.textContent = "LeetCode & Codeforces sync";
+  if (platformsSummary) platformsSummary.textContent = "LeetCode · Codeforces";
   apiBaseInput.placeholder = "https://your-api.onrender.com";
   if (apiBaseInput.value.startsWith("http://127.0.0.1") || apiBaseInput.value.startsWith("http://localhost")) {
     apiBaseInput.value = import.meta.env.VITE_API_BASE_URL || "";
