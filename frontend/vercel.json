@@ -4,11 +4,15 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/api/:path*",
-      "destination": "https://foresight-8st1.onrender.com/api/:path*"
+      "source": "/api/:path*/",
+      "destination": "https://foresight-8st1.onrender.com/api/:path*/"
     },
     {
-      "source": "/(.*)",
+      "source": "/api/:path*",
+      "destination": "https://foresight-8st1.onrender.com/api/:path*/"
+    },
+    {
+      "source": "/((?!api/|assets/|icons/|brand/|sw\\.js$|manifest\\.webmanifest$|offline\\.html$|favicon|apple-touch-icon|og-image).*)",
       "destination": "/index.html"
     }
   ],
