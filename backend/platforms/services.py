@@ -1,11 +1,13 @@
 """Platform synchronization orchestration services."""
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
+from django.db.models import Q
 
 from submissions.services import ingest_submission, recompute_attempt_sequences, upsert_problem
 
@@ -18,6 +20,10 @@ _SENSITIVE_QUERY_RE = re.compile(
     r"(apiKey|apiSig|api_key|api_secret|secret|token)=([^&\s]+)",
     re.IGNORECASE,
 )
+
+
+class SyncAlreadyInProgressError(PlatformAdapterError):
+    """Raised when a sync is already actively running for the given account."""
 
 
 def _sanitize_error_message(message: str, secrets: tuple[str, ...] = ()) -> str:
@@ -39,16 +45,45 @@ def sync_codeforces_account(
     """
     Sync user.info, user.rating, and user.status for a Codeforces PlatformAccount.
 
-    Only uses includeSources=true when explicitly requested AND the user has
-    stored encrypted API credentials with include_sources_consent=True.
+    Protected against duplicate concurrent syncs via an atomic DB lease lock,
+    recovers automatically from stale locks left by crashed workers, and bounds
+    request count and wall-clock time for free-tier hosting reliability.
     """
     if account.platform != "codeforces":
         raise PlatformAdapterError("Only Codeforces accounts support automated API sync.")
 
-    cf = adapter or CodeforcesAdapter()
-    account.sync_status = PlatformAccount.SyncStatus.SYNCING
-    account.last_error = ""
-    account.save(update_fields=["sync_status", "last_error", "updated_at"])
+    max_count = int(getattr(settings, "CF_MAX_SYNC_COUNT", 100))
+    safe_count = max(1, min(int(count), max_count))
+    stale_seconds = int(getattr(settings, "CF_SYNC_LOCK_STALE_SECONDS", 120))
+    now = datetime.now(tz=timezone.utc)
+    stale_cutoff = now - timedelta(seconds=stale_seconds)
+
+    # Atomic conditional lease claim prevents duplicate concurrent syncs.
+    claimed = (
+        PlatformAccount.objects.filter(pk=account.pk)
+        .filter(
+            ~Q(sync_status=PlatformAccount.SyncStatus.SYNCING)
+            | Q(updated_at__lt=stale_cutoff)
+        )
+        .update(
+            sync_status=PlatformAccount.SyncStatus.SYNCING,
+            last_error="",
+            updated_at=now,
+        )
+    )
+    if claimed == 0:
+        raise SyncAlreadyInProgressError(
+            "A synchronization is already in progress for this Codeforces account. Please wait a moment."
+        )
+    account.refresh_from_db(fields=["sync_status", "last_error", "updated_at"])
+
+    cf = adapter or CodeforcesAdapter(
+        timeout_seconds=float(getattr(settings, "CF_SYNC_TIMEOUT_SECONDS", 10)),
+        max_attempts=2,
+        budget_seconds=float(getattr(settings, "CF_SYNC_BUDGET_SECONDS", 45)),
+    )
+    if hasattr(cf, "start_budget"):
+        cf.start_budget(float(getattr(settings, "CF_SYNC_BUDGET_SECONDS", 45)))
 
     use_sources = bool(
         include_sources and account.include_sources_consent and account.has_api_credentials
@@ -70,7 +105,7 @@ def sync_codeforces_account(
         submissions = cf.fetch_submissions(
             account.handle,
             start=1,
-            count=count,
+            count=safe_count,
             include_sources=use_sources,
             api_key=api_key,
             api_secret=api_secret,

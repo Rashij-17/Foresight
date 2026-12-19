@@ -9,8 +9,14 @@ Enforces:
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import io
+import os
 from pathlib import Path
 from typing import Any
+
+from django.conf import settings
 
 from accounts.models import UserProfile
 from analysis.models import SubmissionAnalysis, SubmissionMistake
@@ -19,8 +25,22 @@ from .features import FEATURE_NAMES, extract_submission_features
 from .models import MLModelRun
 
 ARTIFACT_DIR = Path(__file__).resolve().parent / "artifacts"
+FEATURE_SCHEMA_VERSION = "v1"
+MAX_MODEL_BLOB_BYTES = 2 * 1024 * 1024  # 2 MB cap (typical models are 1.5 KB - 35 KB)
 MIN_SAMPLES = 6
 MIN_DISTINCT_PROBLEMS = 3
+
+
+def _artifact_hmac_key() -> bytes:
+    """Derive signing key for model artifact integrity verification."""
+    raw = os.getenv("FIELD_ENCRYPTION_KEY", "").strip() or settings.SECRET_KEY
+    return hashlib.sha256(f"foresight-ml-hmac::{raw}".encode("utf-8")).digest()
+
+
+def _compute_artifact_digests(blob: bytes) -> tuple[str, str]:
+    sha256 = hashlib.sha256(blob).hexdigest()
+    mac = hmac.new(_artifact_hmac_key(), blob, hashlib.sha256).hexdigest()
+    return sha256, mac
 
 
 class ConsentRequiredError(Exception):
@@ -184,14 +204,33 @@ def train_user_classifier(
     baseline_f1 = round(float(f1_score(y_true_all, y_base_all, average="macro", zero_division=0)), 4)
     promoted = macro_f1 > baseline_f1
 
-    artifact_path = ""
+    artifact_blob: bytes | None = None
+    artifact_sha256 = ""
+    artifact_hmac = ""
+    artifact_size_bytes = 0
     if promoted:
-        ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
         final_model = estimators[algorithm]
         final_model.fit(X_arr, y_arr)
-        target_file = ARTIFACT_DIR / f"user_{user.id}_{algorithm}.joblib"
-        joblib.dump({"model": final_model, "features": FEATURE_NAMES}, target_file)
-        artifact_path = str(target_file)
+        buf = io.BytesIO()
+        joblib.dump(
+            {
+                "model": final_model,
+                "features": FEATURE_NAMES,
+                "feature_schema_version": FEATURE_SCHEMA_VERSION,
+                "user_id": user.id,
+                "algorithm": algorithm,
+            },
+            buf,
+            compress=3,
+        )
+        raw_blob = buf.getvalue()
+        if len(raw_blob) > MAX_MODEL_BLOB_BYTES:
+            raise RuntimeError(
+                f"Serialized model artifact exceeds {MAX_MODEL_BLOB_BYTES} bytes limit."
+            )
+        artifact_blob = raw_blob
+        artifact_size_bytes = len(raw_blob)
+        artifact_sha256, artifact_hmac = _compute_artifact_digests(raw_blob)
 
     return MLModelRun.objects.create(
         user=user,
@@ -209,13 +248,19 @@ def train_user_classifier(
             "feature_count": len(FEATURE_NAMES),
             "evaluated_samples": len(y_true_all),
             "delta_macro_f1": round(macro_f1 - baseline_f1, 4),
+            "storage_backend": "database_blob" if artifact_blob else "none",
         },
-        artifact_path=artifact_path,
+        artifact_path="",
+        artifact_blob=artifact_blob,
+        artifact_sha256=artifact_sha256,
+        artifact_hmac=artifact_hmac,
+        artifact_size_bytes=artifact_size_bytes,
+        feature_schema_version=FEATURE_SCHEMA_VERSION,
     )
 
 
 def _is_trusted_artifact_path(path: Path) -> bool:
-    """Ensure model artifacts are loaded strictly from within ARTIFACT_DIR."""
+    """Ensure legacy local model artifacts are loaded strictly from within ARTIFACT_DIR."""
     try:
         resolved = path.resolve(strict=False)
         root = ARTIFACT_DIR.resolve(strict=False)
@@ -225,24 +270,81 @@ def _is_trusted_artifact_path(path: Path) -> bool:
 
 
 def purge_user_ml_artifacts(user) -> int:
-    """Delete persisted model artifacts and clear artifact_path when consent is revoked."""
+    """Delete DB blobs and any legacy local artifacts when consent is revoked."""
     removed = 0
-    runs = MLModelRun.objects.filter(user=user).exclude(artifact_path="")
+    runs = MLModelRun.objects.filter(user=user)
     for run in runs:
-        artifact = Path(run.artifact_path)
-        if _is_trusted_artifact_path(artifact) and artifact.exists():
-            try:
-                artifact.unlink()
-                removed += 1
-            except OSError:
-                pass
-        run.artifact_path = ""
-        run.save(update_fields=["artifact_path"])
+        dirty_fields: list[str] = []
+        if run.artifact_blob is not None:
+            run.artifact_blob = None
+            run.artifact_sha256 = ""
+            run.artifact_hmac = ""
+            run.artifact_size_bytes = 0
+            dirty_fields.extend(
+                ["artifact_blob", "artifact_sha256", "artifact_hmac", "artifact_size_bytes"]
+            )
+            removed += 1
+        if run.artifact_path:
+            artifact = Path(run.artifact_path)
+            if _is_trusted_artifact_path(artifact) and artifact.exists():
+                try:
+                    artifact.unlink()
+                    removed += 1
+                except OSError:
+                    pass
+            run.artifact_path = ""
+            dirty_fields.append("artifact_path")
+        if dirty_fields:
+            run.save(update_fields=dirty_fields)
     return removed
 
 
+def _load_verified_bundle(latest: MLModelRun, user) -> dict[str, Any] | None:
+    """Load and integrity-verify an ML model bundle from DB blob (or trusted legacy path)."""
+    import joblib
+
+    if latest.feature_schema_version and latest.feature_schema_version != FEATURE_SCHEMA_VERSION:
+        return None
+
+    blob_bytes: bytes | None = None
+    if latest.artifact_blob is not None:
+        raw = bytes(latest.artifact_blob)
+        if not raw or len(raw) > MAX_MODEL_BLOB_BYTES:
+            return None
+        if not latest.artifact_sha256 or not latest.artifact_hmac:
+            return None
+        expected_sha, expected_mac = _compute_artifact_digests(raw)
+        if not hmac.compare_digest(expected_sha, latest.artifact_sha256):
+            return None
+        if not hmac.compare_digest(expected_mac, latest.artifact_hmac):
+            return None
+        blob_bytes = raw
+    elif latest.artifact_path:
+        artifact = Path(latest.artifact_path)
+        if not _is_trusted_artifact_path(artifact) or not artifact.exists():
+            return None
+        if not artifact.name.startswith(f"user_{user.id}_"):
+            return None
+        blob_bytes = artifact.read_bytes()
+    else:
+        return None
+
+    try:
+        bundle = joblib.load(io.BytesIO(blob_bytes))
+    except Exception:
+        return None
+
+    if not isinstance(bundle, dict) or bundle.get("features") != FEATURE_NAMES:
+        return None
+    if "user_id" in bundle and bundle["user_id"] != user.id:
+        return None
+    if "feature_schema_version" in bundle and bundle["feature_schema_version"] != FEATURE_SCHEMA_VERSION:
+        return None
+    return bundle
+
+
 def predict_submission_category(user, submission) -> dict[str, Any] | None:
-    """Return advisory ML category prediction if consented and a trusted artifact exists."""
+    """Return advisory ML category prediction if consented and a verified model exists."""
     if not has_ml_consent(user):
         raise ConsentRequiredError(
             "ML training consent is required to serve personalized ML predictions."
@@ -250,30 +352,16 @@ def predict_submission_category(user, submission) -> dict[str, Any] | None:
 
     latest = (
         MLModelRun.objects.filter(user=user, promoted=True)
-        .exclude(artifact_path="")
+        .exclude(artifact_blob__isnull=True, artifact_path="")
         .first()
     )
     if not latest:
         return None
-    artifact = Path(latest.artifact_path)
-    if not _is_trusted_artifact_path(artifact) or not artifact.exists():
-        return None
-
-    # Enforce strict per-user filename ownership binding as well.
-    expected_prefix = f"user_{user.id}_"
-    if not artifact.name.startswith(expected_prefix):
-        return None
-
     if not is_sklearn_available():
         return None
 
-    import joblib
-
-    try:
-        bundle = joblib.load(artifact)
-    except Exception:
-        return None
-    if not isinstance(bundle, dict) or bundle.get("features") != FEATURE_NAMES:
+    bundle = _load_verified_bundle(latest, user)
+    if not bundle:
         return None
 
     model = bundle.get("model")
@@ -292,5 +380,6 @@ def predict_submission_category(user, submission) -> dict[str, Any] | None:
         "confidence": confidence,
         "algorithm": latest.algorithm,
         "model_run_id": latest.id,
+        "storage_backend": "database_blob" if latest.artifact_blob is not None else "legacy_file",
         "epistemic_note": "Advisory ML hypothesis (never overrides confirmed verdicts or static rules).",
     }

@@ -7,10 +7,10 @@ import { LocalMockAdapter } from "./localMockAdapter";
  * Captures point-in-time snapshots strictly on explicit user submit events
  * (zero keylogging, zero third-party cookie/credential access).
  */
-const ADAPTERS: PlatformSyncAdapter[] = [
-  new LocalMockAdapter(),
-  new LeetCodeAdapter(),
-];
+const ADAPTERS: PlatformSyncAdapter[] =
+  import.meta.env.MODE === "production"
+    ? [new LeetCodeAdapter()]
+    : [new LocalMockAdapter(), new LeetCodeAdapter()];
 
 export function resolveAdapter(doc: Document, url: string): PlatformSyncAdapter | null {
   for (const adapter of ADAPTERS) {

@@ -105,16 +105,26 @@ class CodeforcesAdapter(BasePlatformAdapter):
         *,
         session: Optional[requests.Session] = None,
         min_interval_seconds: float = 2.1,
-        timeout_seconds: float = 15.0,
+        timeout_seconds: float = 10.0,
+        max_attempts: int = 2,
+        budget_seconds: float = 45.0,
         sleep_fn: Callable[[float], None] = time.sleep,
         monotonic_fn: Callable[[], float] = time.monotonic,
     ) -> None:
         self._session = session or requests.Session()
         self._min_interval = min_interval_seconds
         self._timeout = timeout_seconds
+        self._max_attempts = max(1, min(max_attempts, 3))
+        self._budget_seconds = max(5.0, budget_seconds)
         self._sleep = sleep_fn
         self._monotonic = monotonic_fn
         self._last_request_at: Optional[float] = None
+        self._deadline: Optional[float] = None
+
+    def start_budget(self, budget_seconds: Optional[float] = None) -> None:
+        """Start a wall-clock budget for a single sync invocation."""
+        limit = self._budget_seconds if budget_seconds is None else budget_seconds
+        self._deadline = self._monotonic() + max(5.0, limit)
 
     def capabilities(self) -> AdapterCapabilities:
         return AdapterCapabilities(
@@ -134,24 +144,28 @@ class CodeforcesAdapter(BasePlatformAdapter):
 
     def _get(self, method_name: str, params: dict[str, str]) -> dict | list:
         url = f"{CF_API_BASE}/{method_name}"
-        attempts = 3
+        attempts = self._max_attempts
         for attempt in range(attempts):
+            if self._deadline is not None and self._monotonic() >= self._deadline:
+                raise PlatformAdapterError(
+                    f"Codeforces sync exceeded time budget before {method_name}. Please retry."
+                )
             self._pace_request()
             try:
                 resp = self._session.get(url, params=params, timeout=self._timeout)
-            except requests.Timeout as exc:
+            except requests.Timeout:
                 if attempt == attempts - 1:
                     raise PlatformAdapterError(
                         f"Codeforces request timed out for {method_name}."
                     ) from None
-                self._sleep(2.0 * (attempt + 1))
+                self._sleep(1.5 * (attempt + 1))
                 continue
-            except requests.ConnectionError as exc:
+            except requests.ConnectionError:
                 if attempt == attempts - 1:
                     raise PlatformAdapterError(
                         f"Codeforces connection failed for {method_name}."
                     ) from None
-                self._sleep(2.0 * (attempt + 1))
+                self._sleep(1.5 * (attempt + 1))
                 continue
             except requests.RequestException:
                 if attempt == attempts - 1:
@@ -159,7 +173,7 @@ class CodeforcesAdapter(BasePlatformAdapter):
                     raise PlatformAdapterError(
                         f"Codeforces network error while calling {method_name}."
                     ) from None
-                self._sleep(2.0 * (attempt + 1))
+                self._sleep(1.5 * (attempt + 1))
                 continue
 
             if resp.status_code in {429, 500, 502, 503, 504}:
@@ -167,7 +181,7 @@ class CodeforcesAdapter(BasePlatformAdapter):
                     raise PlatformAdapterError(
                         f"Codeforces API returned HTTP {resp.status_code}."
                     )
-                self._sleep(2.5 * (attempt + 1))
+                self._sleep(2.0 * (attempt + 1))
                 continue
 
             try:

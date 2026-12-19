@@ -1,7 +1,31 @@
+import { copyFileSync, existsSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
-export default defineConfig({
+function selectManifestPlugin(mode: string) {
+  return {
+    name: "foresight-select-manifest",
+    closeBundle() {
+      const distDir = resolve(__dirname, "dist");
+      const srcManifest = resolve(
+        __dirname,
+        "public",
+        mode === "production" ? "manifest.prod.json" : "manifest.dev.json"
+      );
+      if (existsSync(srcManifest)) {
+        copyFileSync(srcManifest, resolve(distDir, "manifest.json"));
+      }
+      // Remove template variants from dist so only the active manifest.json ships.
+      for (const extra of ["manifest.dev.json", "manifest.prod.json"]) {
+        const p = resolve(distDir, extra);
+        if (existsSync(p)) rmSync(p);
+      }
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [selectManifestPlugin(mode)],
   build: {
     outDir: "dist",
     emptyOutDir: true,
@@ -26,4 +50,4 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
   },
-});
+}));

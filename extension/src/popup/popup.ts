@@ -15,7 +15,50 @@ const queueLabel = document.getElementById("queue-label") as HTMLSpanElement;
 const lastSyncedLabel = document.getElementById("last-synced-label") as HTMLSpanElement;
 const togglePauseBtn = document.getElementById("toggle-pause-btn") as HTMLButtonElement;
 const retryBtn = document.getElementById("retry-btn") as HTMLButtonElement;
-const logoutBtn = document.getElementById("logout-btn") as HTMLButtonElement;
+const openAppLink = document.getElementById("open-app-link") as HTMLAnchorElement | null;
+const pageSupportLabel = document.getElementById("page-support-label") as HTMLDivElement | null;
+const platformsSummary = document.getElementById("platforms-summary") as HTMLSpanElement | null;
+
+const IS_PROD = import.meta.env.MODE === "production";
+const CONFIGURED_APP_URL =
+  import.meta.env.VITE_APP_URL || (IS_PROD ? "" : "http://localhost:5173");
+
+if (IS_PROD) {
+  if (pageSupportLabel) pageSupportLabel.textContent = "LeetCode sync active";
+  if (platformsSummary) platformsSummary.textContent = "LeetCode";
+  apiBaseInput.placeholder = "https://your-api.onrender.com";
+  if (apiBaseInput.value.startsWith("http://127.0.0.1") || apiBaseInput.value.startsWith("http://localhost")) {
+    apiBaseInput.value = import.meta.env.VITE_API_BASE_URL || "";
+  }
+}
+
+if (openAppLink) {
+  if (CONFIGURED_APP_URL) {
+    openAppLink.href = CONFIGURED_APP_URL;
+    openAppLink.hidden = false;
+  } else {
+    openAppLink.hidden = true;
+  }
+}
+
+async function ensureHostPermission(apiBaseUrl: string): Promise<boolean> {
+  if (!chrome.permissions?.request || !chrome.permissions?.contains) {
+    return true;
+  }
+  try {
+    const parsed = new URL(apiBaseUrl);
+    if (IS_PROD && parsed.protocol !== "https:") {
+      throw new Error("Production backend URL must use HTTPS.");
+    }
+    const originPattern = `${parsed.origin}/*`;
+    const alreadyGranted = await chrome.permissions.contains({ origins: [originPattern] });
+    if (alreadyGranted) return true;
+    return await chrome.permissions.request({ origins: [originPattern] });
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("HTTPS")) throw err;
+    return false;
+  }
+}
 
 function renderStatus(status: SyncStatusSummary): void {
   errorBox.hidden = !status.lastError;
@@ -50,22 +93,37 @@ async function refresh(): Promise<void> {
   renderStatus(status);
 }
 
+const logoutBtn = document.getElementById("logout-btn") as HTMLButtonElement;
+
 loginForm.addEventListener("submit", (e) => {
   e.preventDefault();
   errorBox.hidden = true;
   void (async () => {
-    const res = await chrome.runtime.sendMessage({
-      type: "LOGIN",
-      apiBaseUrl: apiBaseInput.value,
-      identifier: identifierInput.value,
-      password: passwordInput.value,
-    });
-    if (!res?.ok) {
+    try {
+      const apiBaseUrl = apiBaseInput.value.trim().replace(/\/+$/, "");
+      const permitted = await ensureHostPermission(apiBaseUrl);
+      if (!permitted) {
+        errorBox.hidden = false;
+        errorBox.textContent = "Permission to connect to this backend URL was denied.";
+        return;
+      }
+      const res = await chrome.runtime.sendMessage({
+        type: "LOGIN",
+        apiBaseUrl,
+        identifier: identifierInput.value.trim(),
+        password: passwordInput.value,
+      });
+      if (!res?.ok) {
+        errorBox.hidden = false;
+        errorBox.textContent = res?.error || "Login failed";
+        return;
+      }
+      passwordInput.value = "";
+      renderStatus(res.status);
+    } catch (err) {
       errorBox.hidden = false;
-      errorBox.textContent = res?.error || "Login failed";
-      return;
+      errorBox.textContent = err instanceof Error ? err.message : "Login failed";
     }
-    renderStatus(res.status);
   })();
 });
 

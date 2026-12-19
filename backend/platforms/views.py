@@ -17,7 +17,11 @@ from .serializers import (
     ParseUrlSerializer,
     PlatformAccountSerializer,
 )
-from .services import sync_codeforces_account, sync_codeforces_problemset
+from .services import (
+    SyncAlreadyInProgressError,
+    sync_codeforces_account,
+    sync_codeforces_problemset,
+)
 from .url_parser import parse_problem_url
 
 
@@ -84,6 +88,8 @@ class PlatformAccountSyncView(APIView):
                 count=req_ser.validated_data["count"],
                 include_sources=req_ser.validated_data["include_sources"],
             )
+        except SyncAlreadyInProgressError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         except PlatformAdapterError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
 

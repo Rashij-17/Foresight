@@ -1,0 +1,46 @@
+# Render Blueprint for Foresight Django Backend (Free Tier Validation)
+# Do NOT deploy with placeholder values. Set sync:false secrets in Render dashboard.
+services:
+  - type: web
+    name: foresight-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: ./build.sh
+    startCommand: gunicorn config.wsgi:application -c gunicorn.conf.py
+    healthCheckPath: /api/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.0
+      - key: DJANGO_ENV
+        value: production
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: FIELD_ENCRYPTION_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: AUTH_REFRESH_COOKIE_SAMESITE
+        value: Lax
+      - key: AUTH_REFRESH_COOKIE_SECURE
+        value: "True"
+      - key: SECURE_SSL_REDIRECT
+        value: "True"
+      - key: SECURE_HSTS_SECONDS
+        value: "3600"
+      - key: OLLAMA_ENABLED
+        value: "False"
+      - key: USE_DB_CACHE
+        value: "False"
+      - key: WEB_CONCURRENCY
+        value: "1"

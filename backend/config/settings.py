@@ -1,8 +1,9 @@
 """
-Django settings for Foresight backend (Phase 1: Modular Monolith Foundation).
+Django settings for Foresight backend (Phase 2: Production & Deployment Ready).
 
 Environment variables are loaded from the repository root `.env` file if present.
-SQLite is used for initial local development; PostgreSQL can be configured via env vars.
+- Production defaults safely to DEBUG=False and requires DJANGO_SECRET_KEY and DATABASE_URL.
+- Local development uses SQLite when DJANGO_ENV != "production" and DATABASE_URL is omitted.
 """
 
 import os
@@ -26,6 +27,13 @@ def _get_bool(name: str, default: bool = False) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _get_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return int(raw.strip())
+
+
 def _get_csv(name: str, default: list[str]) -> list[str]:
     raw = os.getenv(name)
     if not raw:
@@ -33,15 +41,20 @@ def _get_csv(name: str, default: list[str]) -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
-DEBUG = _get_bool("DJANGO_DEBUG", default=True)
+ENVIRONMENT = os.getenv("DJANGO_ENV", "development").strip().lower()
+IS_PRODUCTION = ENVIRONMENT == "production"
+
+# Safe by default: DEBUG is False unless explicitly enabled in local development.
+DEBUG = _get_bool("DJANGO_DEBUG", default=False)
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "").strip()
 if not SECRET_KEY:
-    if DEBUG:
-        # Local development fallback only; production requires DJANGO_SECRET_KEY.
+    if DEBUG and not IS_PRODUCTION:
         SECRET_KEY = "dev-only-insecure-key-set-DJANGO_SECRET_KEY-in-env"
     else:
-        raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is False.")
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is False or DJANGO_ENV is production."
+        )
 
 ALLOWED_HOSTS = _get_csv("DJANGO_ALLOWED_HOSTS", ["localhost", "127.0.0.1"])
 
@@ -74,6 +87,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -102,13 +116,60 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-# Database configuration: SQLite default for local development
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+# Database configuration (C-02):
+# - Uses DATABASE_URL (PostgreSQL / Neon) when provided, with SSL and PgBouncer pooler detection.
+# - Fails loudly in production if DATABASE_URL is missing (prevents silent ephemeral SQLite fallback).
+# - Falls back to local SQLite only for non-production development.
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+REQUIRE_POSTGRES = _get_bool("REQUIRE_POSTGRES", default=IS_PRODUCTION)
+
+if DATABASE_URL:
+    import dj_database_url
+
+    is_neon_pooler = "-pooler" in DATABASE_URL.lower()
+    is_local_pg = any(h in DATABASE_URL.lower() for h in ("@localhost", "@127.0.0.1"))
+    ssl_require = _get_bool("DB_SSL_REQUIRE", default=not is_local_pg)
+    conn_max_age = _get_int("DB_CONN_MAX_AGE", default=0 if is_neon_pooler else 60)
+
+    db_cfg = dj_database_url.parse(
+        DATABASE_URL,
+        conn_max_age=conn_max_age,
+        conn_health_checks=True,
+        ssl_require=ssl_require,
+    )
+    if is_neon_pooler:
+        # Neon PgBouncer runs in transaction mode; server-side cursors must be disabled.
+        db_cfg["DISABLE_SERVER_SIDE_CURSORS"] = True
+    DATABASES = {"default": db_cfg}
+elif REQUIRE_POSTGRES:
+    raise ImproperlyConfigured(
+        "DATABASE_URL must be set when DJANGO_ENV=production; silent SQLite fallback is disabled."
+    )
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
     }
-}
+
+# Cache configuration (DRF throttles use this backend).
+# LocMemCache is acceptable for a single Gunicorn worker on Render Free tier;
+# set USE_DB_CACHE=True to share throttle state across multiple workers at $0.
+if _get_bool("USE_DB_CACHE", default=False):
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "foresight_cache_table",
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "foresight-default-cache",
+        }
+    }
 
 # Custom Django user model configured prior to initial migrations (ADR-002)
 AUTH_USER_MODEL = "accounts.User"
@@ -125,8 +186,27 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": (
+            "whitenoise.storage.CompressedManifestStaticFilesStorage"
+            if IS_PRODUCTION
+            else "whitenoise.storage.CompressedStaticFilesStorage"
+        ),
+    },
+}
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Request & upload size limits (C-03): fits 5 MB JSON import & 1 MB CSV import with headroom.
+DATA_UPLOAD_MAX_MEMORY_SIZE = _get_int("DATA_UPLOAD_MAX_MEMORY_SIZE", default=6 * 1024 * 1024)
+FILE_UPLOAD_MAX_MEMORY_SIZE = _get_int("FILE_UPLOAD_MAX_MEMORY_SIZE", default=2 * 1024 * 1024)
+DATA_UPLOAD_MAX_NUMBER_FIELDS = _get_int("DATA_UPLOAD_MAX_NUMBER_FIELDS", default=1000)
 
 CORS_ALLOWED_ORIGINS = _get_csv(
     "CORS_ALLOWED_ORIGINS",
@@ -135,6 +215,32 @@ CORS_ALLOWED_ORIGINS = _get_csv(
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = (*default_headers, "x-foresight-auth-transport")
 CSRF_TRUSTED_ORIGINS = _get_csv("CSRF_TRUSTED_ORIGINS", CORS_ALLOWED_ORIGINS)
+
+# Trusted reverse proxy & HTTPS handling (safe behind Render TLS termination proxy).
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
+SECURE_SSL_REDIRECT = _get_bool("SECURE_SSL_REDIRECT", default=not DEBUG)
+SECURE_REDIRECT_EXEMPT = [r"^api/health/?$"]
+
+# Cookie & browser security headers (staged HSTS defaults safely to 1 hour in prod).
+SESSION_COOKIE_SECURE = _get_bool("SESSION_COOKIE_SECURE", default=not DEBUG)
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = os.getenv("SESSION_COOKIE_SAMESITE", "Lax")
+CSRF_COOKIE_SECURE = _get_bool("CSRF_COOKIE_SECURE", default=not DEBUG)
+CSRF_COOKIE_SAMESITE = os.getenv("CSRF_COOKIE_SAMESITE", "Lax")
+
+SECURE_HSTS_SECONDS = _get_int("SECURE_HSTS_SECONDS", default=3600 if not DEBUG else 0)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _get_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", default=False)
+SECURE_HSTS_PRELOAD = _get_bool("SECURE_HSTS_PRELOAD", default=False)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+X_FRAME_OPTIONS = "DENY"
+
+# Codeforces sync operational bounds (free-tier worker protection).
+CF_MAX_SYNC_COUNT = _get_int("CF_MAX_SYNC_COUNT", default=100)
+CF_SYNC_LOCK_STALE_SECONDS = _get_int("CF_SYNC_LOCK_STALE_SECONDS", default=120)
+CF_SYNC_TIMEOUT_SECONDS = _get_int("CF_SYNC_TIMEOUT_SECONDS", default=10)
+CF_SYNC_BUDGET_SECONDS = _get_int("CF_SYNC_BUDGET_SECONDS", default=45)
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -166,11 +272,50 @@ SIMPLE_JWT = {
 }
 
 # HttpOnly refresh cookie settings for browser SPA authentication (C-04).
-# When frontend and backend share an origin (local Vite proxy or Vercel rewrites),
-# "Lax" is recommended. For direct cross-site Vercel -> Render requests, explicitly
-# set AUTH_REFRESH_COOKIE_SAMESITE=None and AUTH_REFRESH_COOKIE_SECURE=True.
+# Preferred setup uses Vercel /api/* rewrite proxy so frontend & backend are same-site ("Lax").
+# For direct cross-site Vercel -> Render requests, set AUTH_REFRESH_COOKIE_SAMESITE=None.
 AUTH_REFRESH_COOKIE_NAME = os.getenv("AUTH_REFRESH_COOKIE_NAME", "foresight_refresh")
 AUTH_REFRESH_COOKIE_SAMESITE = os.getenv("AUTH_REFRESH_COOKIE_SAMESITE", "Lax")
 AUTH_REFRESH_COOKIE_SECURE = _get_bool("AUTH_REFRESH_COOKIE_SECURE", default=not DEBUG)
 AUTH_REFRESH_COOKIE_PATH = os.getenv("AUTH_REFRESH_COOKIE_PATH", "/api/auth/")
 AUTH_REFRESH_COOKIE_MAX_AGE = int(SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds())
+
+# Production logging to stdout with automatic sensitive-data redaction.
+LOG_LEVEL = os.getenv("DJANGO_LOG_LEVEL", "INFO").upper()
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "redact_secrets": {
+            "()": "config.logging_filters.SensitiveDataFilter",
+        },
+    },
+    "formatters": {
+        "standard": {
+            "format": "%(asctime)s %(levelname)s %(name)s: %(message)s",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "filters": ["redact_secrets"],
+            "formatter": "standard",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": LOG_LEVEL,
+    },
+    "loggers": {
+        "django.request": {
+            "handlers": ["console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+        "django.security": {
+            "handlers": ["console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+    },
+}

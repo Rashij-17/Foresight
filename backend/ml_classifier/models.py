@@ -24,6 +24,12 @@ class MLModelRun(models.Model):
     promoted = models.BooleanField(default=False)
     metrics_json = models.JSONField(default=dict, blank=True)
     artifact_path = models.CharField(max_length=255, blank=True, default="")
+    # Persistent DB binary storage for ephemeral/serverless hosts (zero external cost).
+    artifact_blob = models.BinaryField(null=True, blank=True)
+    artifact_sha256 = models.CharField(max_length=64, blank=True, default="")
+    artifact_hmac = models.CharField(max_length=64, blank=True, default="")
+    artifact_size_bytes = models.PositiveIntegerField(default=0)
+    feature_schema_version = models.CharField(max_length=32, blank=True, default="v1")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

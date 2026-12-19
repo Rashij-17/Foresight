@@ -21,6 +21,8 @@ class MLModelRunSerializer(serializers.ModelSerializer):
             "baseline_macro_f1",
             "promoted",
             "metrics_json",
+            "artifact_size_bytes",
+            "feature_schema_version",
             "created_at",
         ]
 

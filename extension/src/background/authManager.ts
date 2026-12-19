@@ -7,7 +7,12 @@ export interface StoredAuthState {
   ownerKey: string | null;
 }
 
-const DEFAULT_API_BASE = "http://127.0.0.1:8000";
+const DEFAULT_API_BASE = (
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE_URL) ||
+  (typeof import.meta !== "undefined" && import.meta.env?.MODE === "production"
+    ? ""
+    : "http://127.0.0.1:8000")
+).replace(/\/+$/, "");
 const AUTH_TIMEOUT_MS = 15_000;
 
 let inFlightRefresh: Promise<string | null> | null = null;
