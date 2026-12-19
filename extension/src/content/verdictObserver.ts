@@ -42,6 +42,11 @@ export function waitForVerdict(
 
     const attachObserver = (container: HTMLElement) => {
       if (observedContainer === container) return;
+      if (observedContainer !== null) {
+        // Container node was unmounted and replaced with a fresh verdict element.
+        const notify = adapter as { markVerdictContainerReplaced?: () => void };
+        notify.markVerdictContainerReplaced?.();
+      }
       observer?.disconnect();
       observedContainer = container;
       observer = new MutationObserver(() => tryParse());

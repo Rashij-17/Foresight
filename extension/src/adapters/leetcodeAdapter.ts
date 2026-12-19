@@ -198,6 +198,10 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
     this.sawPendingOrCleared = false;
   }
 
+  markVerdictContainerReplaced(): void {
+    this.sawPendingOrCleared = true;
+  }
+
   readEditorCode(doc: Document): string {
     if (this.lastBridgeCode.trim()) {
       return this.lastBridgeCode;

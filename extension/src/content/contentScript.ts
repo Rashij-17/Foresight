@@ -202,6 +202,9 @@ class ContentLifecycleManager {
           return;
         }
 
+        // Immediate feedback so the user knows Submit was detected while waiting for LeetCode.
+        showCaptureToast(`Capturing ${snapshot.problem.title}...`, "warning");
+
         await chrome.runtime.sendMessage({
           type: "SET_CONTEST_LOCKOUT",
           active: snapshot.is_contest_submission,
