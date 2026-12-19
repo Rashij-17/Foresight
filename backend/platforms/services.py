@@ -1,8 +1,10 @@
 """Platform synchronization orchestration services."""
 
+import re
 from datetime import datetime, timezone
 from typing import Optional
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 
 from submissions.services import ingest_submission, recompute_attempt_sequences, upsert_problem
@@ -11,6 +13,20 @@ from .adapters.base import PlatformAdapterError
 from .adapters.codeforces import CodeforcesAdapter
 from .crypto import decrypt_secret
 from .models import PlatformAccount, Problem
+
+_SENSITIVE_QUERY_RE = re.compile(
+    r"(apiKey|apiSig|api_key|api_secret|secret|token)=([^&\s]+)",
+    re.IGNORECASE,
+)
+
+
+def _sanitize_error_message(message: str, secrets: tuple[str, ...] = ()) -> str:
+    """Redact any credentials, signatures, or query secrets from persisted error text."""
+    clean = _SENSITIVE_QUERY_RE.sub(r"\1=[REDACTED]", message or "")
+    for secret in secrets:
+        if secret:
+            clean = clean.replace(secret, "[REDACTED]")
+    return clean[:500]
 
 
 def sync_codeforces_account(
@@ -37,10 +53,18 @@ def sync_codeforces_account(
     use_sources = bool(
         include_sources and account.include_sources_consent and account.has_api_credentials
     )
-    api_key = decrypt_secret(account.encrypted_api_key) if use_sources else ""
-    api_secret = decrypt_secret(account.encrypted_api_secret) if use_sources else ""
+    api_key = ""
+    api_secret = ""
 
     try:
+        if use_sources:
+            try:
+                api_key = decrypt_secret(account.encrypted_api_key)
+                api_secret = decrypt_secret(account.encrypted_api_secret)
+            except (ImproperlyConfigured, ValueError) as exc:
+                safe_msg = "Stored Codeforces API credentials could not be decrypted. Please re-enter them or check server encryption configuration."
+                raise PlatformAdapterError(safe_msg) from exc
+
         profile = cf.fetch_profile(account.handle)
         rating_history = cf.fetch_rating_history(account.handle)
         submissions = cf.fetch_submissions(
@@ -51,11 +75,18 @@ def sync_codeforces_account(
             api_key=api_key,
             api_secret=api_secret,
         )
-    except Exception as exc:
+    except PlatformAdapterError as exc:
+        safe_msg = _sanitize_error_message(str(exc), (api_key, api_secret))
         account.sync_status = PlatformAccount.SyncStatus.ERROR
-        account.last_error = str(exc)
+        account.last_error = safe_msg
         account.save(update_fields=["sync_status", "last_error", "updated_at"])
-        raise
+        raise PlatformAdapterError(safe_msg) from None
+    except Exception:
+        safe_msg = "Codeforces synchronization failed unexpectedly."
+        account.sync_status = PlatformAccount.SyncStatus.ERROR
+        account.last_error = safe_msg
+        account.save(update_fields=["sync_status", "last_error", "updated_at"])
+        raise PlatformAdapterError(safe_msg) from None
 
     created_count = 0
     skipped_duplicates = 0

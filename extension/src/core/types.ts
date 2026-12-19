@@ -51,6 +51,7 @@ export interface NormalizedCapturePayload {
 
 export interface QueuedSubmission {
   id: string;
+  ownerKey?: string;
   payload: NormalizedCapturePayload;
   retries: number;
   nextTryAt: number;

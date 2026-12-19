@@ -1,5 +1,5 @@
 import type { SyncStatusSummary } from "../core/types";
-import { loginToForesight, logoutFromForesight } from "./authManager";
+import { getAuthState, loginToForesight, logoutFromForesight } from "./authManager";
 import { enqueueCapture, getSyncStatus, processSyncQueue } from "./syncQueue";
 
 const SYNC_ALARM_NAME = "foresightSyncRetry";
@@ -56,21 +56,28 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             identifier: message.identifier,
             password: message.password,
           });
-          await processSyncQueue();
-          sendResponse({ ok: true, status: await getSyncStatus() });
+          const loginResult = await processSyncQueue();
+          const loginStatus = await getSyncStatus();
+          updateBadge(loginStatus, loginResult.synced);
+          sendResponse({ ok: true, status: loginStatus });
           return;
         }
         case "LOGOUT": {
           await logoutFromForesight();
-          sendResponse({ ok: true, status: await getSyncStatus() });
+          const logoutStatus = await getSyncStatus();
+          updateBadge(logoutStatus);
+          sendResponse({ ok: true, status: logoutStatus });
           return;
         }
         case "TOGGLE_PAUSE": {
           await chrome.storage.local.set({ syncPaused: Boolean(message.paused) });
+          let synced = 0;
           if (!message.paused) {
-            await processSyncQueue();
+            synced = (await processSyncQueue()).synced;
           }
-          sendResponse({ ok: true, status: await getSyncStatus() });
+          const pauseStatus = await getSyncStatus();
+          updateBadge(pauseStatus, synced);
+          sendResponse({ ok: true, status: pauseStatus });
           return;
         }
         case "SET_CONTEST_LOCKOUT": {
@@ -87,10 +94,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           return;
         }
         case "RETRY_NOW": {
+          const auth = await getAuthState();
           const queueData = await chrome.storage.local.get(["syncQueue"]);
           const q = Array.isArray(queueData.syncQueue) ? queueData.syncQueue : [];
           await chrome.storage.local.set({
-            syncQueue: q.map((item) => ({ ...item, nextTryAt: 0 })),
+            syncQueue: q.map((item) =>
+              auth.ownerKey && item.ownerKey === auth.ownerKey
+                ? { ...item, nextTryAt: 0 }
+                : item
+            ),
           });
           const result = await processSyncQueue();
           const nextStatus = await getSyncStatus();

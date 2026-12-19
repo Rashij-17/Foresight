@@ -111,6 +111,7 @@ def test_ollama_provider_used_when_available_and_isolated_sessions(monkeypatch):
     alice = _make_user("mentor_alice", "mentor_alice@example.com")
     bob = _make_user("mentor_bob", "mentor_bob@example.com")
 
+    monkeypatch.setenv("OLLAMA_ENABLED", "True")
     monkeypatch.setattr(OllamaMentorProvider, "is_available", lambda self: True)
 
     def fake_generate(self, ctx: GroundedMentorContext):

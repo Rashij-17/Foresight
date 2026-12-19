@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearStoredTokens, setStoredTokens } from "./api/client";
 import App from "./App";
 
 const SAMPLE_PROFILE = {
@@ -58,6 +59,7 @@ function jsonResponse(data: unknown, status = 200): Response {
 describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   beforeEach(() => {
     localStorage.clear();
+    clearStoredTokens();
     vi.restoreAllMocks();
   });
 
@@ -92,8 +94,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   });
 
   it("renders honest empty analytics state and updates Settings", async () => {
-    localStorage.setItem("foresight_access_token", "acc-token");
-    localStorage.setItem("foresight_refresh_token", "ref-token");
+    setStoredTokens({ access: "acc-token" });
 
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
@@ -152,8 +153,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   });
 
   it("renders populated KPIs and Submissions distinguishing null Unavailable from 0 ms", async () => {
-    localStorage.setItem("foresight_access_token", "acc-token");
-    localStorage.setItem("foresight_refresh_token", "ref-token");
+    setStoredTokens({ access: "acc-token" });
 
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
@@ -273,8 +273,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   });
 
   it("handles non-JSON HTML error responses cleanly without JSON SyntaxError", async () => {
-    localStorage.setItem("foresight_access_token", "acc-token");
-    localStorage.setItem("foresight_refresh_token", "ref-token");
+    setStoredTokens({ access: "acc-token" });
 
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
@@ -323,8 +322,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   });
 
   it("renders Mistake Intelligence findings and supports user confirmation", async () => {
-    localStorage.setItem("foresight_access_token", "acc-token");
-    localStorage.setItem("foresight_refresh_token", "ref-token");
+    setStoredTokens({ access: "acc-token" });
 
     const sampleFinding = {
       id: 77,
@@ -433,8 +431,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   });
 
   it("captures practice workspace attempts with auto-analysis and supports contest lockout", async () => {
-    localStorage.setItem("foresight_access_token", "fake-access");
-    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+    setStoredTokens({ access: "fake-access" });
 
     const capturedPayloads: Array<Record<string, unknown>> = [];
     const baseSub = {
@@ -582,8 +579,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   });
 
   it("compares submission evolution across attempts and renders resolved findings and diff", async () => {
-    localStorage.setItem("foresight_access_token", "fake-access");
-    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+    setStoredTokens({ access: "fake-access" });
 
     const attemptTwo = {
       id: 202,
@@ -735,8 +731,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   });
 
   it("renders personal mistake memory fingerprints, inspector AST tokens, and revision transition", async () => {
-    localStorage.setItem("foresight_access_token", "fake-access");
-    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+    setStoredTokens({ access: "fake-access" });
 
     let currentLifecycle = "recurring";
     const sampleFp = {
@@ -879,8 +874,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   });
 
   it("renders Knowledge Map concepts, documented Bayesian breakdown, and concept inspector", async () => {
-    localStorage.setItem("foresight_access_token", "fake-access");
-    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+    setStoredTokens({ access: "fake-access" });
 
     const sampleConcepts = [
       {
@@ -1048,8 +1042,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   });
 
   it("renders Phase 8 zero-LLM recommendations and supports dismiss feedback", async () => {
-    localStorage.setItem("foresight_access_token", "fake-access");
-    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+    setStoredTokens({ access: "fake-access" });
 
     const sampleRec = {
       id: 42,
@@ -1152,8 +1145,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   });
 
   it("renders Phase 9 SM-2 spaced revision queue and records clean review", async () => {
-    localStorage.setItem("foresight_access_token", "fake-access");
-    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+    setStoredTokens({ access: "fake-access" });
 
     const sampleRevItem = {
       id: 91,
@@ -1252,8 +1244,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   });
 
   it("triggers Phase 10 deterministic intelligence agent and inspects 10-step trace", async () => {
-    localStorage.setItem("foresight_access_token", "fake-access");
-    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+    setStoredTokens({ access: "fake-access" });
 
     const sampleRun = {
       id: 42,
@@ -1342,8 +1333,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
   });
 
   it("renders Phase 11 Socratic AI Mentor with honest template fallback indicator", async () => {
-    localStorage.setItem("foresight_access_token", "fake-access");
-    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+    setStoredTokens({ access: "fake-access" });
 
     vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
       const url = String(input);

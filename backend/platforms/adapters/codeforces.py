@@ -139,9 +139,26 @@ class CodeforcesAdapter(BasePlatformAdapter):
             self._pace_request()
             try:
                 resp = self._session.get(url, params=params, timeout=self._timeout)
-            except requests.RequestException as exc:
+            except requests.Timeout as exc:
                 if attempt == attempts - 1:
-                    raise PlatformAdapterError(f"Codeforces network error: {exc}") from exc
+                    raise PlatformAdapterError(
+                        f"Codeforces request timed out for {method_name}."
+                    ) from None
+                self._sleep(2.0 * (attempt + 1))
+                continue
+            except requests.ConnectionError as exc:
+                if attempt == attempts - 1:
+                    raise PlatformAdapterError(
+                        f"Codeforces connection failed for {method_name}."
+                    ) from None
+                self._sleep(2.0 * (attempt + 1))
+                continue
+            except requests.RequestException:
+                if attempt == attempts - 1:
+                    # Never include raw exception text here; requests errors may echo signed URLs.
+                    raise PlatformAdapterError(
+                        f"Codeforces network error while calling {method_name}."
+                    ) from None
                 self._sleep(2.0 * (attempt + 1))
                 continue
 

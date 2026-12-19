@@ -1,5 +1,8 @@
 """API views for normalized submissions and authorized fallback imports."""
 
+import csv
+import json
+
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -212,6 +215,11 @@ class AttachSourceCodeView(APIView):
         return Response(SubmissionDetailSerializer(submission).data, status=status.HTTP_200_OK)
 
 
+MAX_CSV_IMPORT_BYTES = 1024 * 1024  # 1 MB
+MAX_IMPORT_ROWS = 500
+MAX_JSON_IMPORT_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
 class CsvImportView(APIView):
     """Bulk import submissions from a CSV upload or csv_text payload."""
 
@@ -222,7 +230,7 @@ class CsvImportView(APIView):
         csv_text = request.data.get("csv_text", "")
         uploaded = request.FILES.get("file")
         if uploaded is not None:
-            if uploaded.size > 1024 * 1024:  # 1 MB CSV cap
+            if uploaded.size > MAX_CSV_IMPORT_BYTES:
                 return Response(
                     {"detail": "CSV file exceeds 1 MB limit."},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -235,6 +243,18 @@ class CsvImportView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+        if not isinstance(csv_text, str):
+            return Response(
+                {"detail": "csv_text must be a UTF-8 string."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if len(csv_text.encode("utf-8")) > MAX_CSV_IMPORT_BYTES:
+            return Response(
+                {"detail": "CSV payload exceeds 1 MB limit."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         if not csv_text.strip():
             return Response(
                 {"detail": "Provide a CSV file or non-empty csv_text."},
@@ -243,8 +263,14 @@ class CsvImportView(APIView):
 
         try:
             rows = parse_csv_to_rows(csv_text)
-        except ValueError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except (ValueError, csv.Error) as exc:
+            return Response({"detail": str(exc) or "Malformed CSV payload."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if len(rows) > MAX_IMPORT_ROWS:
+            return Response(
+                {"detail": f"Maximum {MAX_IMPORT_ROWS} rows per CSV import batch."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         summary = ingest_structured_rows(
             user=request.user,
@@ -266,9 +292,26 @@ class JsonImportView(APIView):
                 {"detail": "Provide a non-empty 'submissions' list."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if len(rows) > 500:
+        if len(rows) > MAX_IMPORT_ROWS:
             return Response(
-                {"detail": "Maximum 500 submissions per JSON import batch."},
+                {"detail": f"Maximum {MAX_IMPORT_ROWS} submissions per JSON import batch."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if any(not isinstance(row, dict) for row in rows):
+            return Response(
+                {"detail": "Each item in 'submissions' must be a JSON object."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            serialized_bytes = len(json.dumps(rows, default=str).encode("utf-8"))
+        except (TypeError, ValueError):
+            return Response(
+                {"detail": "Invalid JSON submissions payload."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if serialized_bytes > MAX_JSON_IMPORT_BYTES:
+            return Response(
+                {"detail": "JSON import payload exceeds 5 MB limit."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -353,11 +396,10 @@ class SyncCaptureView(APIView):
         analysis_payload = None
         findings_payload: list = []
 
-        if sub and v.get("auto_analyze", True):
+        if sub and not is_contest and v.get("auto_analyze", True):
             analysis_obj, mistakes = analyze_submission(sub)
             analysis_payload = SubmissionAnalysisSerializer(analysis_obj).data
-            if not is_contest:
-                findings_payload = SubmissionMistakeSerializer(mistakes, many=True).data
+            findings_payload = SubmissionMistakeSerializer(mistakes, many=True).data
         elif sub and not is_contest and sub.verdict == Submission.Verdict.AC:
             update_memory_for_submission(sub)
             recompute_user_knowledge_map(sub.user)

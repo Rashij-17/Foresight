@@ -214,8 +214,40 @@ def train_user_classifier(
     )
 
 
+def _is_trusted_artifact_path(path: Path) -> bool:
+    """Ensure model artifacts are loaded strictly from within ARTIFACT_DIR."""
+    try:
+        resolved = path.resolve(strict=False)
+        root = ARTIFACT_DIR.resolve(strict=False)
+        return resolved.is_relative_to(root) and resolved.suffix == ".joblib"
+    except (OSError, ValueError):
+        return False
+
+
+def purge_user_ml_artifacts(user) -> int:
+    """Delete persisted model artifacts and clear artifact_path when consent is revoked."""
+    removed = 0
+    runs = MLModelRun.objects.filter(user=user).exclude(artifact_path="")
+    for run in runs:
+        artifact = Path(run.artifact_path)
+        if _is_trusted_artifact_path(artifact) and artifact.exists():
+            try:
+                artifact.unlink()
+                removed += 1
+            except OSError:
+                pass
+        run.artifact_path = ""
+        run.save(update_fields=["artifact_path"])
+    return removed
+
+
 def predict_submission_category(user, submission) -> dict[str, Any] | None:
-    """Return advisory ML category prediction if a promoted model artifact exists."""
+    """Return advisory ML category prediction if consented and a trusted artifact exists."""
+    if not has_ml_consent(user):
+        raise ConsentRequiredError(
+            "ML training consent is required to serve personalized ML predictions."
+        )
+
     latest = (
         MLModelRun.objects.filter(user=user, promoted=True)
         .exclude(artifact_path="")
@@ -224,13 +256,29 @@ def predict_submission_category(user, submission) -> dict[str, Any] | None:
     if not latest:
         return None
     artifact = Path(latest.artifact_path)
-    if not artifact.exists():
+    if not _is_trusted_artifact_path(artifact) or not artifact.exists():
+        return None
+
+    # Enforce strict per-user filename ownership binding as well.
+    expected_prefix = f"user_{user.id}_"
+    if not artifact.name.startswith(expected_prefix):
+        return None
+
+    if not is_sklearn_available():
         return None
 
     import joblib
 
-    bundle = joblib.load(artifact)
-    model = bundle["model"]
+    try:
+        bundle = joblib.load(artifact)
+    except Exception:
+        return None
+    if not isinstance(bundle, dict) or bundle.get("features") != FEATURE_NAMES:
+        return None
+
+    model = bundle.get("model")
+    if model is None:
+        return None
     analysis = SubmissionAnalysis.objects.filter(submission=submission).first()
     feats = [extract_submission_features(submission, analysis)]
     pred = str(model.predict(feats)[0])

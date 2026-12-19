@@ -570,14 +570,34 @@ def update_memory_for_submission(
 
 
 def rebuild_user_memory(user, *, now: timezone.datetime | None = None) -> list[MistakeFingerprint]:
-    """Deterministically rebuild all MistakeFingerprints for a user from existing findings."""
+    """
+    Deterministically rebuild derived MistakeFingerprint metrics for a user while
+    preserving fingerprint PKs, foreign-key associations, and user overrides
+    (is_dismissed, user_note, manual_revision_marked).
+    """
     with transaction.atomic():
+        existing_fps = list(MistakeFingerprint.objects.filter(user=user))
+        overrides_by_id = {
+            fp.id: (fp.is_dismissed, fp.user_note, fp.manual_revision_marked)
+            for fp in existing_fps
+        }
+
         SubmissionMistake.objects.filter(submission__user=user).update(
             fingerprint=None,
             algorithmic_pattern="",
             ast_signature="",
         )
-        MistakeFingerprint.objects.filter(user=user).delete()
+
+        # Reset derived metrics in place instead of deleting rows so FKs and overrides survive.
+        if existing_fps:
+            MistakeFingerprint.objects.filter(user=user).update(
+                occurrence_count=0,
+                distinct_problem_count=0,
+                independent_clean_streak=0,
+                related_concepts=[],
+                verdict_contexts=[],
+                last_clean_attempt_at=None,
+            )
 
         ordered_subs: Iterable[Submission] = (
             Submission.objects.filter(user=user)
@@ -586,6 +606,29 @@ def rebuild_user_memory(user, *, now: timezone.datetime | None = None) -> list[M
         )
         for sub in ordered_subs:
             update_memory_for_submission(sub, now=now)
+
+        # Restore snapshotted user overrides so chronological replay never clears them.
+        for fp_id, (was_dismissed, old_note, was_manual_rev) in overrides_by_id.items():
+            fp = MistakeFingerprint.objects.filter(id=fp_id, user=user).first()
+            if fp is None:
+                continue
+            changed_fields: list[str] = []
+            if fp.is_dismissed != was_dismissed:
+                fp.is_dismissed = was_dismissed
+                changed_fields.append("is_dismissed")
+            if fp.user_note != old_note:
+                fp.user_note = old_note
+                changed_fields.append("user_note")
+            if fp.manual_revision_marked != was_manual_rev:
+                fp.manual_revision_marked = was_manual_rev
+                changed_fields.append("manual_revision_marked")
+            if changed_fields:
+                fp.save(update_fields=[*changed_fields, "updated_at"])
+            if not fp.occurrences.exists():
+                if not (fp.is_dismissed or fp.user_note or fp.manual_revision_marked):
+                    fp.delete()
+            else:
+                recompute_fingerprint_lifecycle(fp, now=now)
 
     return list(
         MistakeFingerprint.objects.filter(user=user)

@@ -2,6 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LeetCodeAdapter } from "../src/adapters/leetcodeAdapter";
 import { LocalMockAdapter } from "../src/adapters/localMockAdapter";
 import { resolveAdapter } from "../src/adapters/registry";
+import {
+  loginToForesight,
+  logoutFromForesight,
+  refreshForesightToken,
+} from "../src/background/authManager";
 import { enqueueCapture, getSyncStatus, processSyncQueue } from "../src/background/syncQueue";
 import { captureCodeSnapshot } from "../src/content/snapshotManager";
 import { waitForVerdict } from "../src/content/verdictObserver";
@@ -185,6 +190,7 @@ describe("Foresight Sync Chrome MV3 Core", () => {
       accessToken: "jwt-acc",
       refreshToken: "jwt-ref",
       username: "rashij",
+      userId: 1,
       syncEnabled: true,
       syncPaused: false,
     });
@@ -239,5 +245,170 @@ describe("Foresight Sync Chrome MV3 Core", () => {
     const status = await getSyncStatus();
     expect(status.pendingCount).toBe(0);
     expect(status.lastSyncedProblem).toBe("Two Sum (WA)");
+  });
+
+  it("prevents concurrent refresh races, discards refresh after logout, and keeps session on 503 (C-01)", async () => {
+    const storageMock = createChromeStorageMock({
+      apiBaseUrl: "http://127.0.0.1:8000",
+      accessToken: "old-acc",
+      refreshToken: "old-ref",
+      username: "alice",
+      userId: 10,
+      syncEnabled: true,
+      syncPaused: false,
+    });
+    vi.stubGlobal("chrome", { storage: storageMock });
+
+    let refreshCount = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      refreshCount += 1;
+      await new Promise((r) => setTimeout(r, 20));
+      return new Response(JSON.stringify({ access: "new-acc", refresh: "new-ref" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    const [a, b, c] = await Promise.all([
+      refreshForesightToken(),
+      refreshForesightToken(),
+      refreshForesightToken(),
+    ]);
+    expect(refreshCount).toBe(1);
+    expect([a, b, c]).toEqual(["new-acc", "new-acc", "new-acc"]);
+    expect(storageMock.store.refreshToken).toBe("new-ref");
+
+    // Transient 503 must NOT log the user out
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: "Service Unavailable" }), {
+        status: 503,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    expect(await refreshForesightToken()).toBeNull();
+    expect(storageMock.store.accessToken).toBe("new-acc");
+
+    // Logout during in-flight refresh discards rotated tokens
+    let resolveRefresh!: (resp: Response) => void;
+    vi.spyOn(globalThis, "fetch").mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveRefresh = resolve;
+        })
+    );
+    const inFlight = refreshForesightToken();
+    await logoutFromForesight();
+    resolveRefresh(
+      new Response(JSON.stringify({ access: "stale-acc", refresh: "stale-ref" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    expect(await inFlight).toBeNull();
+    expect(storageMock.store.accessToken).toBeNull();
+    expect(storageMock.store.refreshToken).toBeNull();
+  });
+
+  it("isolates queued submissions across logout and account switching (H-11)", async () => {
+    const storageMock = createChromeStorageMock({
+      apiBaseUrl: "http://127.0.0.1:8000",
+      syncEnabled: true,
+      syncPaused: false,
+    });
+    vi.stubGlobal("chrome", { storage: storageMock });
+
+    const payloadA = {
+      client_submission_uuid: "uuid-user-a-1",
+      import_source: "browser_extension" as const,
+      platform: "leetcode",
+      external_id: "two-sum",
+      title: "Two Sum",
+      problem_url: "https://leetcode.com/problems/two-sum/",
+      difficulty: "easy",
+      tags: ["array"],
+      language: "cpp" as const,
+      verdict: "WA" as const,
+      runtime_ms: 10,
+      memory_kb: 1024,
+      passed_test_count: 5,
+      external_submission_id: "sub-a-1",
+      is_contest_submission: false,
+      source_code: "int main(){return 0;}",
+      submitted_at: "2026-12-19T10:00:00Z",
+      auto_analyze: true,
+    };
+
+    // Login as User A and queue offline submission
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          user: { id: 101, username: "demo_alice" },
+          tokens: { access: "acc-alice", refresh: "ref-alice" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+    await loginToForesight({
+      apiBaseUrl: "http://127.0.0.1:8000",
+      identifier: "demo_alice",
+      password: "pw",
+    });
+    expect(await enqueueCapture(payloadA, 1000)).toBe(1);
+
+    // Logout User A -> queue preserved safely, scoped to User A
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: "Logged out" }), { status: 200 })
+    );
+    await logoutFromForesight();
+    expect((await getSyncStatus()).pendingCount).toBe(0);
+
+    // Login as User B -> User A's submission must NEVER sync under User B
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          user: { id: 202, username: "demo_bob" },
+          tokens: { access: "acc-bob", refresh: "ref-bob" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+    await loginToForesight({
+      apiBaseUrl: "http://127.0.0.1:8000",
+      identifier: "demo_bob",
+      password: "pw",
+    });
+    expect((await getSyncStatus()).pendingCount).toBe(0);
+    const bobSync = await processSyncQueue(2000);
+    expect(bobSync).toEqual({ synced: 0, remaining: 0 });
+    expect(fetchSpy).toHaveBeenCalledTimes(1); // Only login call, zero sync-capture calls!
+
+    // Switch back to User A -> User A's unsynced submission IS preserved and syncs under User A
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: "Logged out" }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            user: { id: 101, username: "demo_alice" },
+            tokens: { access: "acc-alice-2", refresh: "ref-alice-2" },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ created: true }), {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+
+    await logoutFromForesight();
+    await loginToForesight({
+      apiBaseUrl: "http://127.0.0.1:8000",
+      identifier: "demo_alice",
+      password: "pw",
+    });
+    expect((await getSyncStatus()).pendingCount).toBe(1);
+    const aliceSync = await processSyncQueue(3000);
+    expect(aliceSync).toEqual({ synced: 1, remaining: 0 });
   });
 });

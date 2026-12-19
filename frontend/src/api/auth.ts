@@ -4,7 +4,7 @@ import type {
   OnboardingPayload,
   UserProfile,
 } from "../types/auth";
-import { apiRequest, clearStoredTokens, getStoredTokens, setStoredTokens } from "./client";
+import { apiRequest, clearStoredTokens, setStoredTokens } from "./client";
 
 export async function registerUser(input: {
   username: string;
@@ -34,14 +34,13 @@ export async function loginUser(input: {
 }
 
 export async function logoutUser(): Promise<void> {
-  const tokens = getStoredTokens();
   try {
-    if (tokens?.refresh) {
-      await apiRequest<{ detail: string }>("/api/auth/logout/", {
-        method: "POST",
-        body: JSON.stringify({ refresh: tokens.refresh }),
-      });
-    }
+    await apiRequest<{ detail: string }>("/api/auth/logout/", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+  } catch {
+    // Always clear client session state even if offline or token already expired.
   } finally {
     clearStoredTokens();
   }

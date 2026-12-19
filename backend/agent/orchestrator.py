@@ -95,14 +95,27 @@ def run_foresight_agent(
             if decision.run_static_analysis and submission is not None:
                 ok, result = registry.run_static_analyzer(ctx)
                 if ok and result is not None:
-                    ctx.analysis_result = result if isinstance(result, dict) else None
-                    findings_count = (
-                        len(result.get("findings", []))
-                        if isinstance(result, dict)
-                        else getattr(result, "mistakes", []).count()
-                        if hasattr(getattr(result, "mistakes", None), "count")
-                        else 0
-                    )
+                    if isinstance(result, tuple) and len(result) == 2:
+                        analysis_obj, mistakes_list = result
+                        findings_count = len(mistakes_list) if mistakes_list is not None else 0
+                        ctx.analysis_result = {
+                            "analysis_id": getattr(analysis_obj, "id", None),
+                            "status": getattr(analysis_obj, "status", None),
+                            "findings_count": findings_count,
+                        }
+                    elif isinstance(result, dict):
+                        ctx.analysis_result = result
+                        findings_count = len(result.get("findings", []))
+                    else:
+                        ctx.analysis_result = None
+                        mistakes_attr = getattr(result, "mistakes", None)
+                        findings_count = (
+                            mistakes_attr.count()
+                            if hasattr(mistakes_attr, "count")
+                            else len(mistakes_attr)
+                            if isinstance(mistakes_attr, (list, tuple))
+                            else 0
+                        )
                     ctx.record_step(
                         "static_analysis",
                         "ok",

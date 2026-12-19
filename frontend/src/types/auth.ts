@@ -43,7 +43,7 @@ export interface UserProfile {
 
 export interface AuthTokens {
   access: string;
-  refresh: string;
+  refresh?: string;
 }
 
 export interface AuthSessionPayload {

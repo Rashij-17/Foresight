@@ -9,6 +9,7 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
@@ -131,6 +132,9 @@ CORS_ALLOWED_ORIGINS = _get_csv(
     "CORS_ALLOWED_ORIGINS",
     ["http://localhost:5173", "http://127.0.0.1:5173"],
 )
+CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_HEADERS = (*default_headers, "x-foresight-auth-transport")
+CSRF_TRUSTED_ORIGINS = _get_csv("CSRF_TRUSTED_ORIGINS", CORS_ALLOWED_ORIGINS)
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -160,3 +164,13 @@ SIMPLE_JWT = {
     "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
+
+# HttpOnly refresh cookie settings for browser SPA authentication (C-04).
+# When frontend and backend share an origin (local Vite proxy or Vercel rewrites),
+# "Lax" is recommended. For direct cross-site Vercel -> Render requests, explicitly
+# set AUTH_REFRESH_COOKIE_SAMESITE=None and AUTH_REFRESH_COOKIE_SECURE=True.
+AUTH_REFRESH_COOKIE_NAME = os.getenv("AUTH_REFRESH_COOKIE_NAME", "foresight_refresh")
+AUTH_REFRESH_COOKIE_SAMESITE = os.getenv("AUTH_REFRESH_COOKIE_SAMESITE", "Lax")
+AUTH_REFRESH_COOKIE_SECURE = _get_bool("AUTH_REFRESH_COOKIE_SECURE", default=not DEBUG)
+AUTH_REFRESH_COOKIE_PATH = os.getenv("AUTH_REFRESH_COOKIE_PATH", "/api/auth/")
+AUTH_REFRESH_COOKIE_MAX_AGE = int(SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds())

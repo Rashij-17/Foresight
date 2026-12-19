@@ -133,9 +133,9 @@ class LoginSerializer(serializers.Serializer):
 
 
 class LogoutSerializer(serializers.Serializer):
-    """Validates refresh token for server-side blacklisting on logout."""
+    """Validates optional refresh token body for server-side blacklisting on logout."""
 
-    refresh = serializers.CharField()
+    refresh = serializers.CharField(required=False, allow_blank=True)
 
 
 class OnboardingSerializer(serializers.Serializer):

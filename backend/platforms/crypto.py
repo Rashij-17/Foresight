@@ -12,7 +12,12 @@ from django.core.exceptions import ImproperlyConfigured
 def _get_fernet() -> Fernet:
     raw_key = os.getenv("FIELD_ENCRYPTION_KEY", "").strip()
     if raw_key and not raw_key.startswith("replace-with-"):
-        return Fernet(raw_key.encode("utf-8"))
+        try:
+            return Fernet(raw_key.encode("utf-8"))
+        except (ValueError, TypeError) as exc:
+            raise ImproperlyConfigured(
+                "FIELD_ENCRYPTION_KEY is not a valid Fernet key."
+            ) from exc
 
     if settings.DEBUG:
         # Deterministic dev-only key derived from SECRET_KEY when FIELD_ENCRYPTION_KEY is unset.

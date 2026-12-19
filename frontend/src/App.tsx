@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LogOut, Link2, Settings, BrainCircuit, Map } from "lucide-react";
 import { fetchMe, logoutUser } from "./api/auth";
-import { clearStoredTokens, getStoredTokens } from "./api/client";
+import {
+  clearStoredTokens,
+  getAccessToken,
+  hasSessionHint,
+  onSessionExpired,
+  refreshAccessToken,
+} from "./api/client";
 import { fetchApiHealth, type HealthResponse } from "./api/health";
 import { AuthScreen } from "./components/AuthScreen";
 import { IntegrationsView } from "./components/IntegrationsView";
@@ -72,14 +78,27 @@ export function App() {
   }, [accountMenuOpen]);
 
   useEffect(() => {
+    return onSessionExpired(() => {
+      setUser(null);
+      setProfile(null);
+      setActiveNav("overview");
+    });
+  }, []);
+
+  useEffect(() => {
     let active = true;
     async function restoreSession() {
-      const tokens = getStoredTokens();
-      if (!tokens) {
+      if (!hasSessionHint()) {
         if (active) setSessionLoading(false);
         return;
       }
       try {
+        if (!getAccessToken()) {
+          const refreshed = await refreshAccessToken();
+          if (!refreshed) {
+            return;
+          }
+        }
         const me = await fetchMe();
         if (active) {
           setUser(me.user);

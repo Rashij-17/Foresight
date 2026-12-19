@@ -305,40 +305,61 @@ def ingest_structured_rows(
 
     for idx, row in enumerate(rows, start=1):
         try:
-            problem_url = (row.get("problem_url") or row.get("canonical_url") or "").strip()
+            if not isinstance(row, dict):
+                raise ValueError("Row must be an object.")
+            problem_url = str(row.get("problem_url") or row.get("canonical_url") or "").strip()[:500]
             parsed = parse_problem_url(problem_url) if problem_url else None
 
             platform = (
-                (row.get("platform") or (parsed.platform if parsed else "other")).strip().lower()
+                str(row.get("platform") or (parsed.platform if parsed else "other")).strip().lower()
             )
             if platform not in dict(Problem._meta.get_field("platform").choices):
                 platform = "other"
 
-            ext_prob_id = (
+            ext_prob_id = str(
                 row.get("problem_id")
                 or row.get("external_id")
                 or (parsed.external_id if parsed else "")
-            )
-            title = (
+            ).strip()[:128]
+            title = str(
                 row.get("problem_title")
                 or row.get("title")
                 or (parsed.title_hint if parsed else "")
                 or ext_prob_id
                 or "Untitled Problem"
-            )
+            ).strip()[:255]
             raw_tags_val = row.get("tags") or row.get("raw_tags") or []
             if isinstance(raw_tags_val, str):
-                tags = [t.strip() for t in raw_tags_val.replace(";", ",").split(",") if t.strip()]
+                tags = [t.strip()[:64] for t in raw_tags_val.replace(";", ",").split(",") if t.strip()][:30]
+            elif isinstance(raw_tags_val, list):
+                tags = [str(t).strip()[:64] for t in raw_tags_val if str(t).strip()][:30]
             else:
-                tags = [str(t).strip() for t in raw_tags_val if str(t).strip()]
+                tags = []
+
+            passed_tests = _normalize_optional_int(row.get("passed_test_count"))
+            runtime_ms = _normalize_optional_int(row.get("runtime_ms"))
+            memory_kb = _normalize_optional_int(row.get("memory_kb"))
+            for field_name, val in (
+                ("passed_test_count", passed_tests),
+                ("runtime_ms", runtime_ms),
+                ("memory_kb", memory_kb),
+            ):
+                if val is not None and val < 0:
+                    raise ValueError(f"{field_name} must be non-negative.")
+
+            source_code_val = row.get("source_code")
+            if source_code_val is not None and not isinstance(source_code_val, str):
+                raise ValueError("source_code must be a string.")
+
+            ext_sub_id = str(row.get("external_submission_id") or "").strip()[:128]
 
             diff_label, diff_num = _parse_difficulty_numeric(
                 row.get("difficulty_numeric") or row.get("difficulty")
             )
             problem = upsert_problem(
                 platform=platform,
-                external_id=str(ext_prob_id),
-                title=str(title),
+                external_id=ext_prob_id,
+                title=title,
                 canonical_url=parsed.canonical_url if parsed else problem_url,
                 difficulty_label=diff_label,
                 difficulty_numeric=diff_num,
@@ -350,14 +371,14 @@ def ingest_structured_rows(
                 problem=problem,
                 platform=platform,
                 import_source=import_source,
-                language=str(row.get("language") or "cpp"),
-                verdict=str(row.get("verdict") or "UNKNOWN"),
+                language=str(row.get("language") or "cpp")[:64],
+                verdict=str(row.get("verdict") or "UNKNOWN")[:64],
                 submitted_at=_parse_datetime_safe(row.get("submitted_at")),
-                external_submission_id=str(row.get("external_submission_id") or ""),
-                passed_test_count=_normalize_optional_int(row.get("passed_test_count")),
-                runtime_ms=_normalize_optional_int(row.get("runtime_ms")),
-                memory_kb=_normalize_optional_int(row.get("memory_kb")),
-                source_code=row.get("source_code"),
+                external_submission_id=ext_sub_id,
+                passed_test_count=passed_tests,
+                runtime_ms=runtime_ms,
+                memory_kb=memory_kb,
+                source_code=source_code_val,
                 is_contest_submission=str(row.get("is_contest_submission", "")).lower()
                 in {"1", "true", "yes"},
                 recompute_sequence=False,

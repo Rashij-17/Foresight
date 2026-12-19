@@ -66,6 +66,8 @@ class MLTrainView(APIView):
             return Response({"detail": str(exc), "consent_required": True}, status=status.HTTP_403_FORBIDDEN)
         except InsufficientTrainingDataError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         return Response(MLModelRunSerializer(run).data, status=status.HTTP_201_CREATED)
 
@@ -85,7 +87,13 @@ class MLPredictView(APIView):
         if sub is None:
             raise Http404("Submission not found.")
 
-        prediction = predict_submission_category(request.user, sub)
+        try:
+            prediction = predict_submission_category(request.user, sub)
+        except ConsentRequiredError as exc:
+            return Response(
+                {"available": False, "consent_required": True, "detail": str(exc)},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if prediction is None:
             return Response(
                 {"available": False, "detail": "No promoted ML model trained yet."},

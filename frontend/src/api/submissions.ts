@@ -10,9 +10,7 @@ import type {
   SyncCaptureResponse,
   SyncStatusResponse,
 } from "../types/submissions";
-import { apiRequest, getStoredTokens } from "./client";
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
+import { apiRequest } from "./client";
 
 export async function listSubmissions(filters?: {
   platform?: string;
@@ -56,17 +54,10 @@ export async function createManualSubmission(input: {
 export async function uploadSubmissionWithFile(
   formData: FormData
 ): Promise<{ created: boolean; duplicate: boolean; submission: SubmissionDetail }> {
-  const tokens = getStoredTokens();
-  const res = await fetch(`${API_BASE}/api/submissions/manual/`, {
+  return apiRequest("/api/submissions/manual/", {
     method: "POST",
-    headers: tokens?.access ? { Authorization: `Bearer ${tokens.access}` } : {},
     body: formData,
   });
-  const payload = await res.json();
-  if (!res.ok) {
-    throw new Error(payload.detail ?? "File upload failed.");
-  }
-  return payload;
 }
 
 export async function attachSourceCode(
@@ -87,19 +78,12 @@ export async function importCsvText(csvText: string): Promise<BatchImportSummary
 }
 
 export async function importCsvFile(file: File): Promise<BatchImportSummary> {
-  const tokens = getStoredTokens();
   const fd = new FormData();
   fd.append("file", file);
-  const res = await fetch(`${API_BASE}/api/submissions/import-csv/`, {
+  return apiRequest<BatchImportSummary>("/api/submissions/import-csv/", {
     method: "POST",
-    headers: tokens?.access ? { Authorization: `Bearer ${tokens.access}` } : {},
     body: fd,
   });
-  const payload = await res.json();
-  if (!res.ok) {
-    throw new Error(payload.detail ?? "CSV file import failed.");
-  }
-  return payload as BatchImportSummary;
 }
 
 export async function importJsonSubmissions(

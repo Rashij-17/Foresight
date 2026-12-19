@@ -3,7 +3,7 @@
 from django.db import IntegrityError
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -98,14 +98,32 @@ class PlatformAccountSyncView(APIView):
 
 
 class CodeforcesProblemsetSyncView(APIView):
-    """Sync Codeforces public problemset catalog into local Problem table."""
+    """Sync Codeforces public problemset catalog into local Problem table (admin only)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsAdminUser]
 
     def post(self, request: Request) -> Response:
-        raw_limit = request.data.get("limit")
-        limit = int(raw_limit) if raw_limit not in (None, "") else 500
-        limit = max(1, min(limit, 5000))
+        raw_limit = request.data.get("limit") if isinstance(request.data, dict) else None
+        if raw_limit in (None, ""):
+            limit = 500
+        elif isinstance(raw_limit, bool):
+            return Response(
+                {"detail": "limit must be an integer between 1 and 5000."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        else:
+            try:
+                limit = int(raw_limit)
+            except (TypeError, ValueError):
+                return Response(
+                    {"detail": "limit must be an integer between 1 and 5000."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        if limit < 1 or limit > 5000:
+            return Response(
+                {"detail": "limit must be between 1 and 5000."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         try:
             result = sync_codeforces_problemset(limit=limit)
         except PlatformAdapterError as exc:

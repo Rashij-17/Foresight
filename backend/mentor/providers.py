@@ -213,6 +213,12 @@ def _build_socratic_prompt(context: GroundedMentorContext) -> str:
     return "\n".join(lines)
 
 
+def is_ollama_enabled() -> bool:
+    """Return True only when OLLAMA_ENABLED is explicitly enabled in env."""
+    raw = os.getenv("OLLAMA_ENABLED", "False").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
 class OllamaMentorProvider(BaseMentorProvider):
     """Local-only Ollama provider calling http://127.0.0.1:11434 (zero external egress)."""
 
@@ -229,6 +235,8 @@ class OllamaMentorProvider(BaseMentorProvider):
         self.timeout_sec = timeout_sec
 
     def is_available(self) -> bool:
+        if not is_ollama_enabled():
+            return False
         try:
             res = requests.get(f"{self.base_url}/api/tags", timeout=1.2)
             return res.status_code == 200
@@ -273,7 +281,7 @@ class OllamaMentorProvider(BaseMentorProvider):
 
 
 def resolve_mentor_provider(*, prefer_template: bool = False) -> BaseMentorProvider:
-    if prefer_template:
+    if prefer_template or not is_ollama_enabled():
         return TemplateFallbackProvider()
     ollama = OllamaMentorProvider()
     if ollama.is_available():
