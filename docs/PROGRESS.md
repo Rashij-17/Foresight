@@ -1,6 +1,6 @@
 # Foresight — Progress Log
 
-**Current Phase:** Phase 12 — Local ML Mistake Classifier (Consent-Gated) (**Complete**) → Ready for **Phase 13: Predictive Mistake Prevention (Contest-Gated)**
+**Current Phase:** Phase 13 — Predictive Mistake Prevention (Contest-Gated) (**Complete**) → Ready for **Phase 14: Additional Platform Adapters & Python/Java Analysis**
 
 ---
 
@@ -21,14 +21,18 @@
 | **Phase 10** | Custom Deterministic Foresight Intelligence Agent | **Done** | `agent` app (`AgentRun`, `AgentContext`, `ToolRegistry`, `DecisionPolicy`, 10-step orchestrator) + `AgentRunsPanel` UI; **Full Zero-Cost MVP complete**; 51 backend + 12 frontend tests passing |
 | **Phase 11** | Optional Local AI Mentor (Ollama `Qwen2.5-Coder`) | **Done** | `mentor` app (`MentorSession`, `TemplateFallbackProvider`, `OllamaMentorProvider`, contest lockout `403`, progressive levels 1–3) + `MentorPanel` UI; 54 backend + 13 frontend tests passing |
 | **Phase 12** | Custom Trained ML Mistake Classification Model | **Done** | `ml_classifier` app (`MLModelRun`, `GroupKFold` by `problem_id`, strict `allow_ml_training_consent` gate, baseline F1 promotion gate, joblib artifacts) |
-| **Phase 13** | Predictive Mistake Prevention (Contest-Gated) | Next | Module K |
-| **Phase 14** | Additional Platform Adapters & Python/Java Analysis | Post-MVP | Modules B & D |
+| **Phase 13** | Predictive Mistake Prevention (Contest-Gated) | **Done** | `prevention` app (`POST /api/prevention/check/`, live contest lockout `403`, direct AST + concept-history alerts) + Practice Workspace **Check Risks** UI |
+| **Phase 14** | Additional Platform Adapters & Python/Java Analysis | Next | Modules B & D |
 | **Phase 15** | User-Authorized Browser Extension | **Done** | MV3 `Foresight Sync` v0.2.0 (`LeetCodeAdapter` + read-only `MAIN`-world Monaco bridge, contest lockout, offline retry queue, matte-black editorial popup/toast/badge); 6 extension tests passing, live-verified on LeetCode |
 | **Phase 16** | Evaluation Benchmark, Security Audit, Deployment & Portfolio Docs | Post-MVP | Section 12 |
 
 ---
 
 ## Log Entries
+
+- **2026-12-19 (Phase 13 — Predictive Mistake Prevention):** Implemented contest-gated pre-submit risk checker (Module K):
+  - Added `prevention` Django app exposing `POST /api/prevention/check/` inspecting draft C++ code via `run_cpp_static_pipeline` and cross-referencing active `MistakeFingerprint` memory for direct code-pattern and concept-history alerts (`is_confirmed_bug: false`, non-spoiler checklist tips).
+  - Enforced **HTTP `403` live contest lockout** when `is_contest_active=True`, bumped `/api/health/` to `phase: 13`, and integrated **Check Risks** + alert display directly inside `PracticeWorkspacePanel` (hidden during Live Contest Mode).
 
 - **2026-12-19 (Phase 12 — Local ML Mistake Classifier):** Implemented consent-gated, group-validated scikit-learn mistake classification (Module N):
   - Added `ml_classifier` Django app (`MLModelRun`, `ml_classifier.0001_initial`), strict static + metadata feature extractor (`NULL` vs `0` missingness indicator flags), and trainer supporting `LogisticRegression`, `DecisionTreeClassifier`, `RandomForestClassifier`, and `LinearSVC`.

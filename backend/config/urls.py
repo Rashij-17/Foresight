@@ -16,4 +16,5 @@ urlpatterns = [
     path("api/", include("agent.urls")),
     path("api/", include("mentor.urls")),
     path("api/", include("ml_classifier.urls")),
+    path("api/", include("prevention.urls")),
 ]

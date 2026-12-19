@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Lock, Play, Sparkles } from "lucide-react";
+import { Lock, Play, ShieldAlert, Sparkles } from "lucide-react";
 import { parseProblemUrl } from "../api/platforms";
+import { checkPreSubmitRisk, type PreSubmitCheckResponse } from "../api/prevention";
 import { syncCaptureSubmission } from "../api/submissions";
 import type {
   PlatformId,
@@ -78,6 +79,8 @@ export function PracticeWorkspacePanel({
   const [runtimeInput, setRuntimeInput] = useState("");
   const [memoryInput, setMemoryInput] = useState("");
   const [saving, setSaving] = useState(false);
+  const [checkingRisk, setCheckingRisk] = useState(false);
+  const [riskResult, setRiskResult] = useState<PreSubmitCheckResponse | null>(null);
   const [lastResult, setLastResult] = useState<SyncCaptureResponse | null>(null);
 
   useEffect(() => {
@@ -100,6 +103,26 @@ export function PracticeWorkspacePanel({
       }));
     } catch (err) {
       onError(err instanceof Error ? err.message : "Could not parse problem URL.");
+    }
+  }
+
+  async function handleCheckRisks() {
+    if (draft.isContestMode) {
+      setRiskResult(null);
+      return;
+    }
+    setCheckingRisk(true);
+    try {
+      const res = await checkPreSubmitRisk({
+        source_code: draft.code,
+        language: draft.language,
+        is_contest_active: draft.isContestMode,
+      });
+      setRiskResult(res);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Pre-submit risk check failed.");
+    } finally {
+      setCheckingRisk(false);
     }
   }
 
@@ -307,22 +330,81 @@ export function PracticeWorkspacePanel({
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="aurora-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs disabled:opacity-60"
-          >
-            <Play className="w-3.5 h-3.5" />
-            <span>
-              {saving
-                ? "Capturing..."
-                : draft.isContestMode
-                  ? "Record Contest Attempt"
-                  : "Capture Attempt & Auto-Analyze"}
-            </span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {!draft.isContestMode && (
+              <button
+                type="button"
+                disabled={checkingRisk}
+                onClick={() => void handleCheckRisks()}
+                className="aurora-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs disabled:opacity-60"
+              >
+                <ShieldAlert className="w-3.5 h-3.5" style={{ color: "var(--accent-peach)" }} />
+                <span>{checkingRisk ? "Checking..." : "Check Risks"}</span>
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={saving}
+              className="aurora-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs disabled:opacity-60"
+            >
+              <Play className="w-3.5 h-3.5" />
+              <span>
+                {saving
+                  ? "Capturing..."
+                  : draft.isContestMode
+                    ? "Record Contest Attempt"
+                    : "Capture Attempt & Auto-Analyze"}
+              </span>
+            </button>
+          </div>
         </div>
       </form>
+
+      {riskResult && !draft.isContestMode && (
+        <div
+          className="rounded-lg border px-4 py-3 text-xs space-y-2"
+          aria-label="Pre-Submit Risk Alerts"
+          style={{
+            borderColor:
+              riskResult.risk_level === "high"
+                ? "var(--color-error-border)"
+                : riskResult.risk_level === "moderate"
+                  ? "var(--color-warning-border)"
+                  : "var(--color-success-border)",
+            backgroundColor:
+              riskResult.risk_level === "high"
+                ? "var(--color-error-soft)"
+                : riskResult.risk_level === "moderate"
+                  ? "var(--color-warning-soft)"
+                  : "var(--color-success-soft)",
+          }}
+        >
+          <div className="flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.08em]">
+            <span>Pre-submit risk: {riskResult.risk_level}</span>
+            <span style={{ color: "var(--text-muted)" }}>
+              {riskResult.alert_count} alert(s) · advisory only
+            </span>
+          </div>
+          {riskResult.alerts.length === 0 ? (
+            <p style={{ color: "var(--color-success)" }}>
+              No recurring mistake patterns matched this draft.
+            </p>
+          ) : (
+            <ul className="space-y-1.5" style={{ color: "var(--text-primary)" }}>
+              {riskResult.alerts.slice(0, 4).map((alert, i) => (
+                <li key={i} className="leading-relaxed">
+                  <span>{alert.message}</span>
+                  {alert.checklist_tip && (
+                    <span className="block text-[11px] mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                      Check: {alert.checklist_tip}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {lastResult && (
         <div
