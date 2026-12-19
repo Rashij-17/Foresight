@@ -42,12 +42,13 @@ function parsePassedTests(text: string): number | null {
 }
 
 const KNOWN_VERDICT_PATTERNS: Array<[RegExp, string]> = [
+  [/\bAccepted/, "Accepted"],
   [/\bAccepted\b/i, "Accepted"],
-  [/\bWrong Answer\b/i, "Wrong Answer"],
-  [/\bTime Limit Exceeded\b/i, "Time Limit Exceeded"],
-  [/\bMemory Limit Exceeded\b/i, "Memory Limit Exceeded"],
-  [/\bRuntime Error\b/i, "Runtime Error"],
-  [/\bCompile Error\b|\bCompilation Error\b/i, "Compilation Error"],
+  [/\bWrong Answer/i, "Wrong Answer"],
+  [/\bTime Limit Exceeded/i, "Time Limit Exceeded"],
+  [/\bMemory Limit Exceeded/i, "Memory Limit Exceeded"],
+  [/\bRuntime Error/i, "Runtime Error"],
+  [/\b(?:Compile Error|Compilation Error)/i, "Compilation Error"],
 ];
 
 function extractVerdictLabel(text: string): string | null {
@@ -324,7 +325,7 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
       resultEl.parentElement ||
       resultEl;
 
-    const headText = (resultEl.textContent ?? "").trim();
+    const headText = ((resultEl as HTMLElement).innerText || resultEl.textContent || "").trim();
     const firstLine = headText.slice(0, 120);
     const subMatch = window.location.pathname.match(SUB_ID_REGEX);
     const sig = `${subMatch?.[1] ?? ""}|${firstLine}`;
