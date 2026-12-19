@@ -1,14 +1,35 @@
 import type { SyncStatusSummary } from "../core/types";
-import { getAuthState, loginToForesight, logoutFromForesight } from "./authManager";
-import { enqueueCapture, getSyncStatus, processSyncQueue } from "./syncQueue";
+import { loginToForesight, logoutFromForesight } from "./authManager";
+import {
+  enqueueCapture,
+  getSyncStatus,
+  processSyncQueue,
+  requeueAllForCurrentUser,
+} from "./syncQueue";
 
 const SYNC_ALARM_NAME = "foresightSyncRetry";
+const CLEAR_BADGE_ALARM = "foresightClearBadge";
+const PRIVILEGED_TYPES = new Set(["LOGIN", "LOGOUT", "TOGGLE_PAUSE", "RETRY_NOW"]);
+
+function ensureSyncAlarm(): void {
+  if (!chrome.alarms?.create) return;
+  chrome.alarms.get?.(SYNC_ALARM_NAME, (existing) => {
+    if (!existing) {
+      chrome.alarms.create(SYNC_ALARM_NAME, { periodInMinutes: 1 });
+    }
+  });
+}
 
 function updateBadge(status: SyncStatusSummary, justSyncedCount = 0): void {
   if (!chrome.action?.setBadgeText) return;
   if (status.paused) {
     void chrome.action.setBadgeText({ text: "II" });
     void chrome.action.setBadgeBackgroundColor?.({ color: "#EBBE7D" });
+    return;
+  }
+  if (status.failedCount > 0) {
+    void chrome.action.setBadgeText({ text: "!" });
+    void chrome.action.setBadgeBackgroundColor?.({ color: "#FF9076" });
     return;
   }
   if (status.pendingCount > 0) {
@@ -19,9 +40,7 @@ function updateBadge(status: SyncStatusSummary, justSyncedCount = 0): void {
   if (justSyncedCount > 0) {
     void chrome.action.setBadgeText({ text: "OK" });
     void chrome.action.setBadgeBackgroundColor?.({ color: "#AFC999" });
-    setTimeout(() => {
-      void chrome.action.setBadgeText({ text: "" });
-    }, 4000);
+    chrome.alarms?.create?.(CLEAR_BADGE_ALARM, { delayInMinutes: 0.25 });
     return;
   }
   void chrome.action.setBadgeText({ text: "" });
@@ -33,24 +52,63 @@ chrome.runtime.onInstalled.addListener(() => {
       void chrome.storage.local.set({ syncEnabled: true, syncPaused: false });
     }
   });
-  chrome.alarms.create(SYNC_ALARM_NAME, { periodInMinutes: 1 });
+  ensureSyncAlarm();
 });
+
+chrome.runtime.onStartup?.addListener(() => {
+  ensureSyncAlarm();
+  void (async () => {
+    const res = await processSyncQueue();
+    updateBadge(await getSyncStatus(), res.synced);
+  })();
+});
+
+// Ensure retry alarm exists even after MV3 worker restarts.
+ensureSyncAlarm();
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === SYNC_ALARM_NAME) {
-    void processSyncQueue();
+    void (async () => {
+      const res = await processSyncQueue();
+      updateBadge(await getSyncStatus(), res.synced);
+    })();
+  } else if (alarm.name === CLEAR_BADGE_ALARM) {
+    void (async () => {
+      updateBadge(await getSyncStatus(), 0);
+    })();
   }
 });
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // Reject messages from external extensions or unexpected senders (Step 9).
+  if (sender?.id && chrome.runtime?.id && sender.id !== chrome.runtime.id) {
+    sendResponse({ ok: false, error: "Unauthorized sender." });
+    return false;
+  }
+
+  const msgType = typeof message?.type === "string" ? message.type : "";
+  // Privileged auth/control commands are allowed ONLY from extension UI (popup), never content scripts.
+  if (PRIVILEGED_TYPES.has(msgType) && sender?.tab) {
+    sendResponse({ ok: false, error: "Action restricted to extension popup." });
+    return false;
+  }
+
   void (async () => {
     try {
-      switch (message?.type) {
+      switch (msgType) {
         case "GET_SYNC_STATUS": {
           sendResponse(await getSyncStatus());
           return;
         }
         case "LOGIN": {
+          if (
+            typeof message.apiBaseUrl !== "string" ||
+            typeof message.identifier !== "string" ||
+            typeof message.password !== "string"
+          ) {
+            sendResponse({ ok: false, error: "Invalid login payload." });
+            return;
+          }
           await loginToForesight({
             apiBaseUrl: message.apiBaseUrl,
             identifier: message.identifier,
@@ -86,6 +144,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           return;
         }
         case "ENQUEUE_CAPTURE": {
+          if (!message.payload || typeof message.payload.client_submission_uuid !== "string") {
+            sendResponse({ ok: false, error: "Invalid submission payload." });
+            return;
+          }
           await enqueueCapture(message.payload);
           const result = await processSyncQueue();
           const nextStatus = await getSyncStatus();
@@ -94,16 +156,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           return;
         }
         case "RETRY_NOW": {
-          const auth = await getAuthState();
-          const queueData = await chrome.storage.local.get(["syncQueue"]);
-          const q = Array.isArray(queueData.syncQueue) ? queueData.syncQueue : [];
-          await chrome.storage.local.set({
-            syncQueue: q.map((item) =>
-              auth.ownerKey && item.ownerKey === auth.ownerKey
-                ? { ...item, nextTryAt: 0 }
-                : item
-            ),
-          });
+          await requeueAllForCurrentUser();
           const result = await processSyncQueue();
           const nextStatus = await getSyncStatus();
           updateBadge(nextStatus, result.synced);
@@ -121,5 +174,5 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     }
   })();
 
-  return true; // keep async message channel open
+  return true;
 });

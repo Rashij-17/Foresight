@@ -1,12 +1,19 @@
+import type { PlatformSyncAdapter } from "../adapters/base";
 import { resolveAdapter } from "../adapters/registry";
 import { normalizeCapturePayload } from "../core/normalizer";
 import { captureCodeSnapshot } from "./snapshotManager";
 import { waitForVerdict } from "./verdictObserver";
 
+let toastTimerId: ReturnType<typeof setTimeout> | null = null;
+
 function showCaptureToast(
   message: string,
   tone: "success" | "warning" | "error" = "success"
 ): void {
+  if (toastTimerId !== null) {
+    clearTimeout(toastTimerId);
+    toastTimerId = null;
+  }
   const existing = document.getElementById("foresight-sync-toast");
   existing?.remove();
 
@@ -67,51 +74,101 @@ function showCaptureToast(
   toast.append(dot, brand, sep, text);
   document.body?.appendChild(toast);
 
-  setTimeout(() => {
+  toastTimerId = setTimeout(() => {
     toast.remove();
+    toastTimerId = null;
   }, 4800);
 }
 
-async function initContentObserver(): Promise<void> {
-  const adapter = resolveAdapter(document, window.location.href);
-  if (!adapter) {
-    return;
+class ContentLifecycleManager {
+  private activeUrl = "";
+  private activeAdapter: PlatformSyncAdapter | null = null;
+  private detachListeners: (() => void) | null = null;
+  private pendingAbort: AbortController | null = null;
+  private urlCheckTimer: ReturnType<typeof setInterval> | null = null;
+  private boundOnRouteChange = () => this.syncToCurrentUrl();
+  private boundOnTeardown = () => this.teardown();
+
+  start(): void {
+    this.syncToCurrentUrl();
+    window.addEventListener("popstate", this.boundOnRouteChange);
+    window.addEventListener("hashchange", this.boundOnRouteChange);
+    window.addEventListener("pagehide", this.boundOnTeardown);
+    // Lightweight URL poll handles SPA history.pushState transitions without monkey-patching page globals.
+    this.urlCheckTimer = setInterval(this.boundOnRouteChange, 750);
   }
 
-  document.documentElement.dataset.foresightSyncReady = "true";
-  document.documentElement.dataset.foresightAdapter = adapter.id;
-  let activeSubmit = false;
+  private abortPendingSubmission(): void {
+    if (this.pendingAbort) {
+      this.pendingAbort.abort();
+      this.pendingAbort = null;
+    }
+  }
 
-  adapter.attachSubmitListener(document, () => {
-    if (activeSubmit) return;
-    activeSubmit = true;
+  private cleanupAdapter(): void {
+    this.abortPendingSubmission();
+    if (this.detachListeners) {
+      this.detachListeners();
+      this.detachListeners = null;
+    }
+    const resettable = this.activeAdapter as { resetTransientState?: () => void } | null;
+    resettable?.resetTransientState?.();
+    this.activeAdapter = null;
+    delete document.documentElement.dataset.foresightSyncReady;
+    delete document.documentElement.dataset.foresightAdapter;
+  }
+
+  private teardown(): void {
+    this.cleanupAdapter();
+    if (this.urlCheckTimer !== null) {
+      clearInterval(this.urlCheckTimer);
+      this.urlCheckTimer = null;
+    }
+    window.removeEventListener("popstate", this.boundOnRouteChange);
+    window.removeEventListener("hashchange", this.boundOnRouteChange);
+    window.removeEventListener("pagehide", this.boundOnTeardown);
+  }
+
+  private syncToCurrentUrl(): void {
+    const url = window.location.href;
+    if (url === this.activeUrl) {
+      return;
+    }
+    this.activeUrl = url;
+    this.cleanupAdapter();
+
+    const adapter = resolveAdapter(document, url);
+    if (!adapter) {
+      void chrome.runtime.sendMessage({ type: "SET_CONTEST_LOCKOUT", active: false }).catch(() => {});
+      return;
+    }
+
+    this.activeAdapter = adapter;
+    document.documentElement.dataset.foresightSyncReady = "true";
+    document.documentElement.dataset.foresightAdapter = adapter.id;
+
+    // Update contest lockout state proactively whenever navigating into or out of /contest/.
+    const isContestRoute = adapter.isLiveContest(document);
+    void chrome.runtime
+      .sendMessage({ type: "SET_CONTEST_LOCKOUT", active: isContestRoute })
+      .catch(() => {});
+
+    this.detachListeners = adapter.attachSubmitListener(document, () => {
+      this.handleSubmit(adapter);
+    });
+  }
+
+  private handleSubmit(adapter: PlatformSyncAdapter): void {
+    // Supersede any older pending waitForVerdict observer cleanly (no leaks).
+    this.abortPendingSubmission();
+    const controller = new AbortController();
+    this.pendingAbort = controller;
 
     void (async () => {
       try {
-        // Optional MAIN-world Monaco buffer read (strictly on explicit submit)
-        const bridgeAdapter = adapter as { prefetchFromBridge?: () => Promise<void> };
-        if (typeof bridgeAdapter.prefetchFromBridge === "function") {
-          await bridgeAdapter.prefetchFromBridge();
-        }
-
-        let snapshot;
-        try {
-          snapshot = captureCodeSnapshot(adapter, document);
-        } catch (err) {
-          showCaptureToast(
-            err instanceof Error ? err.message : "Could not capture editor snapshot.",
-            "error"
-          );
-          return;
-        }
-
-        if (!snapshot) {
-          return;
-        }
-
-        // Start observing right after synchronous click handlers clear any prior verdict
-        const verdictPromise = waitForVerdict(adapter, document, 65_000);
+        // 1. Check auth/pause BEFORE starting any observer or timer (zero leak when idle/paused).
         const status = await chrome.runtime.sendMessage({ type: "GET_SYNC_STATUS" });
+        if (controller.signal.aborted) return;
 
         if (!status?.authenticated) {
           showCaptureToast("Open extension popup to sign in and sync.", "warning");
@@ -122,14 +179,40 @@ async function initContentObserver(): Promise<void> {
           return;
         }
 
+        // 2. Read full Monaco buffer strictly on explicit submit.
+        const bridgeAdapter = adapter as { prefetchFromBridge?: () => Promise<void> };
+        if (typeof bridgeAdapter.prefetchFromBridge === "function") {
+          await bridgeAdapter.prefetchFromBridge();
+        }
+        if (controller.signal.aborted) return;
+
+        // 3. Snapshot code immediately so later edits cannot contaminate this submission.
+        let snapshot;
+        try {
+          snapshot = captureCodeSnapshot(adapter, document);
+        } catch (err) {
+          showCaptureToast(
+            err instanceof Error ? err.message : "Could not capture editor snapshot.",
+            "error"
+          );
+          return;
+        }
+        if (!snapshot) {
+          showCaptureToast("Editor code was empty; nothing captured.", "warning");
+          return;
+        }
+
         await chrome.runtime.sendMessage({
           type: "SET_CONTEST_LOCKOUT",
           active: snapshot.is_contest_submission,
         });
 
-        const observed = await verdictPromise;
+        // 4. Observe dedicated result container with AbortSignal cleanup.
+        const observed = await waitForVerdict(adapter, document, 65_000, controller.signal);
+        if (controller.signal.aborted) return;
+
         if (!observed) {
-          showCaptureToast("Timed out waiting for verdict.", "warning");
+          showCaptureToast("No submission verdict detected (timed out).", "warning");
           return;
         }
 
@@ -155,19 +238,26 @@ async function initContentObserver(): Promise<void> {
             `Queued ${payload.title} · ${payload.verdict} (${res.remaining} pending)`,
             "warning"
           );
+        } else if (res.status?.failedCount > 0) {
+          showCaptureToast(res.status.lastError || "Submission sync failed.", "error");
         } else if (res.status?.lastError) {
           showCaptureToast(res.status.lastError, "error");
         }
       } catch (err) {
-        showCaptureToast(
-          err instanceof Error ? err.message : "Extension communication error.",
-          "error"
-        );
+        if (!controller.signal.aborted) {
+          showCaptureToast(
+            err instanceof Error ? err.message : "Extension communication error.",
+            "error"
+          );
+        }
       } finally {
-        activeSubmit = false;
+        if (this.pendingAbort === controller) {
+          this.pendingAbort = null;
+        }
       }
     })();
-  });
+  }
 }
 
-void initContentObserver();
+const manager = new ContentLifecycleManager();
+manager.start();

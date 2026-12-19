@@ -641,7 +641,8 @@ Original findings above are preserved verbatim. See [PHASE_1_REPORT.md](file:///
 | **C-03** | Phase 2 | **Resolved & Verified** | `DEBUG=False` default, proxy-safe HTTPS, cookies, staged HSTS, WhiteNoise, redacted logging; `check --deploy` down to staged `W005`/`W021` only |
 | **C-05** | Phase 2 | **Resolved & Verified** | Rebuilt `requirements.txt` (runtime + prod + ML) & `requirements-dev.txt`; Python `3.14` pinned |
 | **H-08** | Phase 1 + 2 | **Resolved & Verified** | Consent check, revocation purge, **PostgreSQL `BinaryField` + HMAC-SHA256** persistence (no local disk!) |
-| **H-11** | Phase 1 | **Partially Resolved (Isolation/Queue Done)** | Cross-account `ownerKey` scoping, logout isolation, queue lock & 60s lease recovery done; observer leak, `doc.body` fallback & SPA re-init deferred |
-| **H-12** | Phase 2 | **Resolved & Verified** | Split `manifest.dev.json` / `manifest.prod.json`, `0` mock/localhost refs in prod build, `optional_host_permissions` |
+| **H-11** | Phase 1 + 3 | **Resolved & Verified** | Cross-account `ownerKey`, queue lock, 60s lease, no `doc.body`/`console-result` fallback, `AbortSignal` cleanup, SPA lifecycle manager |
+| **H-12** | Phase 2 + 3 | **Resolved & Verified** | Split dev/prod manifests, SPA `leetcode.com/*`, `0` mock/localhost refs in prod build, `foresight-sync-v0.2.0-prod.zip` packaged |
+| **M-14** | Phase 3 | **Resolved & Verified** | Focused Monaco editor, jittered backoff + `MAX_RETRIES=8` + dead-letter queue + `Retry-After`, `onStartup` alarms, sender validation, popup failed/last-synced UX |
 | **M-18** | Phase 1 | **Reviewed — Deferred** | `npm audit --omit=dev` = **0 vulnerabilities**; `vitest` 3→5 breaking upgrade deferred |
-| **H-09, H-10, H-11 (DOM/SPA), H-13–H-20, M-01–M-17, O-01–O-08** | Phase 3+ | **Open** | Scheduled for subsequent controlled phases |
+| **H-09, H-10, H-13–H-20, M-01–M-13, M-15–M-17, O-01–O-08** | Phase 4+ | **Open** | Scheduled for subsequent controlled phases |

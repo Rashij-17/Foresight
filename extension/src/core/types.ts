@@ -56,6 +56,8 @@ export interface QueuedSubmission {
   retries: number;
   nextTryAt: number;
   lastError?: string;
+  failedAt?: string;
+  permanentFailure?: boolean;
 }
 
 export interface SyncStatusSummary {
@@ -65,6 +67,7 @@ export interface SyncStatusSummary {
   username: string | null;
   apiBaseUrl: string;
   pendingCount: number;
+  failedCount: number;
   lastSyncedAt: string | null;
   lastSyncedProblem: string | null;
   lastError: string | null;

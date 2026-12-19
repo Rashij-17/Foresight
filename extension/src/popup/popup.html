@@ -296,14 +296,14 @@
       <div class="gradient-bar"></div>
       <header class="topbar">
         <span class="wordmark">foresight<em>sync.</em></span>
-        <span id="sync-badge" class="badge">
+        <span id="sync-badge" class="badge" aria-live="polite">
           <span id="sync-dot" class="dot idle"></span>
           <span id="sync-badge-text">Ready</span>
         </span>
       </header>
 
       <main class="content">
-        <div id="error-box" class="err" hidden></div>
+        <div id="error-box" class="err" role="alert" hidden></div>
 
         <!-- Unauthenticated Login Form -->
         <form id="login-form" hidden style="display: grid; gap: 12px">
@@ -319,11 +319,11 @@
           </div>
           <div class="field">
             <label class="eyebrow" for="identifier">Username or email</label>
-            <input id="identifier" type="text" placeholder="you@example.com" required />
+            <input id="identifier" type="text" autocomplete="username" placeholder="you@example.com" required />
           </div>
           <div class="field">
             <label class="eyebrow" for="password">Password</label>
-            <input id="password" type="password" placeholder="••••••••" required />
+            <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" required />
           </div>
           <button type="submit" class="btn-cta">
             <span>Sign in</span>
@@ -347,9 +347,13 @@
               <span style="color: var(--text-secondary)">Pending queue</span>
               <span class="stat-val" id="queue-label">0</span>
             </div>
+            <div class="stat-row" id="failed-row" hidden>
+              <span style="color: var(--error)">Failed submissions</span>
+              <span class="stat-val" id="failed-label" style="color: var(--error)">0</span>
+            </div>
             <div class="stat-row">
               <span style="color: var(--text-secondary)">Last synced</span>
-              <span class="stat-val" id="last-synced-label">—</span>
+              <span class="stat-val" id="last-synced-label" style="max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">—</span>
             </div>
             <div class="stat-row">
               <span style="color: var(--text-secondary)">Platforms</span>

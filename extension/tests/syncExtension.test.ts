@@ -224,12 +224,12 @@ describe("Foresight Sync Chrome MV3 Core", () => {
     // Offline / network failure keeps item in queue with backoff
     vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("Network offline"));
     const failRes = await processSyncQueue(1000);
-    expect(failRes).toEqual({ synced: 0, remaining: 1 });
+    expect(failRes).toEqual({ synced: 0, remaining: 1, failed: 0 });
 
     // Respects pause toggle
     await storageMock.local.set({ syncPaused: true });
     const pausedRes = await processSyncQueue(20_000);
-    expect(pausedRes).toEqual({ synced: 0, remaining: 1 });
+    expect(pausedRes).toEqual({ synced: 0, remaining: 1, failed: 0 });
 
     // Resume and retry after backoff window elapses
     await storageMock.local.set({ syncPaused: false });
@@ -240,7 +240,7 @@ describe("Foresight Sync Chrome MV3 Core", () => {
       })
     );
     const okRes = await processSyncQueue(25_000);
-    expect(okRes).toEqual({ synced: 1, remaining: 0 });
+    expect(okRes).toEqual({ synced: 1, remaining: 0, failed: 0 });
 
     const status = await getSyncStatus();
     expect(status.pendingCount).toBe(0);
@@ -379,7 +379,7 @@ describe("Foresight Sync Chrome MV3 Core", () => {
     });
     expect((await getSyncStatus()).pendingCount).toBe(0);
     const bobSync = await processSyncQueue(2000);
-    expect(bobSync).toEqual({ synced: 0, remaining: 0 });
+    expect(bobSync).toEqual({ synced: 0, remaining: 0, failed: 0 });
     expect(fetchSpy).toHaveBeenCalledTimes(1); // Only login call, zero sync-capture calls!
 
     // Switch back to User A -> User A's unsynced submission IS preserved and syncs under User A
@@ -409,6 +409,6 @@ describe("Foresight Sync Chrome MV3 Core", () => {
     });
     expect((await getSyncStatus()).pendingCount).toBe(1);
     const aliceSync = await processSyncQueue(3000);
-    expect(aliceSync).toEqual({ synced: 1, remaining: 0 });
+    expect(aliceSync).toEqual({ synced: 1, remaining: 0, failed: 0 });
   });
 });

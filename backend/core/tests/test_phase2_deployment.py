@@ -44,11 +44,20 @@ def _auth_client(user) -> APIClient:
 
 def test_c02_production_refuses_sqlite_fallback_and_configures_neon_pooler(monkeypatch):
     # Missing DATABASE_URL in production must fail loudly (no silent SQLite fallback).
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *args, **kwargs: False)
     monkeypatch.setenv("DJANGO_ENV", "production")
     monkeypatch.setenv("DJANGO_DEBUG", "False")
     monkeypatch.setenv("DJANGO_SECRET_KEY", "x" * 64)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("REQUIRE_POSTGRES", raising=False)
+    for var in (
+        "SECURE_HSTS_SECONDS",
+        "SECURE_SSL_REDIRECT",
+        "SESSION_COOKIE_SECURE",
+        "CSRF_COOKIE_SECURE",
+        "AUTH_REFRESH_COOKIE_SECURE",
+    ):
+        monkeypatch.delenv(var, raising=False)
 
     with pytest.raises(ImproperlyConfigured, match="DATABASE_URL"):
         importlib.reload(base_settings)

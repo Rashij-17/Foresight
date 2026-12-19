@@ -23,6 +23,7 @@ const VERDICT_MAP: Record<string, NormalizedVerdict> = {
   "RUNTIME ERROR": "RE",
   RUNTIME_ERROR: "RE",
   CE: "CE",
+  "COMPILE ERROR": "CE",
   "COMPILATION ERROR": "CE",
   COMPILATION_ERROR: "CE",
   PARTIAL: "PARTIAL",
@@ -64,6 +65,6 @@ export function normalizeCapturePayload(
     is_contest_submission: snapshot.is_contest_submission,
     source_code: snapshot.source_code,
     submitted_at: snapshot.captured_at,
-    auto_analyze: true,
+    auto_analyze: !snapshot.is_contest_submission,
   };
 }

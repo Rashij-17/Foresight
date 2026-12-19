@@ -5,10 +5,8 @@
   "description": "Opt-in, privacy-conscious coding submission capture companion for Foresight (LeetCode).",
   "permissions": ["storage", "alarms"],
   "host_permissions": [
-    "https://leetcode.com/problems/*",
-    "https://www.leetcode.com/problems/*",
-    "https://leetcode.com/contest/*/problems/*",
-    "https://www.leetcode.com/contest/*/problems/*"
+    "https://leetcode.com/*",
+    "https://www.leetcode.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*"
@@ -20,10 +18,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://leetcode.com/problems/*",
-        "https://www.leetcode.com/problems/*",
-        "https://leetcode.com/contest/*/problems/*",
-        "https://www.leetcode.com/contest/*/problems/*"
+        "https://leetcode.com/*",
+        "https://www.leetcode.com/*"
       ],
       "js": ["leetcodeBridge.js"],
       "world": "MAIN",
@@ -31,10 +27,8 @@
     },
     {
       "matches": [
-        "https://leetcode.com/problems/*",
-        "https://www.leetcode.com/problems/*",
-        "https://leetcode.com/contest/*/problems/*",
-        "https://www.leetcode.com/contest/*/problems/*"
+        "https://leetcode.com/*",
+        "https://www.leetcode.com/*"
       ],
       "js": ["content.js"],
       "run_at": "document_idle"

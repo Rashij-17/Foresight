@@ -51,8 +51,8 @@ const KNOWN_VERDICT_PATTERNS: Array<[RegExp, string]> = [
 ];
 
 function extractVerdictLabel(text: string): string | null {
-  // Ignore pending/judging transient states
-  if (/\b(Pending|Judging|Running|Evaluating)\b/i.test(text)) {
+  // Ignore pending/judging/queued transient states
+  if (/\b(Pending|Judging|Running|Evaluating|Queued|In Queue)\b/i.test(text)) {
     return null;
   }
   for (const [pattern, label] of KNOWN_VERDICT_PATTERNS) {
@@ -132,7 +132,7 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
     };
   }
 
-  async prefetchFromBridge(timeoutMs = 250): Promise<void> {
+  async prefetchFromBridge(timeoutMs = 400): Promise<void> {
     this.lastBridgeCode = "";
     this.lastBridgeLanguage = "";
     if (typeof window === "undefined" || typeof window.postMessage !== "function") {
@@ -189,6 +189,12 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
     this.priorVerdictSignature = `${subMatch?.[1] ?? ""}|${(el?.textContent ?? "").trim().slice(0, 120)}`;
   }
 
+  resetTransientState(): void {
+    this.lastBridgeCode = "";
+    this.lastBridgeLanguage = "";
+    this.priorVerdictSignature = "";
+  }
+
   readEditorCode(doc: Document): string {
     if (this.lastBridgeCode.trim()) {
       return this.lastBridgeCode;
@@ -213,9 +219,9 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
       }
     }
 
-    // Fallback: plain textarea (e.g. legacy editor / tests)
+    // Fallback: dedicated code editor textarea only (never unrelated note/testcase boxes)
     const textarea = doc.querySelector(
-      "textarea[data-cy='code-area'], .CodeMirror textarea, textarea"
+      "textarea[data-cy='code-area'], .CodeMirror textarea, textarea.inputarea"
     ) as HTMLTextAreaElement | null;
     return textarea?.value ?? "";
   }
@@ -236,13 +242,17 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
       const target = event.target as HTMLElement | null;
       if (!target) return;
       const btn = target.closest(
-        'button[data-e2e-locator="console-submit-button"], button[data-cy="submit-code-btn"], button'
+        'button[data-e2e-locator="console-run-button"], button[data-e2e-locator="console-submit-button"], button[data-cy="submit-code-btn"], button'
       ) as HTMLButtonElement | null;
       if (!btn) return;
+      // Explicitly ignore Run Code clicks.
+      if (btn.getAttribute("data-e2e-locator") === "console-run-button") return;
+      const label = btn.textContent?.trim().toLowerCase() ?? "";
+      if (label === "run" || label === "run code") return;
+
       const isLocatorMatch =
         btn.getAttribute("data-e2e-locator") === "console-submit-button" ||
         btn.getAttribute("data-cy") === "submit-code-btn";
-      const label = btn.textContent?.trim().toLowerCase() ?? "";
       if (isLocatorMatch || label === "submit") {
         this.capturePriorVerdictSignature(doc);
         onSubmit();
@@ -251,6 +261,15 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        const active = doc.activeElement as HTMLElement | null;
+        // Ignore Ctrl/Cmd+Enter inside unrelated inputs/notes outside the code editor.
+        if (
+          active &&
+          (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable) &&
+          !active.closest(".monaco-editor, .CodeMirror, [data-cy='code-area']")
+        ) {
+          return;
+        }
         this.capturePriorVerdictSignature(doc);
         onSubmit();
       }
@@ -265,10 +284,13 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
   }
 
   getVerdictContainer(doc: Document): HTMLElement | null {
+    // Strictly require a real submission-result container. Never fall back to
+    // console-result (Run Code) or document.body (stale page text false positives).
     return (
       (doc.querySelector('[data-e2e-locator="submission-result"]') as HTMLElement | null) ||
-      (doc.querySelector('[data-e2e-locator="console-result"]') as HTMLElement | null) ||
-      doc.body
+      (doc.querySelector('[data-e2e-locator="submission-detail"] [data-e2e-locator="submission-result"]') as HTMLElement | null) ||
+      (doc.querySelector('[data-cy="submission-result"]') as HTMLElement | null) ||
+      null
     );
   }
 

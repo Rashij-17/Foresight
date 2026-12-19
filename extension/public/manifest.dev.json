@@ -9,10 +9,8 @@
     "http://localhost:8000/*",
     "http://127.0.0.1:4173/*",
     "http://localhost:4173/*",
-    "https://leetcode.com/problems/*",
-    "https://www.leetcode.com/problems/*",
-    "https://leetcode.com/contest/*/problems/*",
-    "https://www.leetcode.com/contest/*/problems/*"
+    "https://leetcode.com/*",
+    "https://www.leetcode.com/*"
   ],
   "background": {
     "service_worker": "background.js",
@@ -21,10 +19,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://leetcode.com/problems/*",
-        "https://www.leetcode.com/problems/*",
-        "https://leetcode.com/contest/*/problems/*",
-        "https://www.leetcode.com/contest/*/problems/*"
+        "https://leetcode.com/*",
+        "https://www.leetcode.com/*"
       ],
       "js": ["leetcodeBridge.js"],
       "world": "MAIN",
@@ -34,10 +30,8 @@
       "matches": [
         "http://127.0.0.1:4173/*",
         "http://localhost:4173/*",
-        "https://leetcode.com/problems/*",
-        "https://www.leetcode.com/problems/*",
-        "https://leetcode.com/contest/*/problems/*",
-        "https://www.leetcode.com/contest/*/problems/*"
+        "https://leetcode.com/*",
+        "https://www.leetcode.com/*"
       ],
       "js": ["content.js"],
       "run_at": "document_idle"

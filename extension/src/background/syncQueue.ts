@@ -9,6 +9,7 @@ const BASE_BACKOFF_MS = 10_000;
 const MAX_BACKOFF_MS = 15 * 60_000;
 const FETCH_TIMEOUT_MS = 25_000;
 const PROCESSING_LEASE_MS = 60_000;
+export const MAX_RETRIES = 8;
 
 let queueWriteChain: Promise<unknown> = Promise.resolve();
 
@@ -18,8 +19,40 @@ function withQueueLock<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-export function computeBackoffMs(retries: number): number {
-  return Math.min(MAX_BACKOFF_MS, BASE_BACKOFF_MS * Math.pow(2, Math.max(0, retries - 1)));
+export function computeBackoffMs(retries: number, jitterFactor = Math.random()): number {
+  const exp = Math.min(MAX_BACKOFF_MS, BASE_BACKOFF_MS * Math.pow(2, Math.max(0, retries - 1)));
+  // Apply bounded ±20% jitter to avoid thundering-herd retries on backend recovery.
+  const multiplier = 0.8 + Math.max(0, Math.min(1, jitterFactor)) * 0.4;
+  return Math.round(Math.min(MAX_BACKOFF_MS, exp * multiplier));
+}
+
+function parseRetryAfterMs(resp: Response): number | null {
+  const raw = resp.headers?.get?.("Retry-After");
+  if (!raw) return null;
+  const seconds = Number(raw.trim());
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  return Math.min(5 * 60_000, Math.max(5_000, Math.round(seconds * 1000)));
+}
+
+function isDuplicateItem(
+  existing: QueuedSubmission[],
+  ownerKey: string,
+  payload: NormalizedCapturePayload
+): boolean {
+  return existing.some((item) => {
+    if (item.ownerKey !== ownerKey) return false;
+    if (item.id === payload.client_submission_uuid) return true;
+    // Deduplicate identical platform submission IDs when available (e.g. refresh/multiple observers).
+    if (
+      payload.external_submission_id &&
+      item.payload.external_submission_id &&
+      item.payload.platform === payload.platform &&
+      item.payload.external_submission_id === payload.external_submission_id
+    ) {
+      return true;
+    }
+    return false;
+  });
 }
 
 export async function enqueueCapture(
@@ -29,19 +62,18 @@ export async function enqueueCapture(
   return withQueueLock(async () => {
     const auth = await getAuthState();
     if (!auth.ownerKey) {
-      // Refuse to enqueue unowned submissions while signed out (prevents cross-account leak).
-      const data = await chrome.storage.local.get(["syncQueue"]);
-      const queue: QueuedSubmission[] = Array.isArray(data.syncQueue) ? data.syncQueue : [];
-      return queue.length;
+      return 0;
     }
 
-    const data = await chrome.storage.local.get(["syncQueue"]);
+    const data = await chrome.storage.local.get(["syncQueue", "deadLetterQueue"]);
     const queue: QueuedSubmission[] = Array.isArray(data.syncQueue) ? data.syncQueue : [];
+    const failed: QueuedSubmission[] = Array.isArray(data.deadLetterQueue)
+      ? data.deadLetterQueue
+      : [];
 
     if (
-      queue.some(
-        (item) => item.id === payload.client_submission_uuid && item.ownerKey === auth.ownerKey
-      )
+      isDuplicateItem(queue, auth.ownerKey, payload) ||
+      isDuplicateItem(failed, auth.ownerKey, payload)
     ) {
       return queue.filter((item) => item.ownerKey === auth.ownerKey).length;
     }
@@ -85,9 +117,11 @@ async function sendCaptureToDjango(
 export async function processSyncQueue(nowMs = Date.now()): Promise<{
   synced: number;
   remaining: number;
+  failed: number;
 }> {
   const state = await chrome.storage.local.get([
     "syncQueue",
+    "deadLetterQueue",
     "isProcessing",
     "processingStartedAt",
     "syncEnabled",
@@ -96,19 +130,25 @@ export async function processSyncQueue(nowMs = Date.now()): Promise<{
 
   const auth = await getAuthState();
   const allQueue: QueuedSubmission[] = Array.isArray(state.syncQueue) ? state.syncQueue : [];
+  const allFailed: QueuedSubmission[] = Array.isArray(state.deadLetterQueue)
+    ? state.deadLetterQueue
+    : [];
   const ownedQueue = auth.ownerKey
     ? allQueue.filter((item) => item.ownerKey === auth.ownerKey)
+    : [];
+  const ownedFailed = auth.ownerKey
+    ? allFailed.filter((item) => item.ownerKey === auth.ownerKey)
     : [];
 
   const startedAt = typeof state.processingStartedAt === "number" ? state.processingStartedAt : 0;
   const leaseActive = Boolean(state.isProcessing) && nowMs - startedAt < PROCESSING_LEASE_MS;
 
   if (leaseActive || state.syncEnabled === false || state.syncPaused === true) {
-    return { synced: 0, remaining: ownedQueue.length };
+    return { synced: 0, remaining: ownedQueue.length, failed: ownedFailed.length };
   }
 
   if (!auth.accessToken || !auth.ownerKey || ownedQueue.length === 0) {
-    return { synced: 0, remaining: ownedQueue.length };
+    return { synced: 0, remaining: ownedQueue.length, failed: ownedFailed.length };
   }
 
   const activeOwnerKey = auth.ownerKey;
@@ -117,6 +157,7 @@ export async function processSyncQueue(nowMs = Date.now()): Promise<{
   let synced = 0;
   const removedIds = new Set<string>();
   const updatedById = new Map<string, Partial<QueuedSubmission>>();
+  const movedToDeadLetter: QueuedSubmission[] = [];
   let lastSyncedAt: string | null = null;
   let lastSyncedProblem: string | null = null;
   let lastError: string | null = null;
@@ -160,39 +201,87 @@ export async function processSyncQueue(nowMs = Date.now()): Promise<{
           resp.status >= 400 &&
           resp.status < 500 &&
           resp.status !== 401 &&
+          resp.status !== 408 &&
           resp.status !== 429
         ) {
+          // Permanent validation/rejection error -> move to dead-letter list (never silently lose).
           const body = (await resp.json().catch(() => ({}))) as { detail?: string };
-          lastError = body.detail || `Rejected (${resp.status})`;
+          lastError = body.detail || `Rejected permanently (HTTP ${resp.status})`;
           removedIds.add(item.id);
+          movedToDeadLetter.push({
+            ...item,
+            ownerKey: activeOwnerKey,
+            lastError,
+            failedAt: new Date(nowMs).toISOString(),
+            permanentFailure: true,
+          });
+        } else if (resp.status === 401) {
+          // Second 401 after refresh means session is no longer valid; pause flush cleanly.
+          sessionEnded = true;
+          break;
         } else {
           const nextRetries = item.retries + 1;
-          lastError = `Server/Auth error (${resp.status}); scheduled retry.`;
+          const retryAfter = resp.status === 429 ? parseRetryAfterMs(resp) : null;
+          lastError =
+            resp.status === 429
+              ? "Rate limited (429); retry scheduled."
+              : `Server temporarily unavailable (HTTP ${resp.status}).`;
+
+          if (nextRetries >= MAX_RETRIES) {
+            removedIds.add(item.id);
+            movedToDeadLetter.push({
+              ...item,
+              ownerKey: activeOwnerKey,
+              retries: nextRetries,
+              lastError: `${lastError} Max retries reached.`,
+              failedAt: new Date(nowMs).toISOString(),
+              permanentFailure: false,
+            });
+          } else {
+            updatedById.set(item.id, {
+              retries: nextRetries,
+              nextTryAt: nowMs + (retryAfter ?? computeBackoffMs(nextRetries)),
+              lastError,
+            });
+          }
+          // Continue to remaining ready items (avoids head-of-line blocking on single bad item)
+          // unless rate-limited globally (429).
+          if (resp.status === 429) break;
+        }
+      } catch (err) {
+        const nextRetries = item.retries + 1;
+        lastError = err instanceof Error ? err.message : "Network offline; queued for retry.";
+        if (nextRetries >= MAX_RETRIES) {
+          removedIds.add(item.id);
+          movedToDeadLetter.push({
+            ...item,
+            ownerKey: activeOwnerKey,
+            retries: nextRetries,
+            lastError: `${lastError} Max retries reached.`,
+            failedAt: new Date(nowMs).toISOString(),
+            permanentFailure: false,
+          });
+        } else {
           updatedById.set(item.id, {
             retries: nextRetries,
             nextTryAt: nowMs + computeBackoffMs(nextRetries),
             lastError,
           });
-          break;
         }
-      } catch (err) {
-        const nextRetries = item.retries + 1;
-        lastError = err instanceof Error ? err.message : "Network offline; queued for retry.";
-        updatedById.set(item.id, {
-          retries: nextRetries,
-          nextTryAt: nowMs + computeBackoffMs(nextRetries),
-          lastError,
-        });
+        // Network error likely affects all items in this flush; wait for alarm retry.
         break;
       }
     }
   } finally {
-    // Merge against latest stored queue under lock so concurrent enqueues are never lost.
     await withQueueLock(async () => {
-      const latest = await chrome.storage.local.get(["syncQueue"]);
+      const latest = await chrome.storage.local.get(["syncQueue", "deadLetterQueue"]);
       const latestQueue: QueuedSubmission[] = Array.isArray(latest.syncQueue)
         ? latest.syncQueue
         : [];
+      const latestDead: QueuedSubmission[] = Array.isArray(latest.deadLetterQueue)
+        ? latest.deadLetterQueue
+        : [];
+
       const mergedQueue = latestQueue
         .filter((q) => !(q.ownerKey === activeOwnerKey && removedIds.has(q.id)))
         .map((q) => {
@@ -202,8 +291,16 @@ export async function processSyncQueue(nowMs = Date.now()): Promise<{
           return q;
         });
 
+      const mergedDead = [...latestDead];
+      for (const item of movedToDeadLetter) {
+        if (!mergedDead.some((d) => d.ownerKey === item.ownerKey && d.id === item.id)) {
+          mergedDead.push(item);
+        }
+      }
+
       const patch: Record<string, unknown> = {
         syncQueue: mergedQueue,
+        deadLetterQueue: mergedDead,
         isProcessing: false,
         processingStartedAt: 0,
       };
@@ -211,7 +308,9 @@ export async function processSyncQueue(nowMs = Date.now()): Promise<{
         if (lastSyncedAt) {
           patch.lastSyncedAt = lastSyncedAt;
           patch.lastSyncedProblem = lastSyncedProblem;
-          patch.lastError = null;
+          if (movedToDeadLetter.length === 0) {
+            patch.lastError = null;
+          }
         } else if (lastError) {
           patch.lastError = lastError;
         }
@@ -221,15 +320,64 @@ export async function processSyncQueue(nowMs = Date.now()): Promise<{
   }
 
   const finalAuth = await getAuthState();
-  const finalData = await chrome.storage.local.get(["syncQueue"]);
+  const finalData = await chrome.storage.local.get(["syncQueue", "deadLetterQueue"]);
   const finalQueue: QueuedSubmission[] = Array.isArray(finalData.syncQueue)
     ? finalData.syncQueue
+    : [];
+  const finalDead: QueuedSubmission[] = Array.isArray(finalData.deadLetterQueue)
+    ? finalData.deadLetterQueue
     : [];
   const remaining = finalAuth.ownerKey
     ? finalQueue.filter((item) => item.ownerKey === finalAuth.ownerKey).length
     : 0;
+  const failed = finalAuth.ownerKey
+    ? finalDead.filter((item) => item.ownerKey === finalAuth.ownerKey).length
+    : 0;
 
-  return { synced, remaining };
+  return { synced, remaining, failed };
+}
+
+export async function requeueAllForCurrentUser(): Promise<number> {
+  return withQueueLock(async () => {
+    const auth = await getAuthState();
+    if (!auth.ownerKey) return 0;
+
+    const data = await chrome.storage.local.get(["syncQueue", "deadLetterQueue"]);
+    const queue: QueuedSubmission[] = Array.isArray(data.syncQueue) ? data.syncQueue : [];
+    const dead: QueuedSubmission[] = Array.isArray(data.deadLetterQueue)
+      ? data.deadLetterQueue
+      : [];
+
+    const resetPending = queue.map((item) =>
+      item.ownerKey === auth.ownerKey ? { ...item, nextTryAt: 0 } : item
+    );
+    const keepDead: QueuedSubmission[] = [];
+    let moved = 0;
+
+    for (const item of dead) {
+      if (item.ownerKey === auth.ownerKey) {
+        if (!resetPending.some((q) => q.ownerKey === auth.ownerKey && q.id === item.id)) {
+          resetPending.push({
+            ...item,
+            retries: 0,
+            nextTryAt: 0,
+            failedAt: undefined,
+            permanentFailure: undefined,
+          });
+          moved += 1;
+        }
+      } else {
+        keepDead.push(item);
+      }
+    }
+
+    await chrome.storage.local.set({
+      syncQueue: resetPending,
+      deadLetterQueue: keepDead,
+      lastError: null,
+    });
+    return resetPending.filter((q) => q.ownerKey === auth.ownerKey).length + moved * 0;
+  });
 }
 
 export async function getSyncStatus(): Promise<SyncStatusSummary> {
@@ -239,6 +387,7 @@ export async function getSyncStatus(): Promise<SyncStatusSummary> {
       "syncEnabled",
       "syncPaused",
       "syncQueue",
+      "deadLetterQueue",
       "lastSyncedAt",
       "lastSyncedProblem",
       "lastError",
@@ -247,8 +396,12 @@ export async function getSyncStatus(): Promise<SyncStatusSummary> {
   ]);
 
   const queue: QueuedSubmission[] = Array.isArray(data.syncQueue) ? data.syncQueue : [];
+  const dead: QueuedSubmission[] = Array.isArray(data.deadLetterQueue) ? data.deadLetterQueue : [];
   const pendingCount = auth.ownerKey
     ? queue.filter((item) => item.ownerKey === auth.ownerKey).length
+    : 0;
+  const failedCount = auth.ownerKey
+    ? dead.filter((item) => item.ownerKey === auth.ownerKey).length
     : 0;
 
   return {
@@ -258,6 +411,7 @@ export async function getSyncStatus(): Promise<SyncStatusSummary> {
     username: auth.username,
     apiBaseUrl: auth.apiBaseUrl,
     pendingCount,
+    failedCount,
     lastSyncedAt: (data.lastSyncedAt as string) || null,
     lastSyncedProblem: (data.lastSyncedProblem as string) || null,
     lastError: (data.lastError as string) || null,

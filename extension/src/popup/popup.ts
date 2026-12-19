@@ -12,6 +12,8 @@ const syncDot = document.getElementById("sync-dot") as HTMLSpanElement;
 const syncBadgeText = document.getElementById("sync-badge-text") as HTMLSpanElement;
 const contestLockout = document.getElementById("contest-lockout") as HTMLDivElement;
 const queueLabel = document.getElementById("queue-label") as HTMLSpanElement;
+const failedRow = document.getElementById("failed-row") as HTMLDivElement | null;
+const failedLabel = document.getElementById("failed-label") as HTMLSpanElement | null;
 const lastSyncedLabel = document.getElementById("last-synced-label") as HTMLSpanElement;
 const togglePauseBtn = document.getElementById("toggle-pause-btn") as HTMLButtonElement;
 const retryBtn = document.getElementById("retry-btn") as HTMLButtonElement;
@@ -60,6 +62,17 @@ async function ensureHostPermission(apiBaseUrl: string): Promise<boolean> {
   }
 }
 
+function formatShortTime(iso: string | null): string {
+  if (!iso) return "";
+  try {
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return "";
+    return dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch {
+    return "";
+  }
+}
+
 function renderStatus(status: SyncStatusSummary): void {
   errorBox.hidden = !status.lastError;
   if (status.lastError) errorBox.textContent = status.lastError;
@@ -79,18 +92,36 @@ function renderStatus(status: SyncStatusSummary): void {
   userLabel.textContent = status.username ? `Signed in as ${status.username}` : "Connected";
   syncBadge.className = status.paused ? "badge paused" : "badge";
   syncDot.className = status.paused ? "dot paused" : "dot";
-  syncBadgeText.textContent = status.paused ? "Paused" : "Active";
+  syncBadgeText.textContent = status.paused
+    ? "Paused"
+    : status.failedCount > 0
+      ? "Attention"
+      : "Active";
   togglePauseBtn.textContent = status.paused ? "Resume" : "Pause";
   contestLockout.hidden = !status.contestLockoutActive;
   queueLabel.textContent = String(status.pendingCount);
-  lastSyncedLabel.textContent = status.lastSyncedProblem || "None yet";
+  if (failedRow && failedLabel) {
+    failedRow.hidden = status.failedCount <= 0;
+    failedLabel.textContent = String(status.failedCount);
+  }
+  const timeSuffix = formatShortTime(status.lastSyncedAt);
+  lastSyncedLabel.textContent = status.lastSyncedProblem
+    ? `${status.lastSyncedProblem}${timeSuffix ? ` · ${timeSuffix}` : ""}`
+    : "None yet";
+  lastSyncedLabel.title = lastSyncedLabel.textContent;
+  retryBtn.textContent = status.failedCount > 0 ? "Retry failed ↗" : "Retry ↗";
 }
 
 async function refresh(): Promise<void> {
-  const status = (await chrome.runtime.sendMessage({
-    type: "GET_SYNC_STATUS",
-  })) as SyncStatusSummary;
-  renderStatus(status);
+  try {
+    const status = (await chrome.runtime.sendMessage({
+      type: "GET_SYNC_STATUS",
+    })) as SyncStatusSummary | undefined;
+    if (status) renderStatus(status);
+  } catch (err) {
+    errorBox.hidden = false;
+    errorBox.textContent = err instanceof Error ? err.message : "Could not read sync status.";
+  }
 }
 
 const logoutBtn = document.getElementById("logout-btn") as HTMLButtonElement;
@@ -128,29 +159,53 @@ loginForm.addEventListener("submit", (e) => {
 });
 
 togglePauseBtn.addEventListener("click", () => {
+  togglePauseBtn.disabled = true;
   void (async () => {
-    const cur = (await chrome.runtime.sendMessage({
-      type: "GET_SYNC_STATUS",
-    })) as SyncStatusSummary;
-    const res = await chrome.runtime.sendMessage({
-      type: "TOGGLE_PAUSE",
-      paused: !cur.paused,
-    });
-    if (res?.status) renderStatus(res.status);
+    try {
+      const cur = (await chrome.runtime.sendMessage({
+        type: "GET_SYNC_STATUS",
+      })) as SyncStatusSummary;
+      const res = await chrome.runtime.sendMessage({
+        type: "TOGGLE_PAUSE",
+        paused: !cur.paused,
+      });
+      if (res?.status) renderStatus(res.status);
+    } catch (err) {
+      errorBox.hidden = false;
+      errorBox.textContent = err instanceof Error ? err.message : "Failed to toggle pause.";
+    } finally {
+      togglePauseBtn.disabled = false;
+    }
   })();
 });
 
 retryBtn.addEventListener("click", () => {
+  retryBtn.disabled = true;
   void (async () => {
-    const res = await chrome.runtime.sendMessage({ type: "RETRY_NOW" });
-    if (res?.status) renderStatus(res.status);
+    try {
+      const res = await chrome.runtime.sendMessage({ type: "RETRY_NOW" });
+      if (res?.status) renderStatus(res.status);
+    } catch (err) {
+      errorBox.hidden = false;
+      errorBox.textContent = err instanceof Error ? err.message : "Retry failed.";
+    } finally {
+      retryBtn.disabled = false;
+    }
   })();
 });
 
 logoutBtn.addEventListener("click", () => {
+  logoutBtn.disabled = true;
   void (async () => {
-    const res = await chrome.runtime.sendMessage({ type: "LOGOUT" });
-    if (res?.status) renderStatus(res.status);
+    try {
+      const res = await chrome.runtime.sendMessage({ type: "LOGOUT" });
+      if (res?.status) renderStatus(res.status);
+    } catch (err) {
+      errorBox.hidden = false;
+      errorBox.textContent = err instanceof Error ? err.message : "Sign out failed.";
+    } finally {
+      logoutBtn.disabled = false;
+    }
   })();
 });
 
