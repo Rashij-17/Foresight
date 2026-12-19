@@ -213,6 +213,11 @@ describe("Phase 3 Extension Reliability Matrix (25 Scenarios)", () => {
     expect(observed?.raw_verdict).toBe("Compilation Error");
     const snap = captureCodeSnapshot(adapter, document)!;
     expect(normalizeCapturePayload(snap, observed!).verdict).toBe("CE");
+
+    // Compiler error prose mentioning "running" must NOT suppress Compile Error
+    el.innerHTML = "<span>Compile Error</span><div>Error while running parser on line 4</div>";
+    adapter.markVerdictContainerReplaced();
+    expect(adapter.parseVerdict(el)?.raw_verdict).toBe("Compilation Error");
   });
 
   it("rejects oversized source code explicitly (>100 KB) instead of silently truncating", () => {

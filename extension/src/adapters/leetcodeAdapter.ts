@@ -51,12 +51,14 @@ const KNOWN_VERDICT_PATTERNS: Array<[RegExp, string]> = [
 ];
 
 function extractVerdictLabel(text: string): string | null {
-  // Ignore pending/judging/queued transient states
-  if (/\b(Pending|Judging|Running|Evaluating|Queued|In Queue)\b/i.test(text)) {
+  const trimmed = text.trim();
+  // Ignore pending/judging/queued transient states only at the header itself
+  // (never let words like "running" inside compiler error prose suppress a verdict).
+  if (/^(Pending|Judging|Running|Evaluating|Queued|In Queue)\b/i.test(trimmed)) {
     return null;
   }
   for (const [pattern, label] of KNOWN_VERDICT_PATTERNS) {
-    if (pattern.test(text)) {
+    if (pattern.test(trimmed)) {
       return label;
     }
   }
@@ -323,21 +325,23 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
       resultEl;
 
     const headText = (resultEl.textContent ?? "").trim();
+    const firstLine = headText.slice(0, 120);
     const subMatch = window.location.pathname.match(SUB_ID_REGEX);
-    const sig = `${subMatch?.[1] ?? ""}|${headText.slice(0, 120)}`;
+    const sig = `${subMatch?.[1] ?? ""}|${firstLine}`;
 
-    if (!headText || /\b(Pending|Judging|Running|Evaluating|Queued|In Queue)\b/i.test(headText)) {
+    if (!headText || /^(Pending|Judging|Running|Evaluating|Queued|In Queue)\b/i.test(firstLine)) {
       this.sawPendingOrCleared = true;
       return null;
     }
 
     // Avoid immediately re-capturing a stale verdict already visible before clicking Submit,
-    // while still capturing a fresh verdict after it clears or transitions through Judging.
+    // while still capturing a fresh verdict after it clears, transitions through Judging,
+    // or navigates to a new /submissions/<id>/ URL.
     if (this.priorVerdictSignature && sig === this.priorVerdictSignature && !this.sawPendingOrCleared) {
       return null;
     }
 
-    const rawVerdict = extractVerdictLabel(headText);
+    const rawVerdict = extractVerdictLabel(firstLine);
     if (!rawVerdict) {
       return null;
     }

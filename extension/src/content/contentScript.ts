@@ -80,8 +80,22 @@ function showCaptureToast(
   }, 4800);
 }
 
+function problemRouteKey(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const m = parsed.pathname.match(/^(?:\/contest\/[^/]+)?\/problems\/([^/?#]+)/i);
+    if (m) {
+      return `${parsed.origin}::problem::${m[1].toLowerCase()}`;
+    }
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return url;
+  }
+}
+
 class ContentLifecycleManager {
   private activeUrl = "";
+  private activeRouteKey = "";
   private activeAdapter: PlatformSyncAdapter | null = null;
   private detachListeners: (() => void) | null = null;
   private pendingAbort: AbortController | null = null;
@@ -135,6 +149,16 @@ class ContentLifecycleManager {
       return;
     }
     this.activeUrl = url;
+
+    // Crucial: LeetCode navigates /problems/<slug>/ -> /problems/<slug>/submissions/<id>/
+    // via history.pushState right after clicking Submit. Never abort the in-flight
+    // verdict observer when staying on the SAME problem!
+    const nextRouteKey = problemRouteKey(url);
+    if (this.activeAdapter && nextRouteKey === this.activeRouteKey) {
+      return;
+    }
+
+    this.activeRouteKey = nextRouteKey;
     this.cleanupAdapter();
 
     const adapter = resolveAdapter(document, url);
