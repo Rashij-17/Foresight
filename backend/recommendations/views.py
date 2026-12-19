@@ -63,7 +63,7 @@ class RecommendationListView(APIView):
             filtered = [item for item in filtered if concept_filter in (item.target_concepts or [])]
 
         payload = _serialize_recommendation_list(request.user, all_items)
-        payload["count"] = len(filtered[:limit])
+        payload["count"] = len(filtered)
         payload["results"] = RecommendationItemSerializer(filtered[:limit], many=True).data
         return Response(payload, status=status.HTTP_200_OK)
 

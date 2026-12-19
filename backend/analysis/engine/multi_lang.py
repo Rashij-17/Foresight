@@ -1,8 +1,12 @@
 """
-Phase 14: Safe, zero-execution static analysis pipelines for Python and Java.
+Safe, zero-execution static analysis pipelines for Python and Java (Phase 4 hardened).
 
-Uses Python's standard library `ast` parser (never exec/eval) for Python submissions,
-and bounded line/pattern structural checks for Java submissions.
+- Python: uses stdlib `ast` (never exec/eval) with per-function scoping so recursion/memo
+  flags never leak between sibling functions, plus AST detection for nested list aliasing
+  and context-aware range(len(...) + 1) off-by-one checks.
+- Java: strips block/line comments safely while preserving 1:1 line numbering, tracks
+  per-method int vs long variable types, strips string/char literals before brace counting,
+  and flags String reference equality strictly when comparing against a double-quoted literal.
 """
 
 from __future__ import annotations
@@ -13,20 +17,30 @@ import re
 from submissions.models import MAX_SOURCE_CODE_BYTES
 
 from ..models import SubmissionMistake
+from .parser import UntrustedCodeValidationError
 from .types import ComplexityEstimate, FindingDraft, StaticAnalysisResult
 
 
 def _validate_size(source_code: str) -> list[str]:
     encoded = source_code.encode("utf-8", errors="replace")
     if len(encoded) > MAX_SOURCE_CODE_BYTES:
-        raise ValueError("Source code exceeds the 100 KB static analysis cap.")
+        raise UntrustedCodeValidationError("Source code exceeds the 100 KB static analysis cap.")
     lines = source_code.splitlines()
     if len(lines) > 5000:
-        raise ValueError("Source code exceeds the 5,000-line static analysis cap.")
+        raise UntrustedCodeValidationError("Source code exceeds the 5,000-line static analysis cap.")
     return lines
 
 
-def _max_python_loop_depth(tree: ast.AST) -> tuple[int, int]:
+def _is_constant_python_range(node: ast.For) -> bool:
+    if isinstance(node.iter, ast.Call) and isinstance(node.iter.func, ast.Name) and node.iter.func.id == "range":
+        if len(node.iter.args) == 1 and isinstance(node.iter.args[0], ast.Constant) and isinstance(node.iter.args[0].value, int):
+            return node.iter.args[0].value <= 64
+        if len(node.iter.args) == 2 and all(isinstance(a, ast.Constant) and isinstance(a.value, int) for a in node.iter.args):
+            return abs(node.iter.args[1].value - node.iter.args[0].value) <= 64
+    return False
+
+
+def _max_non_constant_python_loop_depth(tree: ast.AST) -> tuple[int, int]:
     max_depth = 0
     loop_count = 0
 
@@ -35,14 +49,66 @@ def _max_python_loop_depth(tree: ast.AST) -> tuple[int, int]:
         next_depth = depth
         if isinstance(node, (ast.For, ast.AsyncFor, ast.While)):
             loop_count += 1
-            next_depth = depth + 1
-            if next_depth > max_depth:
-                max_depth = next_depth
+            if not (isinstance(node, ast.For) and depth >= 1 and _is_constant_python_range(node)):
+                next_depth = depth + 1
+                if next_depth > max_depth:
+                    max_depth = next_depth
         for child in ast.iter_child_nodes(node):
             walk(child, next_depth)
 
     walk(tree, 0)
     return max_depth, loop_count
+
+
+def _is_nested_list_mult(node: ast.AST) -> bool:
+    """Detect `[[0] * m] * n` or `[[...] for ...] * n` patterns that alias inner lists."""
+    if not isinstance(node, ast.BinOp) or not isinstance(node.op, ast.Mult):
+        return False
+    # Check both `inner * n` and `n * inner`
+    for list_side in (node.left, node.right):
+        if isinstance(list_side, ast.List) and len(list_side.elts) == 1:
+            elem = list_side.elts[0]
+            if isinstance(elem, (ast.List, ast.Dict, ast.Set)):
+                return True
+            if isinstance(elem, ast.BinOp) and isinstance(elem.op, ast.Mult):
+                if isinstance(elem.left, ast.List) or isinstance(elem.right, ast.List):
+                    return True
+    return False
+
+
+def _is_range_len_plus_one(node: ast.For) -> bool:
+    """Flag range(len(seq) + 1) or range(0, len(seq) + 1), never valid 1-based range(1, n + 1)."""
+    if not isinstance(node.iter, ast.Call):
+        return False
+    if not (isinstance(node.iter.func, ast.Name) and node.iter.func.id == "range"):
+        return False
+    args = node.iter.args
+    if not args:
+        return False
+
+    # range(stop) or range(0, stop)
+    if len(args) == 1:
+        stop = args[0]
+    elif len(args) >= 2:
+        start, stop = args[0], args[1]
+        # Skip 1-based inclusive loops like `range(1, n + 1)`
+        if isinstance(start, ast.Constant) and start.value == 1:
+            return False
+        if not (isinstance(start, ast.Constant) and start.value == 0):
+            return False
+    else:
+        return False
+
+    if isinstance(stop, ast.BinOp) and isinstance(stop.op, ast.Add):
+        if isinstance(stop.right, ast.Constant) and stop.right.value == 1:
+            # High confidence specifically when stop is `len(...) + 1`
+            if (
+                isinstance(stop.left, ast.Call)
+                and isinstance(stop.left.func, ast.Name)
+                and stop.left.func.id == "len"
+            ):
+                return True
+    return False
 
 
 def run_python_static_pipeline(
@@ -86,9 +152,9 @@ def run_python_static_pipeline(
             ast_metrics={"max_loop_depth": 0, "loop_count": 0, "has_recursion": False, "has_memoization": False},
         )
 
-    max_depth, loop_count = _max_python_loop_depth(tree)
-    has_recursion = False
-    has_memo = False
+    max_depth, loop_count = _max_non_constant_python_loop_depth(tree)
+    any_recursion = False
+    any_memo = False
 
     def _snippet(ln: int | None) -> str:
         if ln and 1 <= ln <= len(lines):
@@ -96,7 +162,7 @@ def run_python_static_pipeline(
         return ""
 
     for node in ast.walk(tree):
-        # 1. Mutable default arguments
+        # 1. Per-function checks (reset recursion/memo state strictly per function!)
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             for default in node.args.defaults + [d for d in node.args.kw_defaults if d is not None]:
                 if isinstance(default, (ast.List, ast.Dict, ast.Set)):
@@ -106,47 +172,68 @@ def run_python_static_pipeline(
                             epistemic_layer="STATIC_FINDING",
                             source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
                             rule_code="PY_MUTABLE_DEFAULT_ARG",
-                            confidence=0.88,
+                            confidence=0.90,
                             evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                             start_line=node.lineno,
                             end_line=node.lineno,
                             explanation=f"Function '{node.name}' uses a mutable default argument (shared across calls).",
                             corrective_action="Default to None and initialize the container inside the function body.",
-                            evidence_payload={"snippet": _snippet(node.lineno)},
+                            evidence_payload={"snippet": _snippet(node.lineno), "concept": "Functions & state"},
                         )
                     )
                     break
 
-            # Detect memoization decorators
+            fn_has_memo = False
             for dec in node.decorator_list:
                 dec_src = ast.unparse(dec) if hasattr(ast, "unparse") else ""
                 if "cache" in dec_src or "lru_cache" in dec_src:
-                    has_memo = True
+                    fn_has_memo = True
 
-            # Detect direct recursion
+            fn_self_calls = 0
             for inner in ast.walk(node):
                 if isinstance(inner, ast.Call) and isinstance(inner.func, ast.Name) and inner.func.id == node.name:
-                    has_recursion = True
-                    break
+                    fn_self_calls += 1
 
-            if has_recursion and not has_memo and verdict == "TLE":
+            fn_has_recursion = fn_self_calls > 0
+            any_recursion = any_recursion or fn_has_recursion
+            any_memo = any_memo or fn_has_memo
+
+            if fn_self_calls >= 2 and not fn_has_memo and verdict == "TLE":
                 findings.append(
                     FindingDraft(
                         category_code="COMPLEXITY",
                         epistemic_layer="INFERRED_ROOT_CAUSE",
                         source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
                         rule_code="PY_UNMEMOIZED_RECURSION",
-                        confidence=0.78,
+                        confidence=0.82,
                         evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                         start_line=node.lineno,
                         end_line=node.lineno,
-                        explanation=f"Recursive function '{node.name}' has no @cache/@lru_cache decorator under TLE verdict.",
+                        explanation=f"Recursive function '{node.name}' makes {fn_self_calls} self-calls with no @cache/@lru_cache decorator under TLE verdict.",
                         corrective_action="Add functools.cache / memoization or convert to bottom-up DP.",
-                        evidence_payload={"snippet": _snippet(node.lineno)},
+                        evidence_payload={"snippet": _snippet(node.lineno), "branch_calls": fn_self_calls, "concept": "Dynamic programming"},
                     )
                 )
 
-        # 2. Bare except clause
+        # 2. Nested list aliasing (`[[0] * m] * n`)
+        elif isinstance(node, ast.BinOp) and _is_nested_list_mult(node):
+            findings.append(
+                FindingDraft(
+                    category_code="IMPLEMENTATION_ERROR",
+                    epistemic_layer="STATIC_FINDING",
+                    source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
+                    rule_code="PY_NESTED_LIST_ALIASING",
+                    confidence=0.92,
+                    evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
+                    start_line=node.lineno,
+                    end_line=node.lineno,
+                    explanation="Multiplying a list containing a mutable list/dict/set repeats references to the SAME inner object (mutating one row mutates all rows).",
+                    corrective_action="Use a list comprehension instead: [[0] * m for _ in range(n)].",
+                    evidence_payload={"snippet": _snippet(node.lineno), "concept": "2D arrays & aliasing"},
+                )
+            )
+
+        # 3. Bare except clause
         elif isinstance(node, ast.ExceptHandler) and node.type is None:
             findings.append(
                 FindingDraft(
@@ -154,37 +241,33 @@ def run_python_static_pipeline(
                     epistemic_layer="STATIC_FINDING",
                     source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
                     rule_code="PY_BARE_EXCEPT",
-                    confidence=0.76,
+                    confidence=0.80,
                     evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                     start_line=node.lineno,
                     end_line=node.lineno,
                     explanation="Bare 'except:' can silently swallow IndexError, ValueError, or KeyboardInterrupt.",
                     corrective_action="Catch specific exception types or guard preconditions explicitly.",
-                    evidence_payload={"snippet": _snippet(node.lineno)},
+                    evidence_payload={"snippet": _snippet(node.lineno), "concept": "Error handling"},
                 )
             )
 
-        # 3. Off-by-one range(n + 1)
-        elif isinstance(node, ast.For) and isinstance(node.iter, ast.Call):
-            if isinstance(node.iter.func, ast.Name) and node.iter.func.id == "range" and node.iter.args:
-                stop = node.iter.args[-1] if len(node.iter.args) >= 2 else node.iter.args[0]
-                if isinstance(stop, ast.BinOp) and isinstance(stop.op, ast.Add):
-                    if isinstance(stop.right, ast.Constant) and stop.right.value == 1:
-                        findings.append(
-                            FindingDraft(
-                                category_code="BOUNDARY_CONDITIONS",
-                                epistemic_layer="INFERRED_ROOT_CAUSE",
-                                source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
-                                rule_code="PY_RANGE_PLUS_ONE",
-                                confidence=0.62,
-                                evidence_level=SubmissionMistake.EvidenceLevel.LOW,
-                                start_line=node.lineno,
-                                end_line=node.lineno,
-                                explanation="Loop uses range(... + 1); double-check that index n is valid for 0-based sequences.",
-                                corrective_action="Use range(n) when traversing a sequence of length n.",
-                                evidence_payload={"snippet": _snippet(node.lineno)},
-                            )
-                        )
+        # 4. Context-aware off-by-one `range(len(seq) + 1)` (never flags valid `range(1, n + 1)`)
+        elif isinstance(node, ast.For) and _is_range_len_plus_one(node):
+            findings.append(
+                FindingDraft(
+                    category_code="BOUNDARY_CONDITIONS",
+                    epistemic_layer="STATIC_FINDING",
+                    source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
+                    rule_code="PY_RANGE_PLUS_ONE",
+                    confidence=0.88,
+                    evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
+                    start_line=node.lineno,
+                    end_line=node.lineno,
+                    explanation="Loop uses range(len(...) + 1), which accesses one past the valid 0-based sequence index.",
+                    corrective_action="Use range(len(seq)) when traversing a 0-based sequence.",
+                    evidence_payload={"snippet": _snippet(node.lineno), "concept": "Array indexing"},
+                )
+            )
 
     if max_depth >= 2 and verdict == "TLE":
         findings.append(
@@ -197,15 +280,18 @@ def run_python_static_pipeline(
                 evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                 start_line=1,
                 end_line=1,
-                explanation=f"Nested loop depth {max_depth} detected under TLE verdict (likely O(n^{max_depth})).",
+                explanation=f"Non-constant nested loop depth {max_depth} detected under TLE verdict (likely O(n^{max_depth})).",
                 corrective_action="Reduce inner search using a dict/set, sorting + two pointers, or prefix sums.",
+                evidence_payload={"concept": "Time complexity"},
             )
         )
 
     time_est = (
-        f"O(n^{max_depth})" if max_depth >= 2 else ("O(n)" if loop_count >= 1 else "O(2^n)" if has_recursion and not has_memo else "O(1)")
+        f"O(n^{max_depth})"
+        if max_depth >= 2
+        else ("O(n)" if loop_count >= 1 else "O(2^n)" if any_recursion and not any_memo else "O(1)")
     )
-    space_est = "O(n)" if has_recursion or has_memo else "O(1)"
+    space_est = "O(n)" if any_recursion or any_memo else "O(1)"
 
     return StaticAnalysisResult(
         tools_used=["python_ast", "dsa_rule_engine"],
@@ -214,15 +300,68 @@ def run_python_static_pipeline(
         complexity=ComplexityEstimate(
             time_complexity=time_est,
             space_complexity=space_est,
-            reason=f"Derived conservatively from Python AST (loop depth={max_depth}, recursion={has_recursion}, memo={has_memo}).",
+            reason=f"Derived conservatively from Python AST (non-constant loop depth={max_depth}, recursion={any_recursion}, memo={any_memo}).",
         ),
         ast_metrics={
             "max_loop_depth": max_depth,
             "loop_count": loop_count,
-            "has_recursion": has_recursion,
-            "has_memoization": has_memo,
+            "has_recursion": any_recursion,
+            "has_memoization": any_memo,
         },
     )
+
+
+def _strip_java_comments_preserve_lines(source_code: str) -> str:
+    """Strip /* ... */ and // ... comments while keeping string literals intact and line counts 1:1."""
+    out: list[str] = []
+    i = 0
+    n = len(source_code)
+    in_str: str | None = None
+    while i < n:
+        ch = source_code[i]
+        nxt = source_code[i + 1] if i + 1 < n else ""
+        if in_str:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(nxt)
+                i += 2
+                continue
+            if ch == in_str:
+                in_str = None
+            i += 1
+            continue
+        if ch in ('"', "'"):
+            in_str = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "/" and nxt == "/":
+            while i < n and source_code[i] != "\n":
+                i += 1
+            continue
+        if ch == "/" and nxt == "*":
+            i += 2
+            while i < n - 1 and not (source_code[i] == "*" and source_code[i + 1] == "/"):
+                if source_code[i] == "\n":
+                    out.append("\n")
+                i += 1
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _strip_java_literals(line: str) -> str:
+    """Replace string and char literal contents with empty quotes for safe brace/operator scans."""
+    cleaned = re.sub(r'"(?:\\.|[^"\\])*"', '""', line)
+    cleaned = re.sub(r"'(?:\\.|[^'\\])*'", "''", cleaned)
+    return cleaned
+
+
+_STRING_EQ_LITERAL_RE = re.compile(
+    r'(?:"(?:\\.|[^"\\])*"\s*(?:==|!=)\s*[A-Za-z_]\w*|\b[A-Za-z_]\w*\s*(?:==|!=)\s*"(?:\\.|[^"\\])*")'
+)
 
 
 def run_java_static_pipeline(
@@ -230,122 +369,161 @@ def run_java_static_pipeline(
     *,
     verdict: str = "UNKNOWN",
 ) -> StaticAnalysisResult:
-    """Safely inspect Java code via bounded static pattern checks without executing user code."""
-    lines = _validate_size(source_code)
+    """Safely inspect Java code via comment-stripped, type-aware structural rules."""
+    raw_lines = _validate_size(source_code)
+    clean_source = _strip_java_comments_preserve_lines(source_code)
+    lines = clean_source.splitlines()
+
     findings: list[FindingDraft] = []
     max_depth = 0
     cur_depth = 0
     loop_count = 0
     brace_depth = 0
     loop_brace_stack: list[int] = []
+    # Track declared int/long variable types across methods conservatively
+    int_vars: set[str] = set()
+    long_vars: set[str] = set()
+    method_brace_level: int | None = None
 
-    for idx, raw_line in enumerate(lines, start=1):
-        line = raw_line.strip()
-        if not line or line.startswith("//"):
+    for idx, clean_line in enumerate(lines, start=1):
+        line = clean_line.strip()
+        if not line:
             continue
+        raw_snippet = raw_lines[idx - 1].strip() if idx - 1 < len(raw_lines) else line
+        no_lit = _strip_java_literals(line)
 
-        # 1. Track rough loop nesting depth
-        is_loop = bool(re.match(r"^(for|while)\s*\(", line))
+        # Reset type maps at method boundary
+        if re.search(r"\b(?:int|long|void|boolean|String|double|float)\s+\w+\s*\([^)]*\)\s*\{", no_lit):
+            int_vars = set()
+            long_vars = set()
+            method_brace_level = brace_depth + no_lit.count("{")
+            m_params = re.search(r"\(([^)]*)\)", no_lit)
+            if m_params:
+                for p in m_params.group(1).split(","):
+                    pm = re.match(r"\s*(?:final\s+)?(int|long)\s+([A-Za-z_]\w*)\b", p)
+                    if pm:
+                        (int_vars if pm.group(1) == "int" else long_vars).add(pm.group(2))
+
+        # Collect local int/long declarations
+        for lm in re.finditer(r"\b(int|long)\s+([A-Za-z_]\w*)\s*(?:=|;|,)", no_lit):
+            if lm.group(1) == "int":
+                int_vars.add(lm.group(2))
+                long_vars.discard(lm.group(2))
+            else:
+                long_vars.add(lm.group(2))
+                int_vars.discard(lm.group(2))
+
+        # 1. Track loop nesting depth
+        is_loop = bool(re.match(r"^(for|while)\s*\(", no_lit))
         if is_loop:
             loop_count += 1
             cur_depth += 1
             max_depth = max(max_depth, cur_depth)
-            loop_brace_stack.append(brace_depth + line.count("{"))
+            loop_brace_stack.append(brace_depth + no_lit.count("{"))
 
         # 2. Off-by-one <= .length / <= .size()
-        if is_loop and re.search(r"<=\s*\w+\.(length|size\(\))", line):
+        if is_loop and re.search(r"<=\s*[\w\[\].]+\.(?:length|size\(\))", no_lit):
             findings.append(
                 FindingDraft(
                     category_code="BOUNDARY_CONDITIONS",
                     epistemic_layer="STATIC_FINDING",
                     source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
                     rule_code="JAVA_OFF_BY_ONE_BOUND",
-                    confidence=0.88,
+                    confidence=0.90,
                     evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                     start_line=idx,
                     end_line=idx,
                     explanation="Loop bound uses '<= length/size()', which accesses one element past the end.",
                     corrective_action="Use strict '<' for 0-based Java arrays and Lists.",
-                    evidence_payload={"snippet": line},
+                    evidence_payload={"snippet": raw_snippet, "concept": "Array indexing"},
                 )
             )
 
-        # 3. 32-bit int multiplication assigned to long
-        if re.search(r"\blong\s+\w+\s*=\s*[a-zA-Z_]\w*\s*\*\s*[a-zA-Z_]\w*\s*;", line):
-            findings.append(
-                FindingDraft(
-                    category_code="INTEGER_OVERFLOW",
-                    epistemic_layer="INFERRED_ROOT_CAUSE",
-                    source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
-                    rule_code="JAVA_INT_MUL_OVERFLOW",
-                    confidence=0.82,
-                    evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
-                    start_line=idx,
-                    end_line=idx,
-                    explanation="Multiplying two 32-bit ints before assigning to 'long' can overflow.",
-                    corrective_action="Cast an operand first: (long) a * b or 1L * a * b.",
-                    evidence_payload={"snippet": line},
+        # 3. 32-bit int * int assigned to long (skips long * long and explicit (long) casts!)
+        if m_mul := re.search(r"\blong\s+\w+\s*=\s*([A-Za-z_]\w*)\s*\*\s*([A-Za-z_]\w*)\s*;", no_lit):
+            op1, op2 = m_mul.group(1), m_mul.group(2)
+            # Only flag when operands are NOT known to be long (and at least one is known int, or unknown default)
+            both_long = op1 in long_vars and op2 in long_vars
+            either_long = op1 in long_vars or op2 in long_vars
+            if not both_long and not either_long and (op1 in int_vars or op2 in int_vars):
+                findings.append(
+                    FindingDraft(
+                        category_code="INTEGER_OVERFLOW",
+                        epistemic_layer="INFERRED_ROOT_CAUSE",
+                        source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
+                        rule_code="JAVA_INT_MUL_OVERFLOW",
+                        confidence=0.86,
+                        evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
+                        start_line=idx,
+                        end_line=idx,
+                        explanation=f"Multiplying 32-bit int operands '{op1} * {op2}' before assigning to 'long' can overflow.",
+                        corrective_action=f"Cast an operand first: (long) {op1} * {op2} or 1L * {op1} * {op2}.",
+                        evidence_payload={"snippet": raw_snippet, "concept": "Integer overflow"},
+                    )
                 )
-            )
 
-        # 4. String == comparison instead of .equals()
-        if re.search(r'if\s*\(.*["\'].*==|==\s*["\']', line):
+        # 4. String == / != against double-quoted literal ONLY (never flags char 'a' or s.equals("a") && x == 1!)
+        if _STRING_EQ_LITERAL_RE.search(line):
             findings.append(
                 FindingDraft(
                     category_code="LOGICAL_ERROR",
                     epistemic_layer="STATIC_FINDING",
                     source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
                     rule_code="JAVA_STRING_REF_EQUALITY",
-                    confidence=0.85,
+                    confidence=0.90,
                     evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                     start_line=idx,
                     end_line=idx,
-                    explanation="Comparing Java Strings with '==' checks object identity, not character content.",
-                    corrective_action="Use .equals(...) or Objects.equals(a, b) for string comparisons.",
-                    evidence_payload={"snippet": line},
+                    explanation="Comparing a Java String with '==' or '!=' checks object identity rather than character content.",
+                    corrective_action="Use .equals(...) or Objects.equals(a, b) for String equality.",
+                    evidence_payload={"snippet": raw_snippet, "concept": "Strings & equality"},
                 )
             )
 
         # 5. String concatenation += inside a loop
-        if cur_depth >= 1 and re.search(r"\b\w+\s*\+=\s*.*[\"']", line):
+        if cur_depth >= 1 and re.search(r'\b\w+\s*\+=\s*.*""', no_lit):
             findings.append(
                 FindingDraft(
                     category_code="MEMORY_MANAGEMENT",
                     epistemic_layer="OPTIMIZATION_OPPORTUNITY",
                     source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
                     rule_code="JAVA_STRING_CONCAT_LOOP",
-                    confidence=0.78,
+                    confidence=0.80,
                     evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                     start_line=idx,
                     end_line=idx,
                     explanation="Repeated String '+=' inside a loop creates O(n^2) temporary String objects.",
                     corrective_action="Use StringBuilder.append(...) instead.",
-                    evidence_payload={"snippet": line},
+                    evidence_payload={"snippet": raw_snippet, "concept": "Strings & memory"},
                 )
             )
 
         # 6. Scanner under TLE
-        if verdict == "TLE" and "new Scanner(" in line:
+        if verdict == "TLE" and "new Scanner(" in no_lit:
             findings.append(
                 FindingDraft(
                     category_code="COMPLEXITY",
                     epistemic_layer="INFERRED_ROOT_CAUSE",
                     source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
                     rule_code="JAVA_SLOW_SCANNER",
-                    confidence=0.72,
+                    confidence=0.75,
                     evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                     start_line=idx,
                     end_line=idx,
                     explanation="java.util.Scanner is slow for large competitive programming inputs.",
                     corrective_action="Switch to BufferedReader + StringTokenizer for fast I/O.",
-                    evidence_payload={"snippet": line},
+                    evidence_payload={"snippet": raw_snippet, "concept": "Fast I/O"},
                 )
             )
 
-        brace_depth += line.count("{") - line.count("}")
+        brace_depth += no_lit.count("{") - no_lit.count("}")
         while loop_brace_stack and brace_depth < loop_brace_stack[-1]:
             loop_brace_stack.pop()
             cur_depth = max(0, cur_depth - 1)
+        if method_brace_level is not None and brace_depth < method_brace_level:
+            method_brace_level = None
+            int_vars = set()
+            long_vars = set()
 
     if max_depth >= 2 and verdict == "TLE":
         findings.append(
@@ -360,6 +538,7 @@ def run_java_static_pipeline(
                 end_line=1,
                 explanation=f"Nested loop depth {max_depth} detected under TLE verdict.",
                 corrective_action="Replace inner linear scan with HashMap/HashSet or two pointers.",
+                evidence_payload={"concept": "Time complexity"},
             )
         )
 
@@ -371,7 +550,7 @@ def run_java_static_pipeline(
         complexity=ComplexityEstimate(
             time_complexity=time_est,
             space_complexity="INSUFFICIENT_EVIDENCE",
-            reason=f"Derived conservatively from Java structural loop scan (max_loop_depth={max_depth}).",
+            reason=f"Derived conservatively from comment-stripped Java structural scan (max_loop_depth={max_depth}).",
         ),
         ast_metrics={
             "max_loop_depth": max_depth,

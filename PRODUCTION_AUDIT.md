@@ -645,4 +645,12 @@ Original findings above are preserved verbatim. See [PHASE_1_REPORT.md](file:///
 | **H-12** | Phase 2 + 3 | **Resolved & Verified** | Split dev/prod manifests, SPA `leetcode.com/*`, `0` mock/localhost refs in prod build, `foresight-sync-v0.2.0-prod.zip` packaged |
 | **M-14** | Phase 3 | **Resolved & Verified** | Focused Monaco editor, jittered backoff + `MAX_RETRIES=8` + dead-letter queue + `Retry-After`, `onStartup` alarms, sender validation, popup failed/last-synced UX |
 | **M-18** | Phase 1 | **Reviewed — Deferred** | `npm audit --omit=dev` = **0 vulnerabilities**; `vitest` 3→5 breaking upgrade deferred |
-| **H-09, H-10, H-13–H-20, M-01–M-13, M-15–M-17, O-01–O-08** | Phase 4+ | **Open** | Scheduled for subsequent controlled phases |
+| **H-09** | Phase 4 | **Resolved & Verified** | `sync_user_revision_queue()` reopens `MASTERED` items after post-mastery failure/recurrence/decay; failed reviews call `recompute_fingerprint_lifecycle()` |
+| **H-10** | Phase 4 | **Resolved & Verified** | Per-function C++ AST scoping, Python AST aliasing/memo/range fixes, Java comment/string stripping & typing; `holdout` F1 `0.8696 → 0.9945`, FPR `23.33% → 1.67%` (sole FP: `cpp_ok_036`) |
+| **M-05** | Phase 4 | **Resolved & Verified** | Fixed `fingerprinting.py` missing `import re`, mean `avg_conf`, concept-overlap clean streaks; Python/Java enabled in `evolution.py` + `diff_truncated` |
+| **M-06** | Phase 4 | **Resolved & Verified** | Unified difficulty bands (`easy=1000`, `medium=1500`, `hard=2000`) |
+| **M-07** | Phase 4 | **Resolved & Verified** | Per-problem `(rule_code, start_line)` dedup + `0.5×` AC decay; `recurring_fp_count > 0` surfaces as weakness |
+| **M-08** | Phase 4 | **Resolved & Verified (Partial)** | Wired `DUE` `RevisionItem` into `score_breakdown["revision_priority"]=1.0`, full filtered `count`, prefetched sort removes N+1; full catalog pre-filter deferred |
+| **M-09** | Phase 1–4 | **Reviewed & Preserved** | ML classifiers benchmarked vs deterministic AST rules (RF `0.8193` macro-F1 vs rules `0.9945` F1); ML remains optional, consent-gated & HMAC-verified |
+| **O-03** | Phase 4 | **Resolved & Verified** | Expanded to reproducible 300-case synthetic benchmark (`BENCHMARK_DATASET.json`, `150 dev / 150 holdout`); legacy 8-case runner kept (`7/8`, `cpp_off_by_one` fixed) |
+| **H-13–H-20, M-01–M-04, M-10–M-13, M-15–M-17, O-01–O-02, O-04–O-08** | Phase 5+ | **Open** | Scheduled for subsequent controlled phases |

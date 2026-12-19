@@ -251,6 +251,17 @@ def generate_user_recommendations(
         for rec in RecommendationItem.objects.filter(user=user)
     }
 
+    # Load active due/overdue RevisionItem references so spaced repetition directly boosts rank.
+    from revision.models import RevisionItem
+
+    due_revs = list(
+        RevisionItem.objects.filter(user=user, status=RevisionItem.Status.DUE)
+        .select_related("concept")
+    )
+    due_rev_problem_ids = {r.problem_id for r in due_revs if r.problem_id}
+    due_rev_fp_ids = {r.fingerprint_id for r in due_revs if r.fingerprint_id}
+    due_rev_concept_slugs = {r.concept.slug for r in due_revs if r.concept_id and r.concept}
+
     # Build problem -> concept slugs map efficiently
     problems = list(Problem.objects.all())
     links = ProblemConcept.objects.select_related("concept").all()
@@ -319,10 +330,15 @@ def generate_user_recommendations(
         problem_vec = {slug: 1.0 for slug in p_slugs}
         content_sim = _cosine_similarity(user_target_vector, problem_vec)
 
-        # 5. RevisionPriority (0..1) — overdue / under_revision / recurring tie-in
+        # 5. RevisionPriority (0..1) — integrates live DUE RevisionItems + lifecycle + DAG
+        has_due_revision = (
+            problem.id in due_rev_problem_ids
+            or any(fp.id in due_rev_fp_ids for fp in matched_fps)
+            or any(slug in due_rev_concept_slugs for slug in p_slugs)
+        )
         has_under_revision = any(fp.lifecycle_status == "under_revision" for fp in matched_fps)
         has_recurring = any(fp.lifecycle_status == "recurring" for fp in matched_fps)
-        if has_under_revision:
+        if has_due_revision or has_under_revision:
             revision_priority = 1.0
         elif has_recurring:
             revision_priority = 0.75

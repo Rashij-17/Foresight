@@ -1,0 +1,5227 @@
+{
+  "version": "1.0",
+  "description": "Foresight Phase 4 synthetic multi-language benchmark (60 bug + 40 clean per language, 50/50 dev/holdout split).",
+  "total": 300,
+  "cases": [
+    {
+      "id": "cpp_bug_001",
+      "split": "dev",
+      "variant_group": "cpp_bnd_v_arr",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "WA",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "for (int i = 0; i <= a.size(); ++i)",
+      "source_code": "int f(vector<int>& a) {\n  int s = 0;\n  for (int i = 0; i <= a.size(); ++i) s += a[i];\n  return s;\n}"
+    },
+    {
+      "id": "cpp_bug_002",
+      "split": "holdout",
+      "variant_group": "cpp_bnd_v_raw",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "fixed size 5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "for (int i = 0; i <= 5; ++i) a[i]",
+      "source_code": "int main() {\n  int a[5];\n  for (int i = 0; i <= 5; ++i) a[i] = i;\n  return 0;\n}"
+    },
+    {
+      "id": "cpp_bug_003",
+      "split": "dev",
+      "variant_group": "cpp_bnd_v_raw_n",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 100",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "int arr[n]; for (i=0; i<=n; i++)",
+      "source_code": "int main() {\n  int n = 5; int arr[5];\n  for (int i = 0; i <= n; ++i) arr[i] = i;\n  return 0;\n}"
+    },
+    {
+      "id": "cpp_bug_004",
+      "split": "holdout",
+      "variant_group": "cpp_bnd_v_vec_n",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "for (int i = 0; i <= n; ++i) v[i]",
+      "source_code": "int f(int n) {\n  vector<int> v(n);\n  for (int i = 0; i <= n; ++i) v[i] = i;\n  return v[0];\n}"
+    },
+    {
+      "id": "cpp_bug_005",
+      "split": "dev",
+      "variant_group": "cpp_bnd_v_oob_const",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "fixed size 5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "a[5] on size 5 array",
+      "source_code": "int main() {\n  int a[5] = {1,2,3,4,5};\n  return a[5];\n}"
+    },
+    {
+      "id": "cpp_bug_006",
+      "split": "holdout",
+      "variant_group": "cpp_bnd_v_ip1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "a[i+1] without n-1 bound",
+      "source_code": "int f(vector<int>& a) {\n  int c = 0;\n  for (int i = 0; i < a.size(); ++i) if (a[i] < a[i + 1]) c++;\n  return c;\n}"
+    },
+    {
+      "id": "cpp_bug_007",
+      "split": "dev",
+      "variant_group": "cpp_bnd_v_bs_l",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "binary-search",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "l = mid with floor mid",
+      "source_code": "int bs(int l, int r, int t) {\n  while (l < r) {\n    int mid = (l + r) / 2;\n    if (mid < t) l = mid; else r = mid - 1;\n  }\n  return l;\n}"
+    },
+    {
+      "id": "cpp_bug_008",
+      "split": "holdout",
+      "variant_group": "cpp_bnd_v_bs_r",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "binary-search",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "r = mid with ceil mid",
+      "source_code": "int bs(int l, int r, int t) {\n  while (l < r) {\n    int mid = (l + r + 1) / 2;\n    if (mid > t) r = mid; else l = mid + 1;\n  }\n  return l;\n}"
+    },
+    {
+      "id": "cpp_bug_009",
+      "split": "dev",
+      "variant_group": "cpp_bnd_v_str_leq",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "len <= 10^5",
+      "verdict": "WA",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "i <= s.length()",
+      "source_code": "int f(string& s) {\n  int c = 0;\n  for (int i = 0; i <= s.length(); ++i) if (s[i] == 'a') c++;\n  return c;\n}"
+    },
+    {
+      "id": "cpp_bug_010",
+      "split": "holdout",
+      "variant_group": "cpp_bnd_v_mat_oob",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "n,m <= 500",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "g[i][j] <= m",
+      "source_code": "int f(vector<vector<int>>& g) {\n  int s = 0;\n  for (int i = 0; i < g.size(); ++i)\n    for (int j = 0; j <= g[0].size(); ++j) s += g[i][j];\n  return s;\n}"
+    },
+    {
+      "id": "cpp_bug_011",
+      "split": "dev",
+      "variant_group": "cpp_ovf_mul1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int a, b -> long long p = a * b",
+      "source_code": "long long f(int a, int b) {\n  long long p = a * b;\n  return p;\n}"
+    },
+    {
+      "id": "cpp_bug_012",
+      "split": "holdout",
+      "variant_group": "cpp_ovf_mul2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "x,y <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int x, y -> long long area = x * y",
+      "source_code": "long long area(int x, int y) {\n  long long res = x * y;\n  return res;\n}"
+    },
+    {
+      "id": "cpp_bug_013",
+      "split": "dev",
+      "variant_group": "cpp_ovf_mul3",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "n <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int n -> long long sum = n * (n + 1) / 2",
+      "source_code": "long long gauss(int n) {\n  long long total = n * (n + 1) / 2;\n  return total;\n}"
+    },
+    {
+      "id": "cpp_bug_014",
+      "split": "holdout",
+      "variant_group": "cpp_ovf_mul4",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "w,h <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int w, h -> long long cells = w * h",
+      "source_code": "long long cells(int w, int h) {\n  long long ans = w * h;\n  return ans;\n}"
+    },
+    {
+      "id": "cpp_bug_015",
+      "split": "dev",
+      "variant_group": "cpp_ovf_sh1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "bit-manipulation",
+      "constraints": "k <= 60",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "1 << 35 overflows signed 32-bit int",
+      "source_code": "long long mask() {\n  long long m = 1 << 35;\n  return m;\n}"
+    },
+    {
+      "id": "cpp_bug_016",
+      "split": "holdout",
+      "variant_group": "cpp_ovf_sh2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "bit-manipulation",
+      "constraints": "k <= 40",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "1 << k overflows signed 32-bit int",
+      "source_code": "long long bit(int k) {\n  return 1 << k;\n}"
+    },
+    {
+      "id": "cpp_bug_017",
+      "split": "dev",
+      "variant_group": "cpp_ovf_sh3",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "bit-manipulation",
+      "constraints": "k <= 60",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "1 << 40 overflows signed 32-bit int",
+      "source_code": "long long pow2() {\n  return 1 << 40;\n}"
+    },
+    {
+      "id": "cpp_bug_018",
+      "split": "holdout",
+      "variant_group": "cpp_ovf_acc1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "prefix-sums",
+      "constraints": "v[i] <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "accumulate(v.begin(), v.end(), 0) overflows",
+      "source_code": "long long sumv(vector<int>& v) {\n  long long mod = 1e9 + 7;\n  return accumulate(v.begin(), v.end(), 0);\n}"
+    },
+    {
+      "id": "cpp_bug_019",
+      "split": "dev",
+      "variant_group": "cpp_ovf_acc2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "v[i] <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "accumulate(..., 0) assigned to long long",
+      "source_code": "long long total(vector<int>& v) {\n  long long s = accumulate(v.begin(), v.end(), 0);\n  return s;\n}"
+    },
+    {
+      "id": "cpp_bug_020",
+      "split": "holdout",
+      "variant_group": "cpp_ovf_mul5",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "c,d <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int c, d -> int p = c * d assigned to long long",
+      "source_code": "long long prod(int c, int d) {\n  long long ans = c * d;\n  return ans;\n}"
+    },
+    {
+      "id": "cpp_bug_021",
+      "split": "dev",
+      "variant_group": "cpp_init_u1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "WA",
+      "expected_categories": [
+        "INITIALIZATION"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "uninitialized local int ans",
+      "source_code": "int f(vector<int>& a) {\n  int ans;\n  for (int x : a) ans += x;\n  return ans;\n}"
+    },
+    {
+      "id": "cpp_bug_022",
+      "split": "holdout",
+      "variant_group": "cpp_init_u2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "greedy",
+      "constraints": "n <= 10^5",
+      "verdict": "WA",
+      "expected_categories": [
+        "INITIALIZATION"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "uninitialized local int best",
+      "source_code": "int f(vector<int>& a) {\n  int best;\n  for (int x : a) if (x > best) best = x;\n  return best;\n}"
+    },
+    {
+      "id": "cpp_bug_023",
+      "split": "dev",
+      "variant_group": "cpp_init_u3",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "WA",
+      "expected_categories": [
+        "INITIALIZATION"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "uninitialized local int cnt",
+      "source_code": "int f(vector<int>& a) {\n  int cnt;\n  for (int x : a) if (x > 0) cnt++;\n  return cnt;\n}"
+    },
+    {
+      "id": "cpp_bug_024",
+      "split": "holdout",
+      "variant_group": "cpp_init_u4",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "WA",
+      "expected_categories": [
+        "INITIALIZATION"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "uninitialized long long sum",
+      "source_code": "long long f(vector<int>& a) {\n  long long sum;\n  for (int x : a) sum += x;\n  return sum;\n}"
+    },
+    {
+      "id": "cpp_bug_025",
+      "split": "dev",
+      "variant_group": "cpp_init_m1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "n <= 1000",
+      "verdict": "WA",
+      "expected_categories": [
+        "INITIALIZATION"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "memset(dp, 1, sizeof(dp)) corrupts ints",
+      "source_code": "int main() {\n  int dp[100];\n  memset(dp, 1, sizeof(dp));\n  return dp[0];\n}"
+    },
+    {
+      "id": "cpp_bug_026",
+      "split": "holdout",
+      "variant_group": "cpp_init_m2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "graphs",
+      "constraints": "n <= 1000",
+      "verdict": "WA",
+      "expected_categories": [
+        "INITIALIZATION"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "memset(dist, 100, sizeof(dist)) corrupts ints",
+      "source_code": "int main() {\n  int dist[100];\n  memset(dist, 100, sizeof(dist));\n  return dist[0];\n}"
+    },
+    {
+      "id": "cpp_bug_027",
+      "split": "dev",
+      "variant_group": "cpp_init_m3",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 100",
+      "verdict": "WA",
+      "expected_categories": [
+        "INITIALIZATION"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "memset(a, 5, sizeof(a))",
+      "source_code": "int main() {\n  int a[100];\n  memset(a, 5, sizeof(a));\n  return a[0];\n}"
+    },
+    {
+      "id": "cpp_bug_028",
+      "split": "holdout",
+      "variant_group": "cpp_init_v1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "WA",
+      "expected_categories": [
+        "INITIALIZATION"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "vector<int> v(n) followed by push_back",
+      "source_code": "int f(int n) {\n  vector<int> v(n);\n  for (int i = 0; i < n; ++i) v.push_back(i);\n  return v.size();\n}"
+    },
+    {
+      "id": "cpp_bug_029",
+      "split": "dev",
+      "variant_group": "cpp_init_v2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "m <= 10^5",
+      "verdict": "WA",
+      "expected_categories": [
+        "INITIALIZATION"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "vector<int> res(m) followed by push_back",
+      "source_code": "int g(int m) {\n  vector<int> res(m);\n  for (int i = 0; i < m; ++i) res.push_back(i * 2);\n  return res.size();\n}"
+    },
+    {
+      "id": "cpp_bug_030",
+      "split": "holdout",
+      "variant_group": "cpp_init_v3",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "k <= 10^5",
+      "verdict": "WA",
+      "expected_categories": [
+        "INITIALIZATION"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "vector<long long> out(k) with push_back",
+      "source_code": "int h(int k) {\n  vector<long long> out(k);\n  for (int i = 0; i < k; ++i) out.push_back(i);\n  return out.size();\n}"
+    },
+    {
+      "id": "cpp_bug_031",
+      "split": "dev",
+      "variant_group": "cpp_cmp_n1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "two-pointers",
+      "constraints": "n <= 2*10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "O(n^2) nested loop under TLE",
+      "source_code": "int twoSum(vector<int>& a, int t) {\n  for (int i = 0; i < a.size(); ++i)\n    for (int j = i + 1; j < a.size(); ++j)\n      if (a[i] + a[j] == t) return 1;\n  return 0;\n}"
+    },
+    {
+      "id": "cpp_bug_032",
+      "split": "holdout",
+      "variant_group": "cpp_cmp_n2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "hashing",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "O(n^2) pair scan under TLE",
+      "source_code": "int countEq(vector<int>& a) {\n  int c = 0;\n  for (int i = 0; i < a.size(); ++i)\n    for (int j = 0; j < a.size(); ++j)\n      if (i != j && a[i] == a[j]) c++;\n  return c;\n}"
+    },
+    {
+      "id": "cpp_bug_033",
+      "split": "dev",
+      "variant_group": "cpp_cmp_n3",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "prefix-sums",
+      "constraints": "n <= 5000",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        4
+      ],
+      "expected_explanation": "O(n^3) triple nested loop",
+      "source_code": "int trip(vector<int>& a) {\n  int c = 0;\n  for (int i = 0; i < a.size(); ++i)\n    for (int j = i + 1; j < a.size(); ++j)\n      for (int k = j + 1; k < a.size(); ++k) c++;\n  return c;\n}"
+    },
+    {
+      "id": "cpp_bug_034",
+      "split": "holdout",
+      "variant_group": "cpp_cmp_sl1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "len <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "strlen(s) inside loop condition",
+      "source_code": "int f(const char* s) {\n  int c = 0;\n  for (int i = 0; i < strlen(s); ++i) if (s[i] == 'a') c++;\n  return c;\n}"
+    },
+    {
+      "id": "cpp_bug_035",
+      "split": "dev",
+      "variant_group": "cpp_cmp_sl2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "len <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "strlen(buf) inside while condition",
+      "source_code": "int g(const char* buf) {\n  int i = 0;\n  while (i < strlen(buf)) i++;\n  return i;\n}"
+    },
+    {
+      "id": "cpp_bug_036",
+      "split": "holdout",
+      "variant_group": "cpp_cmp_so1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "sorting",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "std::sort inside loop under TLE",
+      "source_code": "int f(vector<int>& a, int q) {\n  int s = 0;\n  for (int i = 0; i < q; ++i) {\n    std::sort(a.begin(), a.end());\n    s += a[0];\n  }\n  return s;\n}"
+    },
+    {
+      "id": "cpp_bug_037",
+      "split": "dev",
+      "variant_group": "cpp_cmp_so2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "sorting",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "sort inside loop under TLE",
+      "source_code": "int h(vector<int>& b, int m) {\n  for (int i = 0; i < m; ++i) {\n    sort(b.begin(), b.end());\n  }\n  return b[0];\n}"
+    },
+    {
+      "id": "cpp_bug_038",
+      "split": "holdout",
+      "variant_group": "cpp_cmp_fd1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "hashing",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "DATA_STRUCTURE_SELECTION"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "std::find inside loop under TLE",
+      "source_code": "int f(vector<int>& a, vector<int>& q) {\n  int c = 0;\n  for (int x : q) {\n    if (std::find(a.begin(), a.end(), x) != a.end()) c++;\n  }\n  return c;\n}"
+    },
+    {
+      "id": "cpp_bug_039",
+      "split": "dev",
+      "variant_group": "cpp_cmp_ur1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "n <= 45",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Unmemoized branching recursion (fib)",
+      "source_code": "int fib(int n) {\n  if (n <= 1) return n;\n  return fib(n - 1) + fib(n - 2);\n}"
+    },
+    {
+      "id": "cpp_bug_040",
+      "split": "holdout",
+      "variant_group": "cpp_cmp_ur2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "n <= 40",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "Unmemoized branching recursion (ways)",
+      "source_code": "int ways(int n) {\n  if (n <= 0) return 1;\n  return ways(n - 1) + ways(n - 2);\n}"
+    },
+    {
+      "id": "cpp_bug_041",
+      "split": "dev",
+      "variant_group": "cpp_mem_ov1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "mem <= 256MB",
+      "verdict": "MLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "vector<int> dp(1e9) oversized allocation",
+      "source_code": "int main() {\n  vector<int> dp(1e9);\n  return dp[0];\n}"
+    },
+    {
+      "id": "cpp_bug_042",
+      "split": "holdout",
+      "variant_group": "cpp_mem_ov2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "mem <= 256MB",
+      "verdict": "MLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "static int a[100000000] oversized",
+      "source_code": "int a[100000000];\nint main() { return a[0]; }"
+    },
+    {
+      "id": "cpp_bug_043",
+      "split": "dev",
+      "variant_group": "cpp_mem_ov3",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "mem <= 256MB",
+      "verdict": "MLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "vector<long long> big(200000000)",
+      "source_code": "int main() {\n  vector<long long> big(200000000);\n  return big[0];\n}"
+    },
+    {
+      "id": "cpp_bug_044",
+      "split": "holdout",
+      "variant_group": "cpp_mem_pb1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "vector<int> passed by value",
+      "source_code": "int sumv(vector<int> a) {\n  int s = 0;\n  for (int x : a) s += x;\n  return s;\n}"
+    },
+    {
+      "id": "cpp_bug_045",
+      "split": "dev",
+      "variant_group": "cpp_mem_pb2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "len <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "string passed by value in helper",
+      "source_code": "int cntA(string s) {\n  int c = 0;\n  for (char ch : s) if (ch == 'a') c++;\n  return c;\n}"
+    },
+    {
+      "id": "cpp_bug_046",
+      "split": "holdout",
+      "variant_group": "cpp_mem_pb3",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "hashing",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "map<int,int> passed by value",
+      "source_code": "int getk(map<int,int> m, int k) {\n  return m[k];\n}"
+    },
+    {
+      "id": "cpp_bug_047",
+      "split": "dev",
+      "variant_group": "cpp_mem_pb4",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "hashing",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "unordered_map passed by value",
+      "source_code": "int hask(unordered_map<int,int> mp, int k) {\n  return mp.count(k);\n}"
+    },
+    {
+      "id": "cpp_bug_048",
+      "split": "holdout",
+      "variant_group": "cpp_mem_pb5",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "trees",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "set<int> passed by value",
+      "source_code": "bool ok(set<int> st, int x) {\n  return st.count(x) > 0;\n}"
+    },
+    {
+      "id": "cpp_bug_049",
+      "split": "dev",
+      "variant_group": "cpp_mem_pb6",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "hashing",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "unordered_set passed by value",
+      "source_code": "int sz(unordered_set<int> us) {\n  return us.size();\n}"
+    },
+    {
+      "id": "cpp_bug_050",
+      "split": "holdout",
+      "variant_group": "cpp_mem_ov4",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "mem <= 256MB",
+      "verdict": "MLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "vector<int> x(150000000, 0)",
+      "source_code": "int main() {\n  vector<int> x(150000000, 0);\n  return x[0];\n}"
+    },
+    {
+      "id": "cpp_bug_051",
+      "split": "dev",
+      "variant_group": "cpp_log_r1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "recursion",
+      "constraints": "n <= 100",
+      "verdict": "RE",
+      "expected_categories": [
+        "RECURSION"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "recursion without base case",
+      "source_code": "int inf(int n) {\n  return inf(n - 1);\n}"
+    },
+    {
+      "id": "cpp_bug_052",
+      "split": "holdout",
+      "variant_group": "cpp_log_r2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "graphs",
+      "constraints": "n <= 100",
+      "verdict": "RE",
+      "expected_categories": [
+        "RECURSION"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "dfs without base case",
+      "source_code": "void dfs(int u) {\n  dfs(u + 1);\n}"
+    },
+    {
+      "id": "cpp_bug_053",
+      "split": "dev",
+      "variant_group": "cpp_log_inf1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "simulation",
+      "constraints": "general",
+      "verdict": "TLE",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "while(true) without break/return",
+      "source_code": "int main() {\n  int x = 0;\n  while (true) { x++; }\n}"
+    },
+    {
+      "id": "cpp_bug_054",
+      "split": "holdout",
+      "variant_group": "cpp_log_inf2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "simulation",
+      "constraints": "general",
+      "verdict": "TLE",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "while(1) without break/return",
+      "source_code": "int main() {\n  int y = 1;\n  while (1) { y *= 2; }\n}"
+    },
+    {
+      "id": "cpp_bug_055",
+      "split": "dev",
+      "variant_group": "cpp_log_mr1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "RE",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "non-void function missing return",
+      "source_code": "int calc(int x) {\n  int y = x + 1;\n}"
+    },
+    {
+      "id": "cpp_bug_056",
+      "split": "holdout",
+      "variant_group": "cpp_log_mr2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "non-void function returns only on true branch",
+      "source_code": "int check(int x) {\n  if (x > 0) return 1;\n}"
+    },
+    {
+      "id": "cpp_bug_057",
+      "split": "dev",
+      "variant_group": "cpp_log_as1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "accidental assignment inside if condition",
+      "source_code": "int f(int x) {\n  if (x = 5) return 1;\n  return 0;\n}"
+    },
+    {
+      "id": "cpp_bug_058",
+      "split": "holdout",
+      "variant_group": "cpp_log_as2",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "accidental assignment in if",
+      "source_code": "int g(int n) {\n  if (n = 0) return -1;\n  return n;\n}"
+    },
+    {
+      "id": "cpp_bug_059",
+      "split": "dev",
+      "variant_group": "cpp_log_dz1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "general",
+      "verdict": "RE",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "division by zero literal",
+      "source_code": "int f(int x) {\n  return x / 0;\n}"
+    },
+    {
+      "id": "cpp_bug_060",
+      "split": "holdout",
+      "variant_group": "cpp_log_div1",
+      "language": "cpp",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "double assigned from integer division",
+      "source_code": "double avg(int a, int b) {\n  double r = a / b;\n  return r;\n}"
+    },
+    {
+      "id": "cpp_ok_001",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_ifelse",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "return in both if/else branches",
+      "source_code": "int f(int x) {\n  if (x > 0) return 1;\n  else return -1;\n}"
+    },
+    {
+      "id": "cpp_ok_002",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_switch",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "return in switch + default",
+      "source_code": "int f(int x) {\n  switch (x) {\n    case 0: return 1;\n    default: return 2;\n  }\n}"
+    },
+    {
+      "id": "cpp_ok_003",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_vec_fill",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "graphs",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "vector<int> v(n, 1e9) is fill value not size",
+      "source_code": "int f(int n) {\n  vector<int> dist(n, 1e9);\n  return dist[0];\n}"
+    },
+    {
+      "id": "cpp_ok_004",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_vec_inf",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "graphs",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "vector<int> d(n, 1000000000)",
+      "source_code": "int f(int n) {\n  vector<int> d(n, 1000000000);\n  return d[0];\n}"
+    },
+    {
+      "id": "cpp_ok_005",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_const_loop",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "inner loop j < 26 is O(1)",
+      "source_code": "int f(string& s) {\n  int c = 0;\n  for (int i = 0; i < s.size(); ++i)\n    for (int j = 0; j < 26; ++j) c += (s[i] == 'a' + j);\n  return c;\n}"
+    },
+    {
+      "id": "cpp_ok_006",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_log_loop",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "inner loop j *= 2 is O(log n)",
+      "source_code": "int f(int n) {\n  int c = 0;\n  for (int i = 0; i < n; ++i)\n    for (int j = 1; j < n; j *= 2) c++;\n  return c;\n}"
+    },
+    {
+      "id": "cpp_ok_007",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_1ll_mul",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "safe 1LL * a * b",
+      "source_code": "long long f(int a, int b) {\n  long long p = 1LL * a * b;\n  return p;\n}"
+    },
+    {
+      "id": "cpp_ok_008",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_ll_cast",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "safe (long long)a * b",
+      "source_code": "long long f(int a, int b) {\n  long long p = (long long)a * b;\n  return p;\n}"
+    },
+    {
+      "id": "cpp_ok_009",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_ll_vars",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "long long variables multiplied",
+      "source_code": "long long f(long long a, long long b) {\n  long long p = a * b;\n  return p;\n}"
+    },
+    {
+      "id": "cpp_ok_010",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_1ll_shift",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "bit-manipulation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "safe 1LL << k",
+      "source_code": "long long f(int k) {\n  return 1LL << k;\n}"
+    },
+    {
+      "id": "cpp_ok_011",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_small_shift",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "bit-manipulation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "safe 1 << 5",
+      "source_code": "int f() {\n  return 1 << 5;\n}"
+    },
+    {
+      "id": "cpp_ok_012",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_acc_0ll",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "safe accumulate with 0LL",
+      "source_code": "long long f(vector<int>& v) {\n  return accumulate(v.begin(), v.end(), 0LL);\n}"
+    },
+    {
+      "id": "cpp_ok_013",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_cin_init",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "var populated via cin >> n",
+      "source_code": "int main() {\n  int n;\n  cin >> n;\n  return n;\n}"
+    },
+    {
+      "id": "cpp_ok_014",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_scanf_init",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "var populated via scanf",
+      "source_code": "int main() {\n  int n;\n  scanf(\"%d\", &n);\n  return n;\n}"
+    },
+    {
+      "id": "cpp_ok_015",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_memset0",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "memset with 0",
+      "source_code": "int main() {\n  int dp[100];\n  memset(dp, 0, sizeof(dp));\n  return dp[0];\n}"
+    },
+    {
+      "id": "cpp_ok_016",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_memsetm1",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "memset with -1",
+      "source_code": "int main() {\n  int dp[100];\n  memset(dp, -1, sizeof(dp));\n  return dp[0];\n}"
+    },
+    {
+      "id": "cpp_ok_017",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_ref_param",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "vector passed by const ref",
+      "source_code": "int f(const vector<int>& a) {\n  int s = 0;\n  for (int x : a) s += x;\n  return s;\n}"
+    },
+    {
+      "id": "cpp_ok_018",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_str_ref",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "string passed by const ref",
+      "source_code": "int f(const string& s) {\n  return s.size();\n}"
+    },
+    {
+      "id": "cpp_ok_019",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_bs_ceil",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "binary-search",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "l = mid with ceil mid",
+      "source_code": "int bs(int l, int r, int t) {\n  while (l < r) {\n    int mid = (l + r + 1) / 2;\n    if (mid <= t) l = mid; else r = mid - 1;\n  }\n  return l;\n}"
+    },
+    {
+      "id": "cpp_ok_020",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_bs_std",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "binary-search",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "standard l = mid + 1, r = mid",
+      "source_code": "int bs(int l, int r, int t) {\n  while (l < r) {\n    int mid = (l + r) / 2;\n    if (mid < t) l = mid + 1; else r = mid;\n  }\n  return l;\n}"
+    },
+    {
+      "id": "cpp_ok_021",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_ip1_guard",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "a[i+1] with i < n - 1",
+      "source_code": "int f(const vector<int>& a) {\n  int c = 0;\n  for (int i = 0; i + 1 < a.size(); ++i) if (a[i] < a[i + 1]) c++;\n  return c;\n}"
+    },
+    {
+      "id": "cpp_ok_022",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_1based",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "prefix-sums",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "vector size n + 1 with i <= n",
+      "source_code": "int f(int n) {\n  vector<int> p(n + 1, 0);\n  for (int i = 1; i <= n; ++i) p[i] = p[i - 1] + i;\n  return p[n];\n}"
+    },
+    {
+      "id": "cpp_ok_023",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_memo_fib",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "memoized fib with dp table",
+      "source_code": "int dp[100];\nint fib(int n) {\n  if (n <= 1) return n;\n  if (dp[n] != -1) return dp[n];\n  return dp[n] = fib(n - 1) + fib(n - 2);\n}"
+    },
+    {
+      "id": "cpp_ok_024",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_tree_dfs",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "trees",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "single-branch recursive tree sum",
+      "source_code": "int depth(int u, int p) {\n  if (u == 0) return 0;\n  return 1 + depth(u - 1, p);\n}"
+    },
+    {
+      "id": "cpp_ok_025",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_while_brk",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "simulation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "while(true) with break",
+      "source_code": "int f(int x) {\n  while (true) { if (x <= 0) break; x--; }\n  return x;\n}"
+    },
+    {
+      "id": "cpp_ok_026",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_qsort_name",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "sorting",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "custom helper function named my_sort",
+      "source_code": "int my_sort(int x) {\n  return x;\n}\nint f(int n) {\n  return my_sort(n);\n}"
+    },
+    {
+      "id": "cpp_ok_027",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_two_ptr",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "two-pointers",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "two-pointer linear scan",
+      "source_code": "int f(const vector<int>& a) {\n  int l = 0, r = (int)a.size() - 1, c = 0;\n  while (l < r) { l++; r--; c++; }\n  return c;\n}"
+    },
+    {
+      "id": "cpp_ok_028",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_eq_cond",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "proper == in if condition",
+      "source_code": "int f(int x) {\n  if (x == 5) return 1;\n  return 0;\n}"
+    },
+    {
+      "id": "cpp_ok_029",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_dbl_div",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "double cast before division",
+      "source_code": "double avg(int a, int b) {\n  return (double)a / b;\n}"
+    },
+    {
+      "id": "cpp_ok_030",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_vec_idx",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "vector<int> v(n) filled by index",
+      "source_code": "int f(int n) {\n  vector<int> v(n, 0);\n  for (int i = 0; i < n; ++i) v[i] = i;\n  return v[0];\n}"
+    },
+    {
+      "id": "cpp_ok_031",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_push_empty",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "empty vector with push_back",
+      "source_code": "int f(int n) {\n  vector<int> v;\n  for (int i = 0; i < n; ++i) v.push_back(i);\n  return v.size();\n}"
+    },
+    {
+      "id": "cpp_ok_032",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_arr_inbounds",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "a[4] on size 5 array",
+      "source_code": "int main() {\n  int a[5] = {1,2,3,4,5};\n  return a[4];\n}"
+    },
+    {
+      "id": "cpp_ok_033",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_hash_lookup",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "hashing",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "unordered_set lookup in loop",
+      "source_code": "int f(const unordered_set<int>& st, const vector<int>& q) {\n  int c = 0;\n  for (int x : q) if (st.count(x)) c++;\n  return c;\n}"
+    },
+    {
+      "id": "cpp_ok_034",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_linear_sum",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "simple O(n) sum",
+      "source_code": "int f(const vector<int>& a) {\n  int s = 0;\n  for (int i = 0; i < (int)a.size(); ++i) s += a[i];\n  return s;\n}"
+    },
+    {
+      "id": "cpp_ok_035",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_prefix_xor",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "bit-manipulation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "prefix xor",
+      "source_code": "int f(const vector<int>& a) {\n  int x = 0;\n  for (int v : a) x ^= v;\n  return x;\n}"
+    },
+    {
+      "id": "cpp_ok_036",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_max_elem",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "track max element safely",
+      "source_code": "int f(const vector<int>& a) {\n  int m = a[0];\n  for (int v : a) m = max(m, v);\n  return m;\n}"
+    },
+    {
+      "id": "cpp_ok_037",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_bsearch_stl",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "binary-search",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "uses std::binary_search",
+      "source_code": "bool f(const vector<int>& a, int t) {\n  return binary_search(a.begin(), a.end(), t);\n}"
+    },
+    {
+      "id": "cpp_ok_038",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_mod_add",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "safe modular addition",
+      "source_code": "long long addm(long long a, long long b) {\n  const long long MOD = 1000000007LL;\n  return (a + b) % MOD;\n}"
+    },
+    {
+      "id": "cpp_ok_039",
+      "split": "dev",
+      "variant_group": "cpp_ok_ok_gcd",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "iterative gcd",
+      "source_code": "int g(int a, int b) {\n  while (b) { int t = a % b; a = b; b = t; }\n  return a;\n}"
+    },
+    {
+      "id": "cpp_ok_040",
+      "split": "holdout",
+      "variant_group": "cpp_ok_ok_pow_mod",
+      "language": "cpp",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "fast modular exponentiation",
+      "source_code": "long long modpow(long long b, long long e, long long m) {\n  long long r = 1;\n  while (e > 0) { if (e & 1) r = (r * b) % m; b = (b * b) % m; e >>= 1; }\n  return r;\n}"
+    },
+    {
+      "id": "python_bug_001",
+      "split": "dev",
+      "variant_group": "py_bug_md1",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "mutable default dict",
+      "source_code": "def f1(k, v, mp={}):\n    mp[k] = v\n    return mp"
+    },
+    {
+      "id": "python_bug_002",
+      "split": "holdout",
+      "variant_group": "py_bug_md2",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "mutable default set",
+      "source_code": "def f2(x, s={1}):\n    s.add(x)\n    return s"
+    },
+    {
+      "id": "python_bug_003",
+      "split": "dev",
+      "variant_group": "py_bug_md3",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "mutable default list",
+      "source_code": "def f3(x, buf=[]):\n    buf.append(x)\n    return buf"
+    },
+    {
+      "id": "python_bug_004",
+      "split": "holdout",
+      "variant_group": "py_bug_md4",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "mutable default dict",
+      "source_code": "def f4(k, v, mp={}):\n    mp[k] = v\n    return mp"
+    },
+    {
+      "id": "python_bug_005",
+      "split": "dev",
+      "variant_group": "py_bug_md5",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "mutable default set",
+      "source_code": "def f5(x, s={1}):\n    s.add(x)\n    return s"
+    },
+    {
+      "id": "python_bug_006",
+      "split": "holdout",
+      "variant_group": "py_bug_md6",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "mutable default list",
+      "source_code": "def f6(x, buf=[]):\n    buf.append(x)\n    return buf"
+    },
+    {
+      "id": "python_bug_007",
+      "split": "dev",
+      "variant_group": "py_bug_md7",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "mutable default dict",
+      "source_code": "def f7(k, v, mp={}):\n    mp[k] = v\n    return mp"
+    },
+    {
+      "id": "python_bug_008",
+      "split": "holdout",
+      "variant_group": "py_bug_md8",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "mutable default set",
+      "source_code": "def f8(x, s={1}):\n    s.add(x)\n    return s"
+    },
+    {
+      "id": "python_bug_009",
+      "split": "dev",
+      "variant_group": "py_bug_md9",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "mutable default list",
+      "source_code": "def f9(x, buf=[]):\n    buf.append(x)\n    return buf"
+    },
+    {
+      "id": "python_bug_010",
+      "split": "holdout",
+      "variant_group": "py_bug_md10",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "mutable default dict",
+      "source_code": "def f10(k, v, mp={}):\n    mp[k] = v\n    return mp"
+    },
+    {
+      "id": "python_bug_011",
+      "split": "dev",
+      "variant_group": "py_bug_md11",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "mutable default set",
+      "source_code": "def f11(x, s={1}):\n    s.add(x)\n    return s"
+    },
+    {
+      "id": "python_bug_012",
+      "split": "holdout",
+      "variant_group": "py_bug_md12",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "mutable default list",
+      "source_code": "def f12(x, buf=[]):\n    buf.append(x)\n    return buf"
+    },
+    {
+      "id": "python_bug_013",
+      "split": "dev",
+      "variant_group": "py_bug_al1",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "n,m <= 500",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "nested list row aliasing via multiplication",
+      "source_code": "def grid1(n, m):\n    g = [[0] * m] * n\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_bug_014",
+      "split": "holdout",
+      "variant_group": "py_bug_al2",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "n,m <= 500",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "nested list row aliasing via multiplication",
+      "source_code": "def grid2(n, m):\n    g = [[0] * m] * n\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_bug_015",
+      "split": "dev",
+      "variant_group": "py_bug_al3",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "n,m <= 500",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "nested list row aliasing via multiplication",
+      "source_code": "def grid3(n, m):\n    g = [[0] * m] * n\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_bug_016",
+      "split": "holdout",
+      "variant_group": "py_bug_al4",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "n,m <= 500",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "nested list row aliasing via multiplication",
+      "source_code": "def grid4(n, m):\n    g = [[0] * m] * n\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_bug_017",
+      "split": "dev",
+      "variant_group": "py_bug_al5",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "n,m <= 500",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "nested list row aliasing via multiplication",
+      "source_code": "def grid5(n, m):\n    g = [[0] * m] * n\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_bug_018",
+      "split": "holdout",
+      "variant_group": "py_bug_al6",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "n,m <= 500",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "nested list row aliasing via multiplication",
+      "source_code": "def grid6(n, m):\n    g = [[0] * m] * n\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_bug_019",
+      "split": "dev",
+      "variant_group": "py_bug_al7",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "n,m <= 500",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "nested list row aliasing via multiplication",
+      "source_code": "def grid7(n, m):\n    g = [[0] * m] * n\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_bug_020",
+      "split": "holdout",
+      "variant_group": "py_bug_al8",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "n,m <= 500",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "nested list row aliasing via multiplication",
+      "source_code": "def grid8(n, m):\n    g = [[0] * m] * n\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_bug_021",
+      "split": "dev",
+      "variant_group": "py_bug_al9",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "n,m <= 500",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "nested list row aliasing via multiplication",
+      "source_code": "def grid9(n, m):\n    g = [[0] * m] * n\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_bug_022",
+      "split": "holdout",
+      "variant_group": "py_bug_al10",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "n,m <= 500",
+      "verdict": "WA",
+      "expected_categories": [
+        "IMPLEMENTATION_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "nested list row aliasing via multiplication",
+      "source_code": "def grid10(n, m):\n    g = [[0] * m] * n\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_bug_023",
+      "split": "dev",
+      "variant_group": "py_bug_ur1",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "n <= 40",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "unmemoized branching recursion under TLE",
+      "source_code": "def fib1(n):\n    if n <= 1:\n        return n\n    return fib1(n - 1) + fib1(n - 2)"
+    },
+    {
+      "id": "python_bug_024",
+      "split": "holdout",
+      "variant_group": "py_bug_ur2",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "n <= 40",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "unmemoized branching recursion under TLE",
+      "source_code": "def fib2(n):\n    if n <= 1:\n        return n\n    return fib2(n - 1) + fib2(n - 2)"
+    },
+    {
+      "id": "python_bug_025",
+      "split": "dev",
+      "variant_group": "py_bug_ur3",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "n <= 40",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "unmemoized branching recursion under TLE",
+      "source_code": "def fib3(n):\n    if n <= 1:\n        return n\n    return fib3(n - 1) + fib3(n - 2)"
+    },
+    {
+      "id": "python_bug_026",
+      "split": "holdout",
+      "variant_group": "py_bug_ur4",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "n <= 40",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "unmemoized branching recursion under TLE",
+      "source_code": "def fib4(n):\n    if n <= 1:\n        return n\n    return fib4(n - 1) + fib4(n - 2)"
+    },
+    {
+      "id": "python_bug_027",
+      "split": "dev",
+      "variant_group": "py_bug_ur5",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "n <= 40",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "unmemoized branching recursion under TLE",
+      "source_code": "def fib5(n):\n    if n <= 1:\n        return n\n    return fib5(n - 1) + fib5(n - 2)"
+    },
+    {
+      "id": "python_bug_028",
+      "split": "holdout",
+      "variant_group": "py_bug_ur6",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "n <= 40",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "unmemoized branching recursion under TLE",
+      "source_code": "def fib6(n):\n    if n <= 1:\n        return n\n    return fib6(n - 1) + fib6(n - 2)"
+    },
+    {
+      "id": "python_bug_029",
+      "split": "dev",
+      "variant_group": "py_bug_ur7",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "n <= 40",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "unmemoized branching recursion under TLE",
+      "source_code": "def fib7(n):\n    if n <= 1:\n        return n\n    return fib7(n - 1) + fib7(n - 2)"
+    },
+    {
+      "id": "python_bug_030",
+      "split": "holdout",
+      "variant_group": "py_bug_ur8",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "n <= 40",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "unmemoized branching recursion under TLE",
+      "source_code": "def fib8(n):\n    if n <= 1:\n        return n\n    return fib8(n - 1) + fib8(n - 2)"
+    },
+    {
+      "id": "python_bug_031",
+      "split": "dev",
+      "variant_group": "py_bug_ur9",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "n <= 40",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "unmemoized branching recursion under TLE",
+      "source_code": "def fib9(n):\n    if n <= 1:\n        return n\n    return fib9(n - 1) + fib9(n - 2)"
+    },
+    {
+      "id": "python_bug_032",
+      "split": "holdout",
+      "variant_group": "py_bug_ur10",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "n <= 40",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        1
+      ],
+      "expected_explanation": "unmemoized branching recursion under TLE",
+      "source_code": "def fib10(n):\n    if n <= 1:\n        return n\n    return fib10(n - 1) + fib10(n - 2)"
+    },
+    {
+      "id": "python_bug_033",
+      "split": "dev",
+      "variant_group": "py_bug_nl1",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "O(n^2) nested loop under TLE",
+      "source_code": "def pair1(nums, target):\n    for x in range(len(nums)):\n        for y in range(x + 1, len(nums)):\n            if nums[x] + nums[y] == target:\n                return [x, y]\n    return []"
+    },
+    {
+      "id": "python_bug_034",
+      "split": "holdout",
+      "variant_group": "py_bug_nl2",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "O(n^2) nested loop under TLE",
+      "source_code": "def pair2(nums, target):\n    for x in range(len(nums)):\n        for y in range(x + 1, len(nums)):\n            if nums[x] + nums[y] == target:\n                return [x, y]\n    return []"
+    },
+    {
+      "id": "python_bug_035",
+      "split": "dev",
+      "variant_group": "py_bug_nl3",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "O(n^2) nested loop under TLE",
+      "source_code": "def pair3(nums, target):\n    for x in range(len(nums)):\n        for y in range(x + 1, len(nums)):\n            if nums[x] + nums[y] == target:\n                return [x, y]\n    return []"
+    },
+    {
+      "id": "python_bug_036",
+      "split": "holdout",
+      "variant_group": "py_bug_nl4",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "O(n^2) nested loop under TLE",
+      "source_code": "def pair4(nums, target):\n    for x in range(len(nums)):\n        for y in range(x + 1, len(nums)):\n            if nums[x] + nums[y] == target:\n                return [x, y]\n    return []"
+    },
+    {
+      "id": "python_bug_037",
+      "split": "dev",
+      "variant_group": "py_bug_nl5",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "O(n^2) nested loop under TLE",
+      "source_code": "def pair5(nums, target):\n    for x in range(len(nums)):\n        for y in range(x + 1, len(nums)):\n            if nums[x] + nums[y] == target:\n                return [x, y]\n    return []"
+    },
+    {
+      "id": "python_bug_038",
+      "split": "holdout",
+      "variant_group": "py_bug_nl6",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "O(n^2) nested loop under TLE",
+      "source_code": "def pair6(nums, target):\n    for x in range(len(nums)):\n        for y in range(x + 1, len(nums)):\n            if nums[x] + nums[y] == target:\n                return [x, y]\n    return []"
+    },
+    {
+      "id": "python_bug_039",
+      "split": "dev",
+      "variant_group": "py_bug_nl7",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "O(n^2) nested loop under TLE",
+      "source_code": "def pair7(nums, target):\n    for x in range(len(nums)):\n        for y in range(x + 1, len(nums)):\n            if nums[x] + nums[y] == target:\n                return [x, y]\n    return []"
+    },
+    {
+      "id": "python_bug_040",
+      "split": "holdout",
+      "variant_group": "py_bug_nl8",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "O(n^2) nested loop under TLE",
+      "source_code": "def pair8(nums, target):\n    for x in range(len(nums)):\n        for y in range(x + 1, len(nums)):\n            if nums[x] + nums[y] == target:\n                return [x, y]\n    return []"
+    },
+    {
+      "id": "python_bug_041",
+      "split": "dev",
+      "variant_group": "py_bug_nl9",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "O(n^2) nested loop under TLE",
+      "source_code": "def pair9(nums, target):\n    for x in range(len(nums)):\n        for y in range(x + 1, len(nums)):\n            if nums[x] + nums[y] == target:\n                return [x, y]\n    return []"
+    },
+    {
+      "id": "python_bug_042",
+      "split": "holdout",
+      "variant_group": "py_bug_nl10",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "O(n^2) nested loop under TLE",
+      "source_code": "def pair10(nums, target):\n    for x in range(len(nums)):\n        for y in range(x + 1, len(nums)):\n            if nums[x] + nums[y] == target:\n                return [x, y]\n    return []"
+    },
+    {
+      "id": "python_bug_043",
+      "split": "dev",
+      "variant_group": "py_bug_be1",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "bare except swallows errors",
+      "source_code": "def parse1(a, idx):\n    try:\n        return a[idx]\n    except:\n        return 0"
+    },
+    {
+      "id": "python_bug_044",
+      "split": "holdout",
+      "variant_group": "py_bug_be2",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "bare except swallows errors",
+      "source_code": "def parse2(a, idx):\n    try:\n        return a[idx]\n    except:\n        return 0"
+    },
+    {
+      "id": "python_bug_045",
+      "split": "dev",
+      "variant_group": "py_bug_be3",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "bare except swallows errors",
+      "source_code": "def parse3(a, idx):\n    try:\n        return a[idx]\n    except:\n        return 0"
+    },
+    {
+      "id": "python_bug_046",
+      "split": "holdout",
+      "variant_group": "py_bug_be4",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "bare except swallows errors",
+      "source_code": "def parse4(a, idx):\n    try:\n        return a[idx]\n    except:\n        return 0"
+    },
+    {
+      "id": "python_bug_047",
+      "split": "dev",
+      "variant_group": "py_bug_be5",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "bare except swallows errors",
+      "source_code": "def parse5(a, idx):\n    try:\n        return a[idx]\n    except:\n        return 0"
+    },
+    {
+      "id": "python_bug_048",
+      "split": "holdout",
+      "variant_group": "py_bug_be6",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "bare except swallows errors",
+      "source_code": "def parse6(a, idx):\n    try:\n        return a[idx]\n    except:\n        return 0"
+    },
+    {
+      "id": "python_bug_049",
+      "split": "dev",
+      "variant_group": "py_bug_be7",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "bare except swallows errors",
+      "source_code": "def parse7(a, idx):\n    try:\n        return a[idx]\n    except:\n        return 0"
+    },
+    {
+      "id": "python_bug_050",
+      "split": "holdout",
+      "variant_group": "py_bug_be8",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "EDGE_CASES"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "bare except swallows errors",
+      "source_code": "def parse8(a, idx):\n    try:\n        return a[idx]\n    except:\n        return 0"
+    },
+    {
+      "id": "python_bug_051",
+      "split": "dev",
+      "variant_group": "py_bug_rg1",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "range(len(a) + 1) causes IndexError",
+      "source_code": "def scan1(a):\n    s = 0\n    for j in range(len(a) + 1):\n        s += a[j]\n    return s"
+    },
+    {
+      "id": "python_bug_052",
+      "split": "holdout",
+      "variant_group": "py_bug_rg2",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "range(len(a) + 1) causes IndexError",
+      "source_code": "def scan2(a):\n    s = 0\n    for j in range(len(a) + 1):\n        s += a[j]\n    return s"
+    },
+    {
+      "id": "python_bug_053",
+      "split": "dev",
+      "variant_group": "py_bug_rg3",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "range(len(a) + 1) causes IndexError",
+      "source_code": "def scan3(a):\n    s = 0\n    for j in range(len(a) + 1):\n        s += a[j]\n    return s"
+    },
+    {
+      "id": "python_bug_054",
+      "split": "holdout",
+      "variant_group": "py_bug_rg4",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "range(len(a) + 1) causes IndexError",
+      "source_code": "def scan4(a):\n    s = 0\n    for j in range(len(a) + 1):\n        s += a[j]\n    return s"
+    },
+    {
+      "id": "python_bug_055",
+      "split": "dev",
+      "variant_group": "py_bug_rg5",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "range(len(a) + 1) causes IndexError",
+      "source_code": "def scan5(a):\n    s = 0\n    for j in range(len(a) + 1):\n        s += a[j]\n    return s"
+    },
+    {
+      "id": "python_bug_056",
+      "split": "holdout",
+      "variant_group": "py_bug_rg6",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "range(len(a) + 1) causes IndexError",
+      "source_code": "def scan6(a):\n    s = 0\n    for j in range(len(a) + 1):\n        s += a[j]\n    return s"
+    },
+    {
+      "id": "python_bug_057",
+      "split": "dev",
+      "variant_group": "py_bug_rg7",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "range(len(a) + 1) causes IndexError",
+      "source_code": "def scan7(a):\n    s = 0\n    for j in range(len(a) + 1):\n        s += a[j]\n    return s"
+    },
+    {
+      "id": "python_bug_058",
+      "split": "holdout",
+      "variant_group": "py_bug_rg8",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "range(len(a) + 1) causes IndexError",
+      "source_code": "def scan8(a):\n    s = 0\n    for j in range(len(a) + 1):\n        s += a[j]\n    return s"
+    },
+    {
+      "id": "python_bug_059",
+      "split": "dev",
+      "variant_group": "py_bug_rg9",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "range(len(a) + 1) causes IndexError",
+      "source_code": "def scan9(a):\n    s = 0\n    for j in range(len(a) + 1):\n        s += a[j]\n    return s"
+    },
+    {
+      "id": "python_bug_060",
+      "split": "holdout",
+      "variant_group": "py_bug_rg10",
+      "language": "python",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "range(len(a) + 1) causes IndexError",
+      "source_code": "def scan10(a):\n    s = 0\n    for j in range(len(a) + 1):\n        s += a[j]\n    return s"
+    },
+    {
+      "id": "python_ok_001",
+      "split": "dev",
+      "variant_group": "py_ok_ok_memo_next_0",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "two functions: one @cache recursive, one plain non-recursive",
+      "source_code": "from functools import cache\n@cache\ndef fib(n):\n    if n <= 1:\n        return n\n    return fib(n - 1) + fib(n - 2)\ndef add(a, b):\n    return a + b"
+    },
+    {
+      "id": "python_ok_002",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_memo_after_0",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "non-recursive first, @lru_cache recursive second",
+      "source_code": "from functools import lru_cache\ndef helper(x):\n    return x * 2\n@lru_cache(maxsize=None)\ndef f(n):\n    if n <= 1:\n        return n\n    return f(n - 1) + f(n - 2)"
+    },
+    {
+      "id": "python_ok_003",
+      "split": "dev",
+      "variant_group": "py_ok_ok_range_1_n_0",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid 1..n sum using range(1, n + 1)",
+      "source_code": "def tri(n):\n    s = 0\n    for i in range(1, n + 1):\n        s += i\n    return s"
+    },
+    {
+      "id": "python_ok_004",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_grid_comp_0",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "proper 2D list comprehension (no aliasing)",
+      "source_code": "def grid(n, m):\n    g = [[0] * m for _ in range(n)]\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_ok_005",
+      "split": "dev",
+      "variant_group": "py_ok_ok_none_default_0",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "safe None default argument",
+      "source_code": "def append_item(x, buf=None):\n    if buf is None:\n        buf = []\n    buf.append(x)\n    return buf"
+    },
+    {
+      "id": "python_ok_006",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_specific_exc_0",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "catches ValueError specifically",
+      "source_code": "def safe_int(s):\n    try:\n        return int(s)\n    except ValueError:\n        return 0"
+    },
+    {
+      "id": "python_ok_007",
+      "split": "dev",
+      "variant_group": "py_ok_ok_const_nested_0",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "inner loop range(26) is constant",
+      "source_code": "def cnt(s):\n    res = 0\n    for ch in s:\n        for k in range(26):\n            if ord(ch) - 97 == k:\n                res += 1\n    return res"
+    },
+    {
+      "id": "python_ok_008",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_twosum_hash_0",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "hashing",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "O(n) dict two-sum",
+      "source_code": "def two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        if target - x in seen:\n            return [seen[target - x], i]\n        seen[x] = i\n    return []"
+    },
+    {
+      "id": "python_ok_009",
+      "split": "dev",
+      "variant_group": "py_ok_ok_memo_next_1",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "two functions: one @cache recursive, one plain non-recursive",
+      "source_code": "from functools import cache\n@cache\ndef v1_fib(n):\n    if n <= 1:\n        return n\n    return fib(n - 1) + fib(n - 2)\ndef add(a, b):\n    return a + b"
+    },
+    {
+      "id": "python_ok_010",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_memo_after_1",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "non-recursive first, @lru_cache recursive second",
+      "source_code": "from functools import lru_cache\ndef v1_helper(x):\n    return x * 2\n@lru_cache(maxsize=None)\ndef f(n):\n    if n <= 1:\n        return n\n    return f(n - 1) + f(n - 2)"
+    },
+    {
+      "id": "python_ok_011",
+      "split": "dev",
+      "variant_group": "py_ok_ok_range_1_n_1",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid 1..n sum using range(1, n + 1)",
+      "source_code": "def v1_tri(n):\n    s = 0\n    for i in range(1, n + 1):\n        s += i\n    return s"
+    },
+    {
+      "id": "python_ok_012",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_grid_comp_1",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "proper 2D list comprehension (no aliasing)",
+      "source_code": "def v1_grid(n, m):\n    g = [[0] * m for _ in range(n)]\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_ok_013",
+      "split": "dev",
+      "variant_group": "py_ok_ok_none_default_1",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "safe None default argument",
+      "source_code": "def v1_append_item(x, buf=None):\n    if buf is None:\n        buf = []\n    buf.append(x)\n    return buf"
+    },
+    {
+      "id": "python_ok_014",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_specific_exc_1",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "catches ValueError specifically",
+      "source_code": "def v1_safe_int(s):\n    try:\n        return int(s)\n    except ValueError:\n        return 0"
+    },
+    {
+      "id": "python_ok_015",
+      "split": "dev",
+      "variant_group": "py_ok_ok_const_nested_1",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "inner loop range(26) is constant",
+      "source_code": "def v1_cnt(s):\n    res = 0\n    for ch in s:\n        for k in range(26):\n            if ord(ch) - 97 == k:\n                res += 1\n    return res"
+    },
+    {
+      "id": "python_ok_016",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_twosum_hash_1",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "hashing",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "O(n) dict two-sum",
+      "source_code": "def v1_two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        if target - x in seen:\n            return [seen[target - x], i]\n        seen[x] = i\n    return []"
+    },
+    {
+      "id": "python_ok_017",
+      "split": "dev",
+      "variant_group": "py_ok_ok_memo_next_2",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "two functions: one @cache recursive, one plain non-recursive",
+      "source_code": "from functools import cache\n@cache\ndef v2_fib(n):\n    if n <= 1:\n        return n\n    return fib(n - 1) + fib(n - 2)\ndef add(a, b):\n    return a + b"
+    },
+    {
+      "id": "python_ok_018",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_memo_after_2",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "dp",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "non-recursive first, @lru_cache recursive second",
+      "source_code": "from functools import lru_cache\ndef v2_helper(x):\n    return x * 2\n@lru_cache(maxsize=None)\ndef f(n):\n    if n <= 1:\n        return n\n    return f(n - 1) + f(n - 2)"
+    },
+    {
+      "id": "python_ok_019",
+      "split": "dev",
+      "variant_group": "py_ok_ok_range_1_n_2",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid 1..n sum using range(1, n + 1)",
+      "source_code": "def v2_tri(n):\n    s = 0\n    for i in range(1, n + 1):\n        s += i\n    return s"
+    },
+    {
+      "id": "python_ok_020",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_grid_comp_2",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "matrix",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "proper 2D list comprehension (no aliasing)",
+      "source_code": "def v2_grid(n, m):\n    g = [[0] * m for _ in range(n)]\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_ok_021",
+      "split": "dev",
+      "variant_group": "py_ok_ok_none_default_2",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "safe None default argument",
+      "source_code": "def v2_append_item(x, buf=None):\n    if buf is None:\n        buf = []\n    buf.append(x)\n    return buf"
+    },
+    {
+      "id": "python_ok_022",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_specific_exc_2",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "catches ValueError specifically",
+      "source_code": "def v2_safe_int(s):\n    try:\n        return int(s)\n    except ValueError:\n        return 0"
+    },
+    {
+      "id": "python_ok_023",
+      "split": "dev",
+      "variant_group": "py_ok_ok_const_nested_2",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "inner loop range(26) is constant",
+      "source_code": "def v2_cnt(s):\n    res = 0\n    for ch in s:\n        for k in range(26):\n            if ord(ch) - 97 == k:\n                res += 1\n    return res"
+    },
+    {
+      "id": "python_ok_024",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_twosum_hash_2",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "hashing",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "O(n) dict two-sum",
+      "source_code": "def v2_two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        if target - x in seen:\n            return [seen[target - x], i]\n        seen[x] = i\n    return []"
+    },
+    {
+      "id": "python_ok_025",
+      "split": "dev",
+      "variant_group": "py_ok_ok_memo_next_3",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "two functions: one @cache recursive, one plain non-recursive",
+      "source_code": "from functools import cache\n@cache\ndef v3_fib(n):\n    if n <= 1:\n        return n\n    return fib(n - 1) + fib(n - 2)\ndef add(a, b):\n    return a + b"
+    },
+    {
+      "id": "python_ok_026",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_memo_after_3",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "non-recursive first, @lru_cache recursive second",
+      "source_code": "from functools import lru_cache\ndef v3_helper(x):\n    return x * 2\n@lru_cache(maxsize=None)\ndef f(n):\n    if n <= 1:\n        return n\n    return f(n - 1) + f(n - 2)"
+    },
+    {
+      "id": "python_ok_027",
+      "split": "dev",
+      "variant_group": "py_ok_ok_range_1_n_3",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid 1..n sum using range(1, n + 1)",
+      "source_code": "def v3_tri(n):\n    s = 0\n    for i in range(1, n + 1):\n        s += i\n    return s"
+    },
+    {
+      "id": "python_ok_028",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_grid_comp_3",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "matrix",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "proper 2D list comprehension (no aliasing)",
+      "source_code": "def v3_grid(n, m):\n    g = [[0] * m for _ in range(n)]\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_ok_029",
+      "split": "dev",
+      "variant_group": "py_ok_ok_none_default_3",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "safe None default argument",
+      "source_code": "def v3_append_item(x, buf=None):\n    if buf is None:\n        buf = []\n    buf.append(x)\n    return buf"
+    },
+    {
+      "id": "python_ok_030",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_specific_exc_3",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "catches ValueError specifically",
+      "source_code": "def v3_safe_int(s):\n    try:\n        return int(s)\n    except ValueError:\n        return 0"
+    },
+    {
+      "id": "python_ok_031",
+      "split": "dev",
+      "variant_group": "py_ok_ok_const_nested_3",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "inner loop range(26) is constant",
+      "source_code": "def v3_cnt(s):\n    res = 0\n    for ch in s:\n        for k in range(26):\n            if ord(ch) - 97 == k:\n                res += 1\n    return res"
+    },
+    {
+      "id": "python_ok_032",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_twosum_hash_3",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "hashing",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "O(n) dict two-sum",
+      "source_code": "def v3_two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        if target - x in seen:\n            return [seen[target - x], i]\n        seen[x] = i\n    return []"
+    },
+    {
+      "id": "python_ok_033",
+      "split": "dev",
+      "variant_group": "py_ok_ok_memo_next_4",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "two functions: one @cache recursive, one plain non-recursive",
+      "source_code": "from functools import cache\n@cache\ndef v4_fib(n):\n    if n <= 1:\n        return n\n    return fib(n - 1) + fib(n - 2)\ndef add(a, b):\n    return a + b"
+    },
+    {
+      "id": "python_ok_034",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_memo_after_4",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "dp",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "non-recursive first, @lru_cache recursive second",
+      "source_code": "from functools import lru_cache\ndef v4_helper(x):\n    return x * 2\n@lru_cache(maxsize=None)\ndef f(n):\n    if n <= 1:\n        return n\n    return f(n - 1) + f(n - 2)"
+    },
+    {
+      "id": "python_ok_035",
+      "split": "dev",
+      "variant_group": "py_ok_ok_range_1_n_4",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid 1..n sum using range(1, n + 1)",
+      "source_code": "def v4_tri(n):\n    s = 0\n    for i in range(1, n + 1):\n        s += i\n    return s"
+    },
+    {
+      "id": "python_ok_036",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_grid_comp_4",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "matrix",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "proper 2D list comprehension (no aliasing)",
+      "source_code": "def v4_grid(n, m):\n    g = [[0] * m for _ in range(n)]\n    g[0][0] = 1\n    return g"
+    },
+    {
+      "id": "python_ok_037",
+      "split": "dev",
+      "variant_group": "py_ok_ok_none_default_4",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "safe None default argument",
+      "source_code": "def v4_append_item(x, buf=None):\n    if buf is None:\n        buf = []\n    buf.append(x)\n    return buf"
+    },
+    {
+      "id": "python_ok_038",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_specific_exc_4",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "implementation",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "catches ValueError specifically",
+      "source_code": "def v4_safe_int(s):\n    try:\n        return int(s)\n    except ValueError:\n        return 0"
+    },
+    {
+      "id": "python_ok_039",
+      "split": "dev",
+      "variant_group": "py_ok_ok_const_nested_4",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "inner loop range(26) is constant",
+      "source_code": "def v4_cnt(s):\n    res = 0\n    for ch in s:\n        for k in range(26):\n            if ord(ch) - 97 == k:\n                res += 1\n    return res"
+    },
+    {
+      "id": "python_ok_040",
+      "split": "holdout",
+      "variant_group": "py_ok_ok_twosum_hash_4",
+      "language": "python",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "hashing",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "O(n) dict two-sum",
+      "source_code": "def v4_two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        if target - x in seen:\n            return [seen[target - x], i]\n        seen[x] = i\n    return []"
+    },
+    {
+      "id": "java_bug_001",
+      "split": "dev",
+      "variant_group": "java_bug_ob1",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "loop uses <= length or <= size()",
+      "source_code": "class S1 {\n  int f(List<Integer> a) {\n    int s = 0;\n    for (int i = 0; i <= a.size(); i++) s += a.get(i);\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_bug_002",
+      "split": "holdout",
+      "variant_group": "java_bug_ob2",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "loop uses <= length or <= size()",
+      "source_code": "class S2 {\n  int f(int[] a) {\n    int s = 0;\n    for (int i = 0; i <= a.length; i++) s += a[i];\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_bug_003",
+      "split": "dev",
+      "variant_group": "java_bug_ob3",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "loop uses <= length or <= size()",
+      "source_code": "class S3 {\n  int f(List<Integer> a) {\n    int s = 0;\n    for (int i = 0; i <= a.size(); i++) s += a.get(i);\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_bug_004",
+      "split": "holdout",
+      "variant_group": "java_bug_ob4",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "loop uses <= length or <= size()",
+      "source_code": "class S4 {\n  int f(int[] a) {\n    int s = 0;\n    for (int i = 0; i <= a.length; i++) s += a[i];\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_bug_005",
+      "split": "dev",
+      "variant_group": "java_bug_ob5",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "loop uses <= length or <= size()",
+      "source_code": "class S5 {\n  int f(List<Integer> a) {\n    int s = 0;\n    for (int i = 0; i <= a.size(); i++) s += a.get(i);\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_bug_006",
+      "split": "holdout",
+      "variant_group": "java_bug_ob6",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "loop uses <= length or <= size()",
+      "source_code": "class S6 {\n  int f(int[] a) {\n    int s = 0;\n    for (int i = 0; i <= a.length; i++) s += a[i];\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_bug_007",
+      "split": "dev",
+      "variant_group": "java_bug_ob7",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "loop uses <= length or <= size()",
+      "source_code": "class S7 {\n  int f(List<Integer> a) {\n    int s = 0;\n    for (int i = 0; i <= a.size(); i++) s += a.get(i);\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_bug_008",
+      "split": "holdout",
+      "variant_group": "java_bug_ob8",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "loop uses <= length or <= size()",
+      "source_code": "class S8 {\n  int f(int[] a) {\n    int s = 0;\n    for (int i = 0; i <= a.length; i++) s += a[i];\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_bug_009",
+      "split": "dev",
+      "variant_group": "java_bug_ob9",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "loop uses <= length or <= size()",
+      "source_code": "class S9 {\n  int f(List<Integer> a) {\n    int s = 0;\n    for (int i = 0; i <= a.size(); i++) s += a.get(i);\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_bug_010",
+      "split": "holdout",
+      "variant_group": "java_bug_ob10",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "loop uses <= length or <= size()",
+      "source_code": "class S10 {\n  int f(int[] a) {\n    int s = 0;\n    for (int i = 0; i <= a.length; i++) s += a[i];\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_bug_011",
+      "split": "dev",
+      "variant_group": "java_bug_ob11",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "loop uses <= length or <= size()",
+      "source_code": "class S11 {\n  int f(List<Integer> a) {\n    int s = 0;\n    for (int i = 0; i <= a.size(); i++) s += a.get(i);\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_bug_012",
+      "split": "holdout",
+      "variant_group": "java_bug_ob12",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "RE",
+      "expected_categories": [
+        "BOUNDARY_CONDITIONS"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "loop uses <= length or <= size()",
+      "source_code": "class S12 {\n  int f(int[] a) {\n    int s = 0;\n    for (int i = 0; i <= a.length; i++) s += a[i];\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_bug_013",
+      "split": "dev",
+      "variant_group": "java_bug_ov1",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int * int assigned to long overflows",
+      "source_code": "class O1 {\n  long f(int a, int b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_bug_014",
+      "split": "holdout",
+      "variant_group": "java_bug_ov2",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int * int assigned to long overflows",
+      "source_code": "class O2 {\n  long f(int a, int b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_bug_015",
+      "split": "dev",
+      "variant_group": "java_bug_ov3",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int * int assigned to long overflows",
+      "source_code": "class O3 {\n  long f(int a, int b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_bug_016",
+      "split": "holdout",
+      "variant_group": "java_bug_ov4",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int * int assigned to long overflows",
+      "source_code": "class O4 {\n  long f(int a, int b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_bug_017",
+      "split": "dev",
+      "variant_group": "java_bug_ov5",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int * int assigned to long overflows",
+      "source_code": "class O5 {\n  long f(int a, int b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_bug_018",
+      "split": "holdout",
+      "variant_group": "java_bug_ov6",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int * int assigned to long overflows",
+      "source_code": "class O6 {\n  long f(int a, int b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_bug_019",
+      "split": "dev",
+      "variant_group": "java_bug_ov7",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int * int assigned to long overflows",
+      "source_code": "class O7 {\n  long f(int a, int b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_bug_020",
+      "split": "holdout",
+      "variant_group": "java_bug_ov8",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int * int assigned to long overflows",
+      "source_code": "class O8 {\n  long f(int a, int b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_bug_021",
+      "split": "dev",
+      "variant_group": "java_bug_ov9",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int * int assigned to long overflows",
+      "source_code": "class O9 {\n  long f(int a, int b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_bug_022",
+      "split": "holdout",
+      "variant_group": "java_bug_ov10",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int * int assigned to long overflows",
+      "source_code": "class O10 {\n  long f(int a, int b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_bug_023",
+      "split": "dev",
+      "variant_group": "java_bug_ov11",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int * int assigned to long overflows",
+      "source_code": "class O11 {\n  long f(int a, int b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_bug_024",
+      "split": "holdout",
+      "variant_group": "java_bug_ov12",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "a,b <= 10^9",
+      "verdict": "WA",
+      "expected_categories": [
+        "INTEGER_OVERFLOW"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "int * int assigned to long overflows",
+      "source_code": "class O12 {\n  long f(int a, int b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_bug_025",
+      "split": "dev",
+      "variant_group": "java_bug_sq1",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "String compared using == instead of .equals()",
+      "source_code": "class Q1 {\n  boolean f(String s) {\n    if (s == \"yes\") return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_bug_026",
+      "split": "holdout",
+      "variant_group": "java_bug_sq2",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "String compared using == instead of .equals()",
+      "source_code": "class Q2 {\n  boolean f(String s) {\n    if (s == \"yes\") return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_bug_027",
+      "split": "dev",
+      "variant_group": "java_bug_sq3",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "String compared using == instead of .equals()",
+      "source_code": "class Q3 {\n  boolean f(String s) {\n    if (s == \"yes\") return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_bug_028",
+      "split": "holdout",
+      "variant_group": "java_bug_sq4",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "String compared using == instead of .equals()",
+      "source_code": "class Q4 {\n  boolean f(String s) {\n    if (s == \"yes\") return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_bug_029",
+      "split": "dev",
+      "variant_group": "java_bug_sq5",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "String compared using == instead of .equals()",
+      "source_code": "class Q5 {\n  boolean f(String s) {\n    if (s == \"yes\") return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_bug_030",
+      "split": "holdout",
+      "variant_group": "java_bug_sq6",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "String compared using == instead of .equals()",
+      "source_code": "class Q6 {\n  boolean f(String s) {\n    if (s == \"yes\") return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_bug_031",
+      "split": "dev",
+      "variant_group": "java_bug_sq7",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "String compared using == instead of .equals()",
+      "source_code": "class Q7 {\n  boolean f(String s) {\n    if (s == \"yes\") return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_bug_032",
+      "split": "holdout",
+      "variant_group": "java_bug_sq8",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "String compared using == instead of .equals()",
+      "source_code": "class Q8 {\n  boolean f(String s) {\n    if (s == \"yes\") return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_bug_033",
+      "split": "dev",
+      "variant_group": "java_bug_sq9",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "String compared using == instead of .equals()",
+      "source_code": "class Q9 {\n  boolean f(String s) {\n    if (s == \"yes\") return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_bug_034",
+      "split": "holdout",
+      "variant_group": "java_bug_sq10",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "String compared using == instead of .equals()",
+      "source_code": "class Q10 {\n  boolean f(String s) {\n    if (s == \"yes\") return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_bug_035",
+      "split": "dev",
+      "variant_group": "java_bug_sq11",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "String compared using == instead of .equals()",
+      "source_code": "class Q11 {\n  boolean f(String s) {\n    if (s == \"yes\") return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_bug_036",
+      "split": "holdout",
+      "variant_group": "java_bug_sq12",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "general",
+      "verdict": "WA",
+      "expected_categories": [
+        "LOGICAL_ERROR"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "String compared using == instead of .equals()",
+      "source_code": "class Q12 {\n  boolean f(String s) {\n    if (s == \"yes\") return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_bug_037",
+      "split": "dev",
+      "variant_group": "java_bug_sc1",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "String concatenation inside loop",
+      "source_code": "class C1 {\n  String f(int n) {\n    String res = \"\";\n    for (int i = 0; i < n; i++) {\n      res += \"a\";\n    }\n    return res;\n  }\n}"
+    },
+    {
+      "id": "java_bug_038",
+      "split": "holdout",
+      "variant_group": "java_bug_sc2",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "String concatenation inside loop",
+      "source_code": "class C2 {\n  String f(int n) {\n    String res = \"\";\n    for (int i = 0; i < n; i++) {\n      res += \"a\";\n    }\n    return res;\n  }\n}"
+    },
+    {
+      "id": "java_bug_039",
+      "split": "dev",
+      "variant_group": "java_bug_sc3",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "String concatenation inside loop",
+      "source_code": "class C3 {\n  String f(int n) {\n    String res = \"\";\n    for (int i = 0; i < n; i++) {\n      res += \"a\";\n    }\n    return res;\n  }\n}"
+    },
+    {
+      "id": "java_bug_040",
+      "split": "holdout",
+      "variant_group": "java_bug_sc4",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "String concatenation inside loop",
+      "source_code": "class C4 {\n  String f(int n) {\n    String res = \"\";\n    for (int i = 0; i < n; i++) {\n      res += \"a\";\n    }\n    return res;\n  }\n}"
+    },
+    {
+      "id": "java_bug_041",
+      "split": "dev",
+      "variant_group": "java_bug_sc5",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "String concatenation inside loop",
+      "source_code": "class C5 {\n  String f(int n) {\n    String res = \"\";\n    for (int i = 0; i < n; i++) {\n      res += \"a\";\n    }\n    return res;\n  }\n}"
+    },
+    {
+      "id": "java_bug_042",
+      "split": "holdout",
+      "variant_group": "java_bug_sc6",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "String concatenation inside loop",
+      "source_code": "class C6 {\n  String f(int n) {\n    String res = \"\";\n    for (int i = 0; i < n; i++) {\n      res += \"a\";\n    }\n    return res;\n  }\n}"
+    },
+    {
+      "id": "java_bug_043",
+      "split": "dev",
+      "variant_group": "java_bug_sc7",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "String concatenation inside loop",
+      "source_code": "class C7 {\n  String f(int n) {\n    String res = \"\";\n    for (int i = 0; i < n; i++) {\n      res += \"a\";\n    }\n    return res;\n  }\n}"
+    },
+    {
+      "id": "java_bug_044",
+      "split": "holdout",
+      "variant_group": "java_bug_sc8",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "String concatenation inside loop",
+      "source_code": "class C8 {\n  String f(int n) {\n    String res = \"\";\n    for (int i = 0; i < n; i++) {\n      res += \"a\";\n    }\n    return res;\n  }\n}"
+    },
+    {
+      "id": "java_bug_045",
+      "split": "dev",
+      "variant_group": "java_bug_sc9",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "String concatenation inside loop",
+      "source_code": "class C9 {\n  String f(int n) {\n    String res = \"\";\n    for (int i = 0; i < n; i++) {\n      res += \"a\";\n    }\n    return res;\n  }\n}"
+    },
+    {
+      "id": "java_bug_046",
+      "split": "holdout",
+      "variant_group": "java_bug_sc10",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "String concatenation inside loop",
+      "source_code": "class C10 {\n  String f(int n) {\n    String res = \"\";\n    for (int i = 0; i < n; i++) {\n      res += \"a\";\n    }\n    return res;\n  }\n}"
+    },
+    {
+      "id": "java_bug_047",
+      "split": "dev",
+      "variant_group": "java_bug_sc11",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "String concatenation inside loop",
+      "source_code": "class C11 {\n  String f(int n) {\n    String res = \"\";\n    for (int i = 0; i < n; i++) {\n      res += \"a\";\n    }\n    return res;\n  }\n}"
+    },
+    {
+      "id": "java_bug_048",
+      "split": "holdout",
+      "variant_group": "java_bug_sc12",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "MEMORY_MANAGEMENT"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "String concatenation inside loop",
+      "source_code": "class C12 {\n  String f(int n) {\n    String res = \"\";\n    for (int i = 0; i < n; i++) {\n      res += \"a\";\n    }\n    return res;\n  }\n}"
+    },
+    {
+      "id": "java_bug_049",
+      "split": "dev",
+      "variant_group": "java_bug_nl1",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "nested loop O(n^2) under TLE",
+      "source_code": "class N1 {\n  int f(int[] a) {\n    int c = 0;\n    for (int i = 0; i < a.length; i++) {\n      for (int j = i + 1; j < a.length; j++) if (a[i] == a[j]) c++;\n    }\n    return c;\n  }\n}"
+    },
+    {
+      "id": "java_bug_050",
+      "split": "holdout",
+      "variant_group": "java_bug_nl2",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "nested loop O(n^2) under TLE",
+      "source_code": "class N2 {\n  int f(int[] a) {\n    int c = 0;\n    for (int i = 0; i < a.length; i++) {\n      for (int j = i + 1; j < a.length; j++) if (a[i] == a[j]) c++;\n    }\n    return c;\n  }\n}"
+    },
+    {
+      "id": "java_bug_051",
+      "split": "dev",
+      "variant_group": "java_bug_nl3",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "nested loop O(n^2) under TLE",
+      "source_code": "class N3 {\n  int f(int[] a) {\n    int c = 0;\n    for (int i = 0; i < a.length; i++) {\n      for (int j = i + 1; j < a.length; j++) if (a[i] == a[j]) c++;\n    }\n    return c;\n  }\n}"
+    },
+    {
+      "id": "java_bug_052",
+      "split": "holdout",
+      "variant_group": "java_bug_nl4",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "nested loop O(n^2) under TLE",
+      "source_code": "class N4 {\n  int f(int[] a) {\n    int c = 0;\n    for (int i = 0; i < a.length; i++) {\n      for (int j = i + 1; j < a.length; j++) if (a[i] == a[j]) c++;\n    }\n    return c;\n  }\n}"
+    },
+    {
+      "id": "java_bug_053",
+      "split": "dev",
+      "variant_group": "java_bug_nl5",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "nested loop O(n^2) under TLE",
+      "source_code": "class N5 {\n  int f(int[] a) {\n    int c = 0;\n    for (int i = 0; i < a.length; i++) {\n      for (int j = i + 1; j < a.length; j++) if (a[i] == a[j]) c++;\n    }\n    return c;\n  }\n}"
+    },
+    {
+      "id": "java_bug_054",
+      "split": "holdout",
+      "variant_group": "java_bug_nl6",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "nested loop O(n^2) under TLE",
+      "source_code": "class N6 {\n  int f(int[] a) {\n    int c = 0;\n    for (int i = 0; i < a.length; i++) {\n      for (int j = i + 1; j < a.length; j++) if (a[i] == a[j]) c++;\n    }\n    return c;\n  }\n}"
+    },
+    {
+      "id": "java_bug_055",
+      "split": "dev",
+      "variant_group": "java_bug_nl7",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "nested loop O(n^2) under TLE",
+      "source_code": "class N7 {\n  int f(int[] a) {\n    int c = 0;\n    for (int i = 0; i < a.length; i++) {\n      for (int j = i + 1; j < a.length; j++) if (a[i] == a[j]) c++;\n    }\n    return c;\n  }\n}"
+    },
+    {
+      "id": "java_bug_056",
+      "split": "holdout",
+      "variant_group": "java_bug_nl8",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        3
+      ],
+      "expected_explanation": "nested loop O(n^2) under TLE",
+      "source_code": "class N8 {\n  int f(int[] a) {\n    int c = 0;\n    for (int i = 0; i < a.length; i++) {\n      for (int j = i + 1; j < a.length; j++) if (a[i] == a[j]) c++;\n    }\n    return c;\n  }\n}"
+    },
+    {
+      "id": "java_bug_057",
+      "split": "dev",
+      "variant_group": "java_bug_nl9",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "slow Scanner under TLE",
+      "source_code": "class Sc9 {\n  void f() {\n    Scanner sc = new Scanner(System.in);\n    int n = sc.nextInt();\n  }\n}"
+    },
+    {
+      "id": "java_bug_058",
+      "split": "holdout",
+      "variant_group": "java_bug_nl10",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "slow Scanner under TLE",
+      "source_code": "class Sc10 {\n  void f() {\n    Scanner sc = new Scanner(System.in);\n    int n = sc.nextInt();\n  }\n}"
+    },
+    {
+      "id": "java_bug_059",
+      "split": "dev",
+      "variant_group": "java_bug_nl11",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "slow Scanner under TLE",
+      "source_code": "class Sc11 {\n  void f() {\n    Scanner sc = new Scanner(System.in);\n    int n = sc.nextInt();\n  }\n}"
+    },
+    {
+      "id": "java_bug_060",
+      "split": "holdout",
+      "variant_group": "java_bug_nl12",
+      "language": "java",
+      "is_correct": false,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "n <= 10^5",
+      "verdict": "TLE",
+      "expected_categories": [
+        "COMPLEXITY"
+      ],
+      "expected_lines": [
+        2
+      ],
+      "expected_explanation": "slow Scanner under TLE",
+      "source_code": "class Sc12 {\n  void f() {\n    Scanner sc = new Scanner(System.in);\n    int n = sc.nextInt();\n  }\n}"
+    },
+    {
+      "id": "java_ok_001",
+      "split": "dev",
+      "variant_group": "java_ok_ok_equals_and_int_0",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid s.equals(\"a\") && x == 1 (NOT String ==!)",
+      "source_code": "class Ok1 {\n  boolean f(String s, int x) {\n    if (s.equals(\"a\") && x == 1) return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_ok_002",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_char_eq_0",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid char comparison with single quotes",
+      "source_code": "class Ok2 {\n  boolean f(char c) {\n    if (c == 'a') return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_ok_003",
+      "split": "dev",
+      "variant_group": "java_ok_ok_long_mul_0",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid long * long multiplication",
+      "source_code": "class Ok3 {\n  long f(long a, long b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_ok_004",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_cast_mul_0",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid (long) a * b multiplication",
+      "source_code": "class Ok4 {\n  long f(int a, int b) {\n    long p = (long) a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_ok_005",
+      "split": "dev",
+      "variant_group": "java_ok_ok_sb_loop_0",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "uses StringBuilder in loop",
+      "source_code": "class Ok5 {\n  String f(int n) {\n    StringBuilder sb = new StringBuilder();\n    for (int i = 0; i < n; i++) sb.append(\"a\");\n    return sb.toString();\n  }\n}"
+    },
+    {
+      "id": "java_ok_006",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_comment_eq_0",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "string == only inside a comment",
+      "source_code": "class Ok6 {\n  boolean f(String s) {\n    /* if (s == \"foo\") */\n    return \"foo\".equals(s);\n  }\n}"
+    },
+    {
+      "id": "java_ok_007",
+      "split": "dev",
+      "variant_group": "java_ok_ok_strict_lt_0",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid 0-based loop with strict <",
+      "source_code": "class Ok7 {\n  int f(int[] a) {\n    int s = 0;\n    for (int i = 0; i < a.length; i++) s += a[i];\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_ok_008",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_hashmap_0",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "hashing",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "O(n) HashMap lookup",
+      "source_code": "class Ok8 {\n  int f(int[] a) {\n    Map<Integer,Integer> m = new HashMap<>();\n    for (int x : a) m.put(x, m.getOrDefault(x, 0) + 1);\n    return m.size();\n  }\n}"
+    },
+    {
+      "id": "java_ok_009",
+      "split": "dev",
+      "variant_group": "java_ok_ok_equals_and_int_1",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid s.equals(\"a\") && x == 1 (NOT String ==!)",
+      "source_code": "class Ok9 {\n  boolean f(String s, int x) {\n    if (s.equals(\"a\") && x == 1) return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_ok_010",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_char_eq_1",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid char comparison with single quotes",
+      "source_code": "class Ok10 {\n  boolean f(char c) {\n    if (c == 'a') return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_ok_011",
+      "split": "dev",
+      "variant_group": "java_ok_ok_long_mul_1",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid long * long multiplication",
+      "source_code": "class Ok11 {\n  long f(long a, long b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_ok_012",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_cast_mul_1",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid (long) a * b multiplication",
+      "source_code": "class Ok12 {\n  long f(int a, int b) {\n    long p = (long) a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_ok_013",
+      "split": "dev",
+      "variant_group": "java_ok_ok_sb_loop_1",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "uses StringBuilder in loop",
+      "source_code": "class Ok13 {\n  String f(int n) {\n    StringBuilder sb = new StringBuilder();\n    for (int i = 0; i < n; i++) sb.append(\"a\");\n    return sb.toString();\n  }\n}"
+    },
+    {
+      "id": "java_ok_014",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_comment_eq_1",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "string == only inside a comment",
+      "source_code": "class Ok14 {\n  boolean f(String s) {\n    /* if (s == \"foo\") */\n    return \"foo\".equals(s);\n  }\n}"
+    },
+    {
+      "id": "java_ok_015",
+      "split": "dev",
+      "variant_group": "java_ok_ok_strict_lt_1",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid 0-based loop with strict <",
+      "source_code": "class Ok15 {\n  int f(int[] a) {\n    int s = 0;\n    for (int i = 0; i < a.length; i++) s += a[i];\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_ok_016",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_hashmap_1",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "hashing",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "O(n) HashMap lookup",
+      "source_code": "class Ok16 {\n  int f(int[] a) {\n    Map<Integer,Integer> m = new HashMap<>();\n    for (int x : a) m.put(x, m.getOrDefault(x, 0) + 1);\n    return m.size();\n  }\n}"
+    },
+    {
+      "id": "java_ok_017",
+      "split": "dev",
+      "variant_group": "java_ok_ok_equals_and_int_2",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid s.equals(\"a\") && x == 1 (NOT String ==!)",
+      "source_code": "class Ok17 {\n  boolean f(String s, int x) {\n    if (s.equals(\"a\") && x == 1) return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_ok_018",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_char_eq_2",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid char comparison with single quotes",
+      "source_code": "class Ok18 {\n  boolean f(char c) {\n    if (c == 'a') return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_ok_019",
+      "split": "dev",
+      "variant_group": "java_ok_ok_long_mul_2",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid long * long multiplication",
+      "source_code": "class Ok19 {\n  long f(long a, long b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_ok_020",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_cast_mul_2",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "easy",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid (long) a * b multiplication",
+      "source_code": "class Ok20 {\n  long f(int a, int b) {\n    long p = (long) a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_ok_021",
+      "split": "dev",
+      "variant_group": "java_ok_ok_sb_loop_2",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "uses StringBuilder in loop",
+      "source_code": "class Ok21 {\n  String f(int n) {\n    StringBuilder sb = new StringBuilder();\n    for (int i = 0; i < n; i++) sb.append(\"a\");\n    return sb.toString();\n  }\n}"
+    },
+    {
+      "id": "java_ok_022",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_comment_eq_2",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "string == only inside a comment",
+      "source_code": "class Ok22 {\n  boolean f(String s) {\n    /* if (s == \"foo\") */\n    return \"foo\".equals(s);\n  }\n}"
+    },
+    {
+      "id": "java_ok_023",
+      "split": "dev",
+      "variant_group": "java_ok_ok_strict_lt_2",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid 0-based loop with strict <",
+      "source_code": "class Ok23 {\n  int f(int[] a) {\n    int s = 0;\n    for (int i = 0; i < a.length; i++) s += a[i];\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_ok_024",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_hashmap_2",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "hashing",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "O(n) HashMap lookup",
+      "source_code": "class Ok24 {\n  int f(int[] a) {\n    Map<Integer,Integer> m = new HashMap<>();\n    for (int x : a) m.put(x, m.getOrDefault(x, 0) + 1);\n    return m.size();\n  }\n}"
+    },
+    {
+      "id": "java_ok_025",
+      "split": "dev",
+      "variant_group": "java_ok_ok_equals_and_int_3",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid s.equals(\"a\") && x == 1 (NOT String ==!)",
+      "source_code": "class Ok25 {\n  boolean f(String s, int x) {\n    if (s.equals(\"a\") && x == 1) return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_ok_026",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_char_eq_3",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid char comparison with single quotes",
+      "source_code": "class Ok26 {\n  boolean f(char c) {\n    if (c == 'a') return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_ok_027",
+      "split": "dev",
+      "variant_group": "java_ok_ok_long_mul_3",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid long * long multiplication",
+      "source_code": "class Ok27 {\n  long f(long a, long b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_ok_028",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_cast_mul_3",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid (long) a * b multiplication",
+      "source_code": "class Ok28 {\n  long f(int a, int b) {\n    long p = (long) a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_ok_029",
+      "split": "dev",
+      "variant_group": "java_ok_ok_sb_loop_3",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "uses StringBuilder in loop",
+      "source_code": "class Ok29 {\n  String f(int n) {\n    StringBuilder sb = new StringBuilder();\n    for (int i = 0; i < n; i++) sb.append(\"a\");\n    return sb.toString();\n  }\n}"
+    },
+    {
+      "id": "java_ok_030",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_comment_eq_3",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "string == only inside a comment",
+      "source_code": "class Ok30 {\n  boolean f(String s) {\n    /* if (s == \"foo\") */\n    return \"foo\".equals(s);\n  }\n}"
+    },
+    {
+      "id": "java_ok_031",
+      "split": "dev",
+      "variant_group": "java_ok_ok_strict_lt_3",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid 0-based loop with strict <",
+      "source_code": "class Ok31 {\n  int f(int[] a) {\n    int s = 0;\n    for (int i = 0; i < a.length; i++) s += a[i];\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_ok_032",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_hashmap_3",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "hashing",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "O(n) HashMap lookup",
+      "source_code": "class Ok32 {\n  int f(int[] a) {\n    Map<Integer,Integer> m = new HashMap<>();\n    for (int x : a) m.put(x, m.getOrDefault(x, 0) + 1);\n    return m.size();\n  }\n}"
+    },
+    {
+      "id": "java_ok_033",
+      "split": "dev",
+      "variant_group": "java_ok_ok_equals_and_int_4",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid s.equals(\"a\") && x == 1 (NOT String ==!)",
+      "source_code": "class Ok33 {\n  boolean f(String s, int x) {\n    if (s.equals(\"a\") && x == 1) return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_ok_034",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_char_eq_4",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid char comparison with single quotes",
+      "source_code": "class Ok34 {\n  boolean f(char c) {\n    if (c == 'a') return true;\n    return false;\n  }\n}"
+    },
+    {
+      "id": "java_ok_035",
+      "split": "dev",
+      "variant_group": "java_ok_ok_long_mul_4",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid long * long multiplication",
+      "source_code": "class Ok35 {\n  long f(long a, long b) {\n    long p = a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_ok_036",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_cast_mul_4",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "math",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid (long) a * b multiplication",
+      "source_code": "class Ok36 {\n  long f(int a, int b) {\n    long p = (long) a * b;\n    return p;\n  }\n}"
+    },
+    {
+      "id": "java_ok_037",
+      "split": "dev",
+      "variant_group": "java_ok_ok_sb_loop_4",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "uses StringBuilder in loop",
+      "source_code": "class Ok37 {\n  String f(int n) {\n    StringBuilder sb = new StringBuilder();\n    for (int i = 0; i < n; i++) sb.append(\"a\");\n    return sb.toString();\n  }\n}"
+    },
+    {
+      "id": "java_ok_038",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_comment_eq_4",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "strings",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "string == only inside a comment",
+      "source_code": "class Ok38 {\n  boolean f(String s) {\n    /* if (s == \"foo\") */\n    return \"foo\".equals(s);\n  }\n}"
+    },
+    {
+      "id": "java_ok_039",
+      "split": "dev",
+      "variant_group": "java_ok_ok_strict_lt_4",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "arrays",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "valid 0-based loop with strict <",
+      "source_code": "class Ok39 {\n  int f(int[] a) {\n    int s = 0;\n    for (int i = 0; i < a.length; i++) s += a[i];\n    return s;\n  }\n}"
+    },
+    {
+      "id": "java_ok_040",
+      "split": "holdout",
+      "variant_group": "java_ok_ok_hashmap_4",
+      "language": "java",
+      "is_correct": true,
+      "difficulty": "medium",
+      "concept": "hashing",
+      "constraints": "standard",
+      "verdict": "AC",
+      "expected_categories": [],
+      "expected_lines": [],
+      "expected_explanation": "O(n) HashMap lookup",
+      "source_code": "class Ok40 {\n  int f(int[] a) {\n    Map<Integer,Integer> m = new HashMap<>();\n    for (int x : a) m.put(x, m.getOrDefault(x, 0) + 1);\n    return m.size();\n  }\n}"
+    }
+  ]
+}

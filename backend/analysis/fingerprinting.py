@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
 from collections import Counter
 from datetime import timedelta
 from typing import Iterable
@@ -328,7 +329,7 @@ def _compute_independent_clean_attempts(
         if sub.id in relapsed_sub_ids:
             continue
         sub_tags = {str(t).strip().lower() for t in (sub.problem.raw_tags or []) if str(t).strip()}
-        if fp_concepts and sub_tags and not (fp_concepts & sub_tags):
+        if fp_concepts and (not sub_tags or not (fp_concepts & sub_tags)):
             continue
         clean_problem_ids.add(sub.problem_id)
         latest_clean_at = sub.submitted_at
@@ -370,7 +371,7 @@ def recompute_fingerprint_lifecycle(
 
     first_seen = min(occ.submission.submitted_at for occ in active_occurrences)
     last_seen = max(occ.submission.submitted_at for occ in active_occurrences)
-    avg_conf = max(occ.confidence for occ in active_occurrences)
+    avg_conf = sum(float(occ.confidence) for occ in active_occurrences) / len(active_occurrences)
 
     fingerprint.occurrence_count = len(sub_ids)
     fingerprint.distinct_problem_count = len(problem_ids)
@@ -435,11 +436,21 @@ def _match_or_create_fingerprint(
         else finding.category
     )
     pattern, title = infer_pattern_and_title(finding)
-    tokens, ast_sig = normalize_cpp_ast_window(
-        submission.source_code,
-        start_line=finding.start_line,
-        end_line=finding.end_line,
-    )
+    if submission.language == Submission.Language.CPP:
+        tokens, ast_sig = normalize_cpp_ast_window(
+            submission.source_code,
+            start_line=finding.start_line,
+            end_line=finding.end_line,
+        )
+    else:
+        raw_snippet = str((finding.evidence_payload or {}).get("snippet") or "")
+        tokens = [
+            tok.lower()
+            for tok in re.findall(r"[A-Za-z_]\w*|<=|>=|==|!=|<<|>>", raw_snippet)[:16]
+        ]
+        ast_sig = hashlib.sha256(
+            f"{submission.language}::{pattern}::{' '.join(tokens)}".encode("utf-8")
+        ).hexdigest()[:64]
 
     finding.algorithmic_pattern = pattern
     finding.ast_signature = ast_sig
@@ -455,7 +466,7 @@ def _match_or_create_fingerprint(
     canonical_key = f"{eff_category.code}::{pattern}"[:128]
     fp_hash = hashlib.sha256(f"{user.id}::{canonical_key}".encode("utf-8")).hexdigest()[:64]
 
-    # 1. Exact deterministic key match for this learner
+    # 1. Exact deterministic key match for this learner (note: still allow rebuild to find row)
     existing = MistakeFingerprint.objects.filter(
         user=user,
         canonical_key=canonical_key,

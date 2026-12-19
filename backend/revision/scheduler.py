@@ -19,8 +19,10 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import timedelta
 
+from django.db import transaction
 from django.utils import timezone
 
+from analysis.fingerprinting import recompute_fingerprint_lifecycle
 from analysis.models import MistakeFingerprint
 from knowledge.models import UserConceptMastery
 from submissions.models import Submission
@@ -81,123 +83,208 @@ def sync_user_revision_queue(user) -> list[RevisionItem]:
     for sub in submissions:
         subs_by_problem[sub.problem_id].append(sub)
 
-    for problem_id, subs in subs_by_problem.items():
-        problem = subs[-1].problem
-        has_ac = any(s.verdict == Submission.Verdict.AC for s in subs)
-        latest_sub = subs[-1]
-        failed_subs = [s for s in subs if s.verdict in FAILURE_VERDICTS]
-        attempts_to_ac = len(subs)
+    with transaction.atomic():
+        for problem_id, subs in subs_by_problem.items():
+            problem = subs[-1].problem
+            has_ac = any(s.verdict == Submission.Verdict.AC for s in subs)
+            failed_subs = [s for s in subs if s.verdict in FAILURE_VERDICTS]
+            attempts_to_ac = len(subs)
 
-        key = f"problem:{problem_id}"
-        if key in existing_by_key:
-            continue
+            key = f"problem:{problem_id}"
+            existing_item = existing_by_key.get(key)
+            if existing_item is not None:
+                # H-09: Re-trigger MASTERED items if a newer failure occurred after last review.
+                if (
+                    existing_item.status == RevisionItem.Status.MASTERED
+                    and failed_subs
+                    and (
+                        existing_item.last_reviewed_at is None
+                        or failed_subs[-1].submitted_at > existing_item.last_reviewed_at
+                    )
+                ):
+                    last_fail = failed_subs[-1]
+                    existing_item.status = RevisionItem.Status.DUE
+                    existing_item.interval_days = 1
+                    existing_item.repetition_count = 0
+                    existing_item.next_due_at = now
+                    existing_item.reason = (
+                        f"Re-opened after mastery: new {last_fail.verdict} attempt recorded "
+                        f"after your last review."
+                    )
+                    existing_item.save(
+                        update_fields=[
+                            "status",
+                            "interval_days",
+                            "repetition_count",
+                            "next_due_at",
+                            "reason",
+                            "updated_at",
+                        ]
+                    )
+                continue
 
-        should_trigger = False
-        reason = ""
-        if not has_ac and failed_subs:
-            last_fail = failed_subs[-1]
-            if now - last_fail.submitted_at >= timedelta(hours=FAILED_PROBLEM_DELAY_HOURS):
+            should_trigger = False
+            reason = ""
+            if not has_ac and failed_subs:
+                last_fail = failed_subs[-1]
+                if now - last_fail.submitted_at >= timedelta(hours=FAILED_PROBLEM_DELAY_HOURS):
+                    should_trigger = True
+                    reason = (
+                        f"Last attempt ended in {last_fail.verdict} over 24h ago with no accepted "
+                        f"solve yet — revisit cleanly from scratch."
+                    )
+            elif has_ac and attempts_to_ac >= 3:
                 should_trigger = True
                 reason = (
-                    f"Last attempt ended in {last_fail.verdict} over 24h ago with no accepted "
-                    f"solve yet — revisit cleanly from scratch."
+                    f"Solved after {attempts_to_ac} attempts — scheduled for spaced reinforcement to "
+                    f"cement first-try accuracy."
                 )
-        elif has_ac and attempts_to_ac >= 3:
-            should_trigger = True
-            reason = (
-                f"Solved after {attempts_to_ac} attempts — scheduled for spaced reinforcement to "
-                f"cement first-try accuracy."
-            )
 
-        if should_trigger:
-            item = RevisionItem.objects.create(
+            if should_trigger:
+                item, _ = RevisionItem.objects.get_or_create(
+                    user=user,
+                    item_key=key,
+                    defaults={
+                        "trigger_type": RevisionItem.TriggerType.FAILED_PROBLEM,
+                        "title": problem.title,
+                        "reason": reason,
+                        "problem": problem,
+                        "status": RevisionItem.Status.DUE,
+                        "interval_days": 1,
+                        "ease_factor": DEFAULT_EASE,
+                        "repetition_count": 0,
+                        "next_due_at": now,
+                    },
+                )
+                existing_by_key[key] = item
+
+        # Trigger 2: Recurring / under-revision mistake fingerprints
+        fingerprints = list(
+            MistakeFingerprint.objects.filter(
                 user=user,
-                trigger_type=RevisionItem.TriggerType.FAILED_PROBLEM,
+                is_dismissed=False,
+                lifecycle_status__in=[
+                    MistakeFingerprint.LifecycleStatus.RECURRING,
+                    MistakeFingerprint.LifecycleStatus.UNDER_REVISION,
+                ],
+            )
+            .select_related("category")
+            .prefetch_related("occurrences__submission__problem")
+        )
+        for fp in fingerprints:
+            key = f"fingerprint:{fp.id}"
+            existing_item = existing_by_key.get(key)
+            if existing_item is not None:
+                # H-09: Re-open MASTERED fingerprint revision item if mistake recurred post-review.
+                if (
+                    existing_item.status == RevisionItem.Status.MASTERED
+                    and (
+                        existing_item.last_reviewed_at is None
+                        or fp.last_seen_at > existing_item.last_reviewed_at
+                    )
+                ):
+                    existing_item.status = RevisionItem.Status.DUE
+                    existing_item.interval_days = 1
+                    existing_item.repetition_count = 0
+                    existing_item.next_due_at = now
+                    existing_item.reason = (
+                        f"Re-opened after mastery: recurring mistake seen again "
+                        f"({fp.occurrence_count}x across {fp.distinct_problem_count} problem(s))."
+                    )
+                    existing_item.save(
+                        update_fields=[
+                            "status",
+                            "interval_days",
+                            "repetition_count",
+                            "next_due_at",
+                            "reason",
+                            "updated_at",
+                        ]
+                    )
+                continue
+
+            # Sort prefetched occurrences in Python (avoids N+1 SQL query!).
+            occs = list(fp.occurrences.all())
+            rep_occ = max(occs, key=lambda o: o.created_at) if occs else None
+            rep_problem = rep_occ.submission.problem if rep_occ and rep_occ.submission else None
+            cat_name = fp.category.name if fp.category_id else "Recurring Mistake"
+            item, _ = RevisionItem.objects.get_or_create(
+                user=user,
                 item_key=key,
-                title=problem.title,
-                reason=reason,
-                problem=problem,
-                status=RevisionItem.Status.DUE,
-                interval_days=1,
-                ease_factor=DEFAULT_EASE,
-                repetition_count=0,
-                next_due_at=now,
+                defaults={
+                    "trigger_type": RevisionItem.TriggerType.RECURRING_MISTAKE,
+                    "title": f"{cat_name}: {fp.title}",
+                    "reason": (
+                        f"{fp.lifecycle_status.replace('_', ' ').capitalize()} mistake pattern seen "
+                        f"{fp.occurrence_count}x across {fp.distinct_problem_count} problem(s). "
+                        f"Aim for a clean, bug-free solve without hitting this trap."
+                    ),
+                    "problem": rep_problem,
+                    "fingerprint": fp,
+                    "status": RevisionItem.Status.DUE,
+                    "interval_days": 1,
+                    "ease_factor": DEFAULT_EASE,
+                    "repetition_count": 0,
+                    "next_due_at": now,
+                },
             )
             existing_by_key[key] = item
-            _ = latest_sub  # silence unused lint hint
 
-    # Trigger 2: Recurring / under-revision mistake fingerprints
-    fingerprints = list(
-        MistakeFingerprint.objects.filter(
-            user=user,
-            is_dismissed=False,
-            lifecycle_status__in=[
-                MistakeFingerprint.LifecycleStatus.RECURRING,
-                MistakeFingerprint.LifecycleStatus.UNDER_REVISION,
-            ],
+        # Trigger 3: Decaying weak concepts (not practiced in > 21 days with proficiency < 70)
+        decay_cutoff = now - timedelta(days=CONCEPT_DECAY_DAYS)
+        masteries = list(
+            UserConceptMastery.objects.filter(
+                user=user,
+                proficiency_score__lt=CONCEPT_WEAK_THRESHOLD,
+                attempts_count__gt=0,
+                last_practiced_at__lt=decay_cutoff,
+            ).select_related("concept")
         )
-        .select_related("category")
-        .prefetch_related("occurrences__submission__problem")
-    )
-    for fp in fingerprints:
-        key = f"fingerprint:{fp.id}"
-        if key in existing_by_key:
-            continue
-        rep_occ = fp.occurrences.order_by("-created_at").first()
-        rep_problem = rep_occ.submission.problem if rep_occ and rep_occ.submission else None
-        cat_name = fp.category.name if fp.category_id else "Recurring Mistake"
-        item = RevisionItem.objects.create(
-            user=user,
-            trigger_type=RevisionItem.TriggerType.RECURRING_MISTAKE,
-            item_key=key,
-            title=f"{cat_name}: {fp.title}",
-            reason=(
-                f"{fp.lifecycle_status.replace('_', ' ').capitalize()} mistake pattern seen "
-                f"{fp.occurrence_count}x across {fp.distinct_problem_count} problem(s). "
-                f"Aim for a clean, bug-free solve without hitting this trap."
-            ),
-            problem=rep_problem,
-            fingerprint=fp,
-            status=RevisionItem.Status.DUE,
-            interval_days=1,
-            ease_factor=DEFAULT_EASE,
-            repetition_count=0,
-            next_due_at=now,
-        )
-        existing_by_key[key] = item
-
-    # Trigger 3: Decaying weak concepts (not practiced in > 21 days with proficiency < 70)
-    decay_cutoff = now - timedelta(days=CONCEPT_DECAY_DAYS)
-    masteries = list(
-        UserConceptMastery.objects.filter(
-            user=user,
-            proficiency_score__lt=CONCEPT_WEAK_THRESHOLD,
-            attempts_count__gt=0,
-            last_practiced_at__lt=decay_cutoff,
-        ).select_related("concept")
-    )
-    for mastery in masteries:
-        key = f"concept:{mastery.concept.slug}"
-        if key in existing_by_key:
-            continue
-        days_idle = max(1, (now - mastery.last_practiced_at).days)
-        item = RevisionItem.objects.create(
-            user=user,
-            trigger_type=RevisionItem.TriggerType.DECAYING_CONCEPT,
-            item_key=key,
-            title=f"Refresh: {mastery.concept.name}",
-            reason=(
-                f"Not practiced in {days_idle} day(s) with {round(mastery.proficiency_score)}% "
-                f"proficiency — solve one targeted problem to prevent retention decay."
-            ),
-            concept=mastery.concept,
-            status=RevisionItem.Status.DUE,
-            interval_days=1,
-            ease_factor=DEFAULT_EASE,
-            repetition_count=0,
-            next_due_at=now,
-        )
-        existing_by_key[key] = item
+        for mastery in masteries:
+            key = f"concept:{mastery.concept.slug}"
+            existing_item = existing_by_key.get(key)
+            if existing_item is not None:
+                if existing_item.status == RevisionItem.Status.MASTERED:
+                    existing_item.status = RevisionItem.Status.DUE
+                    existing_item.interval_days = 1
+                    existing_item.repetition_count = 0
+                    existing_item.next_due_at = now
+                    existing_item.reason = (
+                        f"Re-opened after mastery: concept decayed to "
+                        f"{round(mastery.proficiency_score)}% proficiency with no practice in "
+                        f"> {CONCEPT_DECAY_DAYS} days."
+                    )
+                    existing_item.save(
+                        update_fields=[
+                            "status",
+                            "interval_days",
+                            "repetition_count",
+                            "next_due_at",
+                            "reason",
+                            "updated_at",
+                        ]
+                    )
+                continue
+            days_idle = max(1, (now - mastery.last_practiced_at).days)
+            item, _ = RevisionItem.objects.get_or_create(
+                user=user,
+                item_key=key,
+                defaults={
+                    "trigger_type": RevisionItem.TriggerType.DECAYING_CONCEPT,
+                    "title": f"Refresh: {mastery.concept.name}",
+                    "reason": (
+                        f"Not practiced in {days_idle} day(s) with {round(mastery.proficiency_score)}% "
+                        f"proficiency — solve one targeted problem to prevent retention decay."
+                    ),
+                    "concept": mastery.concept,
+                    "status": RevisionItem.Status.DUE,
+                    "interval_days": 1,
+                    "ease_factor": DEFAULT_EASE,
+                    "repetition_count": 0,
+                    "next_due_at": now,
+                },
+            )
+            existing_by_key[key] = item
 
     return list(
         RevisionItem.objects.filter(user=user)
@@ -242,9 +329,9 @@ def apply_review_outcome(item: RevisionItem, outcome: str) -> RevisionItem:
                 MistakeFingerprint.LifecycleStatus.RESOLVED,
                 MistakeFingerprint.LifecycleStatus.IMPROVING,
             }:
-                fp.lifecycle_status = MistakeFingerprint.LifecycleStatus.UNDER_REVISION
                 fp.manual_revision_marked = True
-                fp.save(update_fields=["lifecycle_status", "manual_revision_marked", "updated_at"])
+                fp.save(update_fields=["manual_revision_marked", "updated_at"])
+                recompute_fingerprint_lifecycle(fp, now=now)
 
     item.interval_days = next_interval
     item.ease_factor = ease

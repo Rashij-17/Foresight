@@ -10,13 +10,17 @@ from .models import Submission
 
 
 def _ensure_analyzed(submission: Submission) -> None:
-    if submission.source_code and submission.language == Submission.Language.CPP:
+    if submission.source_code and submission.language in {
+        Submission.Language.CPP,
+        Submission.Language.PYTHON,
+        Submission.Language.JAVA,
+    }:
         if not SubmissionAnalysis.objects.filter(submission=submission).exists():
             analyze_submission(submission, run_external=False)
 
 
-def _non_verdict_finding_key(finding: SubmissionMistake) -> tuple[str, str]:
-    return (finding.category.code, finding.rule_code)
+def _non_verdict_finding_key(finding: SubmissionMistake) -> tuple[str, str, int | None]:
+    return (finding.category.code, finding.rule_code, finding.start_line)
 
 
 def _serialize_attempt_brief(sub: Submission, analysis: Optional[SubmissionAnalysis]) -> dict:
@@ -150,6 +154,7 @@ def compute_submission_evolution(
         "previous_submission": _serialize_attempt_brief(previous, prev_analysis),
         "current_submission": _serialize_attempt_brief(current, cur_analysis),
         "unified_diff": diff_lines[:200],
+        "diff_truncated": len(diff_lines) > 200,
         "lines_added": lines_added,
         "lines_removed": lines_removed,
         "resolved_findings": resolved,

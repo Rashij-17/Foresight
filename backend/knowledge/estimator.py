@@ -54,11 +54,11 @@ def compute_difficulty_weight(problem: Problem) -> tuple[float, int]:
     else:
         label = (problem.difficulty_label or "").strip().lower()
         if "easy" in label:
-            raw_d = 900
+            raw_d = 1000
         elif "medium" in label:
             raw_d = 1500
         elif "hard" in label:
-            raw_d = 2100
+            raw_d = 2000
         else:
             raw_d = 1400
 
@@ -99,12 +99,21 @@ def compute_problem_outcome_score(
     else:
         base_score = max(0.45, 1.0 - 0.15 * (first_ac_pos - 1))
 
-    penalty_sum = 0.0
+    # Deduplicate findings per (rule_code, start_line) so re-analysis/retries never double-count.
+    # Also decay penalties by 0.5x when the learner subsequently solved the problem with AC.
+    deduped_mistakes: dict[tuple[str, int | None], SubmissionMistake] = {}
     for m in active_mistakes:
         if m.category.is_verdict_category:
             continue
         if m.user_feedback_status == SubmissionMistake.FeedbackStatus.DISMISSED:
             continue
+        key = (m.rule_code, m.start_line)
+        prev = deduped_mistakes.get(key)
+        if prev is None or float(m.confidence) > float(prev.confidence):
+            deduped_mistakes[key] = m
+
+    penalty_sum = 0.0
+    for m in deduped_mistakes.values():
         sev = (
             m.fingerprint.severity
             if m.fingerprint_id and m.fingerprint
@@ -112,6 +121,9 @@ def compute_problem_outcome_score(
         )
         weight = SEVERITY_PENALTY_WEIGHTS.get(sev, 0.10)
         penalty_sum += weight * float(m.confidence)
+
+    if first_ac_pos > 0:
+        penalty_sum *= 0.5
 
     penalty = min(0.35, round(penalty_sum, 4))
     final_score = max(0.0, round(base_score - penalty, 4))
@@ -146,6 +158,15 @@ def classify_diagnostic_status(
 
     if (implementation_errors > 0 or partial_wa_count > 0) and proficiency_score < 70.0:
         return UserConceptMastery.DiagnosticStatus.IMPLEMENTATION_WEAKNESS
+
+    # If recurring mistakes remain active even at higher raw proficiency, surface weakness
+    # rather than hiding behind LIMITED_PRACTICE.
+    if recurring_fp_count > 0:
+        return (
+            UserConceptMastery.DiagnosticStatus.CONCEPTUAL_WEAKNESS
+            if conceptual_errors > implementation_errors
+            else UserConceptMastery.DiagnosticStatus.IMPLEMENTATION_WEAKNESS
+        )
 
     if (
         proficiency_score >= 70.0

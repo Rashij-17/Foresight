@@ -82,9 +82,14 @@ def compute_ast_metrics(root: tree_sitter.Node, source_bytes: bytes, lines: list
                 break
 
     calls = find_nodes(root, "call_expression")
-    has_sort = any(
-        "sort(" in node_text(c, source_bytes).replace(" ", "") for c in calls
-    )
+    has_sort = False
+    for c in calls:
+        callee = c.child_by_field_name("function")
+        if callee:
+            cname = node_text(callee, source_bytes).strip()
+            if cname in {"sort", "std::sort", "stable_sort", "std::stable_sort"}:
+                has_sort = True
+                break
 
     return {
         "line_count": len(lines),
@@ -129,6 +134,8 @@ def _rule_uninitialized_vars(
                 after_lines = "\n".join(lines[line_no:]) if line_no < len(lines) else ""
                 if re.search(rf">>\s*{re.escape(var_name)}\b", fn_text):
                     continue
+                if re.search(rf"\bscanf\s*\([^;]*&\s*{re.escape(var_name)}\b", fn_text):
+                    continue
                 if re.search(rf"\b{re.escape(var_name)}\s*=", after_lines):
                     # Still flag if used on RHS before first assignment (e.g. `ans += x;` or `return ans;`)
                     first_use = re.search(rf"\b{re.escape(var_name)}\b", after_lines)
@@ -156,49 +163,69 @@ def _rule_uninitialized_vars(
 def _rule_loop_boundaries_and_oob(
     root: tree_sitter.Node, source_bytes: bytes, lines: list[str]
 ) -> list[FindingDraft]:
-    """Rules 2 & 3: Off-by-one loop conditions (<= .size(), <= n on 0-indexed) and i+1 OOB."""
+    """Rules 2 & 3: Off-by-one loop conditions (<= .size(), <= n on 0-indexed, raw C arrays) and i+1 OOB."""
     findings: list[FindingDraft] = []
-    full_text = source_bytes.decode("utf-8", errors="replace")
-    zero_indexed_containers = set(
-        re.findall(r"vector\s*<[^>]+>\s+([A-Za-z_]\w*)\s*\(\s*([A-Za-z_]\w*)\b", full_text)
-    )
-    known_sized_vars = {size_var for _, size_var in zero_indexed_containers}
 
-    for loop in find_nodes(root, "for_statement"):
-        header_end = loop.child_by_field_name("body")
-        cond = loop.child_by_field_name("condition")
-        init = loop.child_by_field_name("initializer")
-        if cond is None:
+    for fn in find_nodes(root, "function_definition"):
+        body = fn.child_by_field_name("body")
+        if body is None:
             continue
+        fn_text = node_text(fn, source_bytes)
 
-        cond_text = node_text(cond, source_bytes).strip()
-        init_text = node_text(init, source_bytes).strip() if init else ""
-        s_line, e_line = line_span(cond)
+        # Scope vector/array sizes strictly per function (prevents cross-function collisions).
+        zero_indexed_vectors: dict[str, str] = {}
+        for decl in find_nodes(body, "declaration"):
+            d_txt = node_text(decl, source_bytes)
+            if m_vec := re.search(r"vector\s*<[^>]+>\s+([A-Za-z_]\w*)\s*\(\s*([A-Za-z_]\w*)\s*(?:,|\))", d_txt):
+                # Only treat vector(n) / vector(n, val) as size n (not vector(n + 1, ...)).
+                if not re.search(r"vector\s*<[^>]+>\s+[A-Za-z_]\w*\s*\(\s*[A-Za-z_]\w*\s*\+", d_txt):
+                    zero_indexed_vectors[m_vec.group(1)] = m_vec.group(2)
+        known_sized_vars = set(zero_indexed_vectors.values())
 
-        if m := _SIZE_LEQ_RE.search(cond_text):
-            findings.append(
-                FindingDraft(
-                    category_code="BOUNDARY_CONDITIONS",
-                    epistemic_layer=EpistemicLayer.INFERRED_ROOT_CAUSE,
-                    source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
-                    rule_code="CPP_OFF_BY_ONE_LOOP",
-                    confidence=0.88,
-                    evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
-                    start_line=s_line,
-                    end_line=e_line,
-                    evidence_payload={"condition": cond_text, "snippet": snippet_at(lines, s_line)},
-                    explanation=f"Loop condition '{cond_text}' uses '<=' against {m.group(2)}, reading one past the valid 0-based index range.",
-                    corrective_action="Use strict '<' when indexing 0-based containers up to .size() or .length().",
+        array_sizes: dict[str, int] = {}
+        array_size_exprs: dict[str, str] = {}
+        for decl in find_nodes(body, "declaration"):
+            decl_text = node_text(decl, source_bytes)
+            if m := re.search(r"\b([A-Za-z_]\w*)\s*\[(\d+)\]", decl_text):
+                array_sizes[m.group(1)] = int(m.group(2))
+                array_size_exprs[m.group(1)] = m.group(2)
+            elif m_var := re.search(r"\b(?:int|long|char|double|float|bool|auto)\s+([A-Za-z_]\w*)\s*\[([A-Za-z_]\w*)\]", decl_text):
+                array_size_exprs[m_var.group(1)] = m_var.group(2)
+
+        for loop in find_nodes(body, "for_statement"):
+            loop_body = loop.child_by_field_name("body")
+            cond = loop.child_by_field_name("condition")
+            init = loop.child_by_field_name("initializer")
+            if cond is None:
+                continue
+
+            cond_text = node_text(cond, source_bytes).strip()
+            init_text = node_text(init, source_bytes).strip() if init else ""
+            s_line, e_line = line_span(cond)
+
+            if m := _SIZE_LEQ_RE.search(cond_text):
+                findings.append(
+                    FindingDraft(
+                        category_code="BOUNDARY_CONDITIONS",
+                        epistemic_layer=EpistemicLayer.INFERRED_ROOT_CAUSE,
+                        source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
+                        rule_code="CPP_OFF_BY_ONE_LOOP",
+                        confidence=0.88,
+                        evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
+                        start_line=s_line,
+                        end_line=e_line,
+                        evidence_payload={"condition": cond_text, "snippet": snippet_at(lines, s_line)},
+                        explanation=f"Loop condition '{cond_text}' uses '<=' against {m.group(2)}, reading one past the valid 0-based index range.",
+                        corrective_action="Use strict '<' when indexing 0-based containers up to .size() or .length().",
+                    )
                 )
-            )
-            continue
+                continue
 
-        if "= 0" in init_text or "=0" in init_text:
-            if m := _VAR_LEQ_N_RE.search(cond_text):
-                idx_var, bound_var = m.group(1), m.group(2)
-                if bound_var in known_sized_vars:
-                    loop_body_text = node_text(header_end, source_bytes) if header_end else ""
-                    if re.search(rf"\[\s*{re.escape(idx_var)}\s*\]", loop_body_text):
+            if "= 0" in init_text or "=0" in init_text:
+                if m := _VAR_LEQ_N_RE.search(cond_text):
+                    idx_var, bound_var = m.group(1), m.group(2)
+                    loop_body_text = node_text(loop_body, source_bytes) if loop_body else ""
+                    if bound_var in known_sized_vars and re.search(rf"\[\s*{re.escape(idx_var)}\s*\]", loop_body_text):
                         findings.append(
                             FindingDraft(
                                 category_code="BOUNDARY_CONDITIONS",
@@ -214,66 +241,129 @@ def _rule_loop_boundaries_and_oob(
                                 corrective_action=f"Change '{idx_var} <= {bound_var}' to '{idx_var} < {bound_var}' or allocate size '{bound_var} + 1'.",
                             )
                         )
-
-        # Check idx + 1 subscript access inside `idx < bound` without guard
-        if header_end is not None and "<=" not in cond_text:
-            m_lt = re.search(r"\b([A-Za-z_]\w*)\s*<\s*([A-Za-z_]\w*(?:\.(?:size|length)\(\))?)", cond_text)
-            if m_lt:
-                idx_var, bound_expr = m_lt.group(1), m_lt.group(2)
-                body_text = node_text(header_end, source_bytes)
-                for sub in find_nodes(header_end, "subscript_expression"):
-                    sub_txt = node_text(sub, source_bytes)
-                    if re.search(rf"\[\s*{re.escape(idx_var)}\s*\+\s*1\s*\]", sub_txt):
-                        has_guard = bool(
-                            re.search(rf"{re.escape(idx_var)}\s*\+\s*1\s*<", body_text)
-                            or re.search(rf"{re.escape(bound_expr)}\s*-\s*1", cond_text)
-                        )
-                        if not has_guard:
-                            sl, el = line_span(sub)
+                        continue
+                    # Check raw fixed-size or variable-sized C arrays: `for (int i = 0; i <= 5; ++i) a[i]`
+                    for arr_name, sz_expr in array_size_exprs.items():
+                        if re.search(rf"\b{re.escape(arr_name)}\s*\[\s*{re.escape(idx_var)}\s*\]", loop_body_text):
+                            # Trigger when bound equals array size constant OR equals array size var OR equals local `int n = <size>;`
+                            bound_matches = bound_var == sz_expr
+                            if not bound_matches and sz_expr.isdigit():
+                                bound_matches = bool(
+                                    re.search(rf"\bint\s+{re.escape(bound_var)}\s*=\s*{re.escape(sz_expr)}\b", fn_text)
+                                )
+                            if bound_matches:
+                                findings.append(
+                                    FindingDraft(
+                                        category_code="BOUNDARY_CONDITIONS",
+                                        epistemic_layer=EpistemicLayer.INFERRED_ROOT_CAUSE,
+                                        source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
+                                        rule_code="CPP_OFF_BY_ONE_LOOP",
+                                        confidence=0.86,
+                                        evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
+                                        start_line=s_line,
+                                        end_line=e_line,
+                                        evidence_payload={"condition": cond_text, "array": arr_name, "size": sz_expr, "snippet": snippet_at(lines, s_line)},
+                                        explanation=f"0-indexed loop '{cond_text}' accesses '{arr_name}[{idx_var}]' past the end of array '{arr_name}[{sz_expr}]'.",
+                                        corrective_action=f"Change '{idx_var} <= {bound_var}' to '{idx_var} < {bound_var}'.",
+                                    )
+                                )
+                                break
+                elif m_num := re.search(r"\b([A-Za-z_]\w*)\s*<=\s*(\d+)\b", cond_text):
+                    idx_var, bound_num = m_num.group(1), int(m_num.group(2))
+                    loop_body_text = node_text(loop_body, source_bytes) if loop_body else ""
+                    for arr_name, arr_sz in array_sizes.items():
+                        if bound_num >= arr_sz and re.search(rf"\b{re.escape(arr_name)}\s*\[\s*{re.escape(idx_var)}\s*\]", loop_body_text):
                             findings.append(
                                 FindingDraft(
                                     category_code="BOUNDARY_CONDITIONS",
                                     epistemic_layer=EpistemicLayer.INFERRED_ROOT_CAUSE,
                                     source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
-                                    rule_code="CPP_OOB_INDEX",
-                                    confidence=0.78,
-                                    evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
-                                    start_line=sl,
-                                    end_line=el,
-                                    evidence_payload={"expression": sub_txt, "snippet": snippet_at(lines, sl)},
-                                    explanation=f"Subscript '{sub_txt}' accesses '{idx_var} + 1' inside loop bounded by '{cond_text}' without an explicit '{idx_var} + 1 < {bound_expr}' guard.",
-                                    corrective_action=f"Stop the loop at '{bound_expr} - 1' or guard '{idx_var} + 1 < {bound_expr}' before indexing.",
+                                    rule_code="CPP_OFF_BY_ONE_LOOP",
+                                    confidence=0.89,
+                                    evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
+                                    start_line=s_line,
+                                    end_line=e_line,
+                                    evidence_payload={"condition": cond_text, "array": arr_name, "size": arr_sz, "snippet": snippet_at(lines, s_line)},
+                                    explanation=f"0-indexed loop '{cond_text}' allows '{idx_var} = {bound_num}' on array '{arr_name}[{arr_sz}]' (valid indices 0..{arr_sz - 1}).",
+                                    corrective_action=f"Change '{idx_var} <= {bound_num}' to '{idx_var} < {arr_sz}'.",
                                 )
                             )
                             break
 
-    # Check fixed-size local/global array constant out-of-bounds access
-    array_sizes: dict[str, int] = {}
-    for decl in find_nodes(root, "declaration"):
-        decl_text = node_text(decl, source_bytes)
-        if m := re.search(r"\b([A-Za-z_]\w*)\s*\[(\d+)\]", decl_text):
-            array_sizes[m.group(1)] = int(m.group(2))
-    for sub in find_nodes(root, "subscript_expression"):
-        txt = node_text(sub, source_bytes)
-        if m := re.match(r"([A-Za-z_]\w*)\s*\[(\d+)\]$", txt.strip()):
-            arr_name, idx_val = m.group(1), int(m.group(2))
-            if arr_name in array_sizes and idx_val >= array_sizes[arr_name]:
-                sl, el = line_span(sub)
+            # Also handle `j <= g[0].size()` matrix inner loops
+            if m_mat := re.search(r"\b([A-Za-z_]\w*)\s*<=\s*([A-Za-z_]\w*\s*\[[^\]]+\]\.(?:size|length)\(\))", cond_text):
                 findings.append(
                     FindingDraft(
                         category_code="BOUNDARY_CONDITIONS",
-                        epistemic_layer=EpistemicLayer.STATIC_FINDING,
+                        epistemic_layer=EpistemicLayer.INFERRED_ROOT_CAUSE,
                         source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
-                        rule_code="CPP_OOB_INDEX",
-                        confidence=0.92,
+                        rule_code="CPP_OFF_BY_ONE_LOOP",
+                        confidence=0.88,
                         evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
-                        start_line=sl,
-                        end_line=el,
-                        evidence_payload={"expression": txt, "declared_size": array_sizes[arr_name]},
-                        explanation=f"Constant index {idx_val} is out of bounds for array '{arr_name}' of size {array_sizes[arr_name]}.",
-                        corrective_action="Ensure indices remain strictly within [0, size - 1].",
+                        start_line=s_line,
+                        end_line=e_line,
+                        evidence_payload={"condition": cond_text, "snippet": snippet_at(lines, s_line)},
+                        explanation=f"Loop condition '{cond_text}' uses '<=' against {m_mat.group(2)}, reading one column past the end.",
+                        corrective_action="Use strict '<' for 0-based 2D matrix traversal.",
                     )
                 )
+                continue
+
+            # Check idx + 1 subscript access inside `idx < bound` without guard
+            if loop_body is not None and "<=" not in cond_text:
+                m_lt = re.search(r"\b([A-Za-z_]\w*)\s*<\s*([A-Za-z_]\w*(?:\.(?:size|length)\(\))?)", cond_text)
+                if m_lt:
+                    idx_var, bound_expr = m_lt.group(1), m_lt.group(2)
+                    body_text = node_text(loop_body, source_bytes)
+                    for sub in find_nodes(loop_body, "subscript_expression"):
+                        sub_txt = node_text(sub, source_bytes)
+                        if re.search(rf"\[\s*{re.escape(idx_var)}\s*\+\s*1\s*\]", sub_txt):
+                            has_guard = bool(
+                                re.search(rf"{re.escape(idx_var)}\s*\+\s*1\s*<", body_text)
+                                or re.search(rf"{re.escape(idx_var)}\s*\+\s*1\s*<", cond_text)
+                                or re.search(rf"{re.escape(bound_expr)}\s*-\s*1", cond_text)
+                            )
+                            if not has_guard:
+                                sl, el = line_span(sub)
+                                findings.append(
+                                    FindingDraft(
+                                        category_code="BOUNDARY_CONDITIONS",
+                                        epistemic_layer=EpistemicLayer.INFERRED_ROOT_CAUSE,
+                                        source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
+                                        rule_code="CPP_OOB_INDEX",
+                                        confidence=0.78,
+                                        evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
+                                        start_line=sl,
+                                        end_line=el,
+                                        evidence_payload={"expression": sub_txt, "snippet": snippet_at(lines, sl)},
+                                        explanation=f"Subscript '{sub_txt}' accesses '{idx_var} + 1' inside loop bounded by '{cond_text}' without an explicit guard.",
+                                        corrective_action=f"Stop the loop at '{bound_expr} - 1' or guard '{idx_var} + 1 < {bound_expr}' before indexing.",
+                                    )
+                                )
+                                break
+
+        # Check fixed-size local array constant out-of-bounds access strictly within function scope
+        for sub in find_nodes(body, "subscript_expression"):
+            txt = node_text(sub, source_bytes)
+            if m := re.match(r"([A-Za-z_]\w*)\s*\[(\d+)\]$", txt.strip()):
+                arr_name, idx_val = m.group(1), int(m.group(2))
+                if arr_name in array_sizes and idx_val >= array_sizes[arr_name]:
+                    sl, el = line_span(sub)
+                    findings.append(
+                        FindingDraft(
+                            category_code="BOUNDARY_CONDITIONS",
+                            epistemic_layer=EpistemicLayer.STATIC_FINDING,
+                            source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
+                            rule_code="CPP_OOB_INDEX",
+                            confidence=0.92,
+                            evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
+                            start_line=sl,
+                            end_line=el,
+                            evidence_payload={"expression": txt, "declared_size": array_sizes[arr_name]},
+                            explanation=f"Constant index {idx_val} is out of bounds for array '{arr_name}' of size {array_sizes[arr_name]}.",
+                            corrective_action="Ensure indices remain strictly within [0, size - 1].",
+                        )
+                    )
 
     return findings
 
@@ -319,15 +409,43 @@ def _rule_integer_overflow(
                     )
                 )
 
-    # int * int multiplication without 1LL cast
-    for decl in find_nodes(root, "declaration"):
-        d_txt = node_text(decl, source_bytes)
-        if "long long" in d_txt or "int64_t" in d_txt:
-            for mul in find_nodes(decl, "binary_expression"):
-                m_txt = node_text(mul, source_bytes)
-                if "*" in m_txt and "1LL" not in m_txt and "long long" not in m_txt:
-                    parts = [p.strip() for p in m_txt.split("*", 1)]
-                    if len(parts) == 2 and parts[0] in int32_vars and parts[1] in int32_vars:
+    # int * int multiplication (incl. n * (n + 1)) without 1LL/long long cast, scoped per function
+    for fn in find_nodes(root, "function_definition"):
+        fn_ret = _function_return_type(fn, source_bytes)
+        fn_body = fn.child_by_field_name("body")
+        if fn_body is None:
+            continue
+        fn_int32: set[str] = set()
+        for decl in find_nodes(fn, "parameter_declaration", "declaration"):
+            d_txt = node_text(decl, source_bytes).strip()
+            if re.match(r"^(?:const\s+)?int\b", d_txt) and "long" not in d_txt:
+                for ch in decl.children:
+                    if ch.type == "identifier":
+                        fn_int32.add(node_text(ch, source_bytes))
+                    elif ch.type == "init_declarator":
+                        dname = ch.child_by_field_name("declarator")
+                        if dname and dname.type == "identifier":
+                            fn_int32.add(node_text(dname, source_bytes))
+
+        for decl in find_nodes(fn_body, "declaration"):
+            d_txt = node_text(decl, source_bytes)
+            if "long long" in d_txt or "int64_t" in d_txt:
+                for mul in find_nodes(decl, "binary_expression"):
+                    if mul.child_by_field_name("operator") is None:
+                        continue
+                    op = node_text(mul.child_by_field_name("operator"), source_bytes).strip()
+                    if op != "*":
+                        continue
+                    m_txt = node_text(mul, source_bytes)
+                    if any(tok in m_txt.lower() for tok in ("1ll", "long long", "int64_t")):
+                        continue
+                    left = mul.child_by_field_name("left")
+                    right = mul.child_by_field_name("right")
+                    if left is None or right is None:
+                        continue
+                    l_idents = set(re.findall(r"\b([A-Za-z_]\w*)\b", node_text(left, source_bytes)))
+                    r_idents = set(re.findall(r"\b([A-Za-z_]\w*)\b", node_text(right, source_bytes)))
+                    if (l_idents and l_idents <= fn_int32) and (r_idents and r_idents <= fn_int32):
                         sl, el = line_span(mul)
                         findings.append(
                             FindingDraft(
@@ -340,42 +458,89 @@ def _rule_integer_overflow(
                                 start_line=sl,
                                 end_line=el,
                                 evidence_payload={"expression": m_txt, "snippet": snippet_at(lines, sl)},
-                                explanation=f"Multiplying two 32-bit ints '{m_txt}' overflows before widening to 64-bit.",
-                                corrective_action=f"Cast before multiplying (e.g., 1LL * {parts[0]} * {parts[1]}).",
+                                explanation=f"Multiplying 32-bit int operands '{m_txt}' overflows before widening to 64-bit.",
+                                corrective_action=f"Cast before multiplying (e.g., 1LL * {node_text(left, source_bytes).strip()} * {node_text(right, source_bytes).strip()}).",
                             )
                         )
                         break
 
-    # std::accumulate(..., 0) instead of 0LL
-    for call in find_nodes(root, "call_expression"):
-        c_txt = node_text(call, source_bytes)
-        if re.search(r"\baccumulate\s*\([^,]+,[^,]+,\s*0\s*\)", c_txt) and (
-            "long long" in full_text or "1e9" in full_text
-        ):
-            sl, el = line_span(call)
-            findings.append(
-                FindingDraft(
-                    category_code="INTEGER_OVERFLOW",
-                    epistemic_layer=EpistemicLayer.INFERRED_ROOT_CAUSE,
-                    source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
-                    rule_code="CPP_ACCUMULATE_INT_OVERFLOW",
-                    confidence=0.78,
-                    evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
-                    start_line=sl,
-                    end_line=el,
-                    evidence_payload={"expression": c_txt, "snippet": snippet_at(lines, sl)},
-                    explanation="std::accumulate with initial value '0' performs 32-bit addition even if assigned to long long.",
-                    corrective_action="Pass '0LL' as the third argument to std::accumulate.",
-                )
+        # std::accumulate(..., 0) instead of 0LL when result expects 64-bit
+        for call in find_nodes(fn_body, "call_expression"):
+            c_txt = node_text(call, source_bytes)
+            if not re.search(r"\baccumulate\s*\([^,]+,[^,]+,\s*0\s*\)", c_txt):
+                continue
+            parent_decl = call.parent
+            while parent_decl is not None and parent_decl.type not in ("declaration", "return_statement", "compound_statement"):
+                parent_decl = parent_decl.parent
+            assigned_to_ll = (
+                parent_decl is not None
+                and parent_decl.type == "declaration"
+                and any(tok in node_text(parent_decl, source_bytes) for tok in ("long long", "int64_t"))
             )
+            returned_as_ll = (
+                parent_decl is not None
+                and parent_decl.type == "return_statement"
+                and ("long long" in fn_ret or "int64_t" in fn_ret)
+            )
+            if assigned_to_ll or returned_as_ll:
+                sl, el = line_span(call)
+                findings.append(
+                    FindingDraft(
+                        category_code="INTEGER_OVERFLOW",
+                        epistemic_layer=EpistemicLayer.INFERRED_ROOT_CAUSE,
+                        source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
+                        rule_code="CPP_ACCUMULATE_INT_OVERFLOW",
+                        confidence=0.80,
+                        evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
+                        start_line=sl,
+                        end_line=el,
+                        evidence_payload={"expression": c_txt, "snippet": snippet_at(lines, sl)},
+                        explanation="std::accumulate with initial value '0' performs 32-bit addition even if returned as long long.",
+                        corrective_action="Pass '0LL' as the third argument to std::accumulate.",
+                    )
+                )
 
     return findings
+
+
+def _stmt_definitely_returns(node: tree_sitter.Node | None, source_bytes: bytes) -> bool:
+    """Conservatively check if a statement guarantees a return along all paths."""
+    if node is None:
+        return False
+    if node.type == "return_statement":
+        return True
+    if node.type == "compound_statement":
+        return any(_stmt_definitely_returns(c, source_bytes) for c in node.children)
+    if node.type == "if_statement":
+        cons = node.child_by_field_name("consequence")
+        alt = node.child_by_field_name("alternative")
+        if alt is not None and alt.type == "else_clause":
+            alt_inner = next((c for c in alt.children if c.type != "else"), None)
+            return _stmt_definitely_returns(cons, source_bytes) and _stmt_definitely_returns(
+                alt_inner, source_bytes
+            )
+        return False
+    if node.type == "switch_statement":
+        body = node.child_by_field_name("body")
+        if body is None:
+            return False
+        has_default = False
+        all_cases_return = True
+        for case in body.children:
+            if case.type == "case_statement":
+                txt = node_text(case, source_bytes).lstrip()
+                if txt.startswith("default:"):
+                    has_default = True
+                if not find_nodes(case, "return_statement"):
+                    all_cases_return = False
+        return has_default and all_cases_return
+    return False
 
 
 def _rule_missing_return(
     root: tree_sitter.Node, source_bytes: bytes, lines: list[str]
 ) -> list[FindingDraft]:
-    """Rule 5: Non-void function (excluding main) lacking a top-level return path."""
+    """Rule 5: Non-void function (excluding main) lacking guaranteed return paths."""
     findings: list[FindingDraft] = []
     for fn in find_nodes(root, "function_definition"):
         name = _function_name(fn, source_bytes)
@@ -386,8 +551,7 @@ def _rule_missing_return(
         if body is None:
             continue
 
-        direct_returns = [c for c in body.children if c.type == "return_statement"]
-        if not direct_returns:
+        if not _stmt_definitely_returns(body, source_bytes):
             sl, el = line_span(fn)
             findings.append(
                 FindingDraft(
@@ -400,8 +564,8 @@ def _rule_missing_return(
                     start_line=sl,
                     end_line=sl,
                     evidence_payload={"function": name, "return_type": ret_type},
-                    explanation=f"Non-void function '{name}' (returns {ret_type}) has no guaranteed top-level return statement.",
-                    corrective_action="Ensure every execution path ends with a return statement.",
+                    explanation=f"Non-void function '{name}' (returns {ret_type}) has no guaranteed return statement along all control-flow paths.",
+                    corrective_action="Ensure every execution path (including else/default branches) ends with a return statement.",
                 )
             )
     return findings
@@ -438,22 +602,27 @@ def _rule_vector_and_memory(
                     )
                 )
 
-        # Huge static/vector allocation (>= 1e8)
-        if m := _LARGE_SIZE_RE.search(d_txt):
+        # Huge static/vector allocation (>= 1e8) — inspect ONLY the SIZE expression, not fill value!
+        size_expr = ""
+        if m_vec_sz := re.search(r"vector\s*<[^>]+>\s+[A-Za-z_]\w*\s*\(\s*([^,)\s]+)", d_txt):
+            size_expr = m_vec_sz.group(1)
+        elif m_arr_sz := re.search(r"\[([^\]]+)\]", d_txt):
+            size_expr = m_arr_sz.group(1).strip()
+        if size_expr and (m := _LARGE_SIZE_RE.search(size_expr)):
             exp = int(m.group(1)) if m.group(1) else len(m.group(2)) - 1
-            if exp >= 8 and ("vector" in d_txt or "[" in d_txt):
+            if exp >= 8:
                 findings.append(
                     FindingDraft(
                         category_code="MEMORY_MANAGEMENT",
                         epistemic_layer=EpistemicLayer.INFERRED_ROOT_CAUSE,
                         source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
                         rule_code="CPP_OVERSIZED_ALLOC",
-                        confidence=0.82,
+                        confidence=0.84,
                         evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
                         start_line=sl,
                         end_line=el,
-                        evidence_payload={"snippet": snippet_at(lines, sl)},
-                        explanation="Allocation of ~10^8+ elements likely exceeds typical 256 MB judge memory limits.",
+                        evidence_payload={"size_expr": size_expr, "snippet": snippet_at(lines, sl)},
+                        explanation=f"Allocation size '{size_expr}' (~10^{exp} elements) likely exceeds typical 256 MB judge memory limits.",
                         corrective_action="Reduce state dimensions, compress coordinates, or optimize space (e.g. rolling DP).",
                     )
                 )
@@ -492,7 +661,16 @@ def _rule_unnecessary_aux_ds_copies(
         name = _function_name(fn, source_bytes)
         if name == "main":
             continue
-        params = find_nodes(fn, "parameter_declaration")
+        declarator = fn.child_by_field_name("declarator")
+        if declarator is None:
+            continue
+        param_list = next(
+            (c for c in walk_nodes(declarator) if c.type == "parameter_list"),
+            None,
+        )
+        if param_list is None:
+            continue
+        params = [c for c in param_list.children if c.type == "parameter_declaration"]
         for param in params:
             p_txt = node_text(param, source_bytes)
             if any(c in p_txt for c in HEAVY_CONTAINERS) and "&" not in p_txt and "*" not in p_txt:
@@ -745,14 +923,16 @@ def _rule_recursion_and_infinite_loops(
                 )
         elif re.search(r"\bmid\b", body_txt) and re.search(r"\bl\s*<\s*r\b|\blo\s*<\s*hi\b|\bleft\s*<\s*right\b", cond_txt):
             # Classic binary search bug: l = mid with floor mid = (l + r) / 2
-            if re.search(r"\b(l|lo|left)\s*=\s*mid\s*;", body_txt) and "+ 1) / 2" not in body_txt and "+1)/2" not in body_txt.replace(" ", ""):
+            compact_body = body_txt.replace(" ", "")
+            has_ceil_mid = "+1)/2" in compact_body or "+1)>>1" in compact_body
+            if re.search(r"\b(l|lo|left)\s*=\s*mid\s*;", body_txt) and not has_ceil_mid:
                 findings.append(
                     FindingDraft(
                         category_code="BOUNDARY_CONDITIONS",
                         epistemic_layer=EpistemicLayer.INFERRED_ROOT_CAUSE,
                         source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
                         rule_code="CPP_BSEARCH_INFINITE_LOOP",
-                        confidence=0.79,
+                        confidence=0.82,
                         evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
                         start_line=sl,
                         end_line=el,
@@ -761,6 +941,114 @@ def _rule_recursion_and_infinite_loops(
                         corrective_action="Use upper-mid '(l + r + 1) / 2' when shrinking with 'l = mid', or shrink with 'l = mid + 1'.",
                     )
                 )
+            elif re.search(r"\b(r|hi|right)\s*=\s*mid\s*;", body_txt) and has_ceil_mid:
+                findings.append(
+                    FindingDraft(
+                        category_code="BOUNDARY_CONDITIONS",
+                        epistemic_layer=EpistemicLayer.INFERRED_ROOT_CAUSE,
+                        source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
+                        rule_code="CPP_BSEARCH_INFINITE_LOOP",
+                        confidence=0.82,
+                        evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
+                        start_line=sl,
+                        end_line=el,
+                        evidence_payload={"snippet": snippet_at(lines, sl)},
+                        explanation="Binary search assigns 'r = mid' while using ceiling mid ((l + r + 1) / 2), which can loop infinitely when r == l + 1.",
+                        corrective_action="Use floor mid '(l + r) / 2' when shrinking with 'r = mid', or shrink with 'r = mid - 1'.",
+                    )
+                )
+
+    # Rule 13: Accidental assignment in if condition, literal div-by-zero, and int-div assigned to double
+    for if_node in find_nodes(root, "if_statement"):
+        cond = if_node.child_by_field_name("condition")
+        if cond is None:
+            continue
+        for assign in find_nodes(cond, "assignment_expression"):
+            op_node = assign.child_by_field_name("operator")
+            if op_node and node_text(op_node, source_bytes).strip() == "=":
+                sl, el = line_span(assign)
+                expr_txt = node_text(assign, source_bytes).strip()
+                findings.append(
+                    FindingDraft(
+                        category_code="LOGICAL_ERROR",
+                        epistemic_layer=EpistemicLayer.STATIC_FINDING,
+                        source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
+                        rule_code="CPP_ASSIGN_IN_CONDITION",
+                        confidence=0.84,
+                        evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
+                        start_line=sl,
+                        end_line=el,
+                        evidence_payload={"expression": expr_txt, "snippet": snippet_at(lines, sl)},
+                        explanation=f"Condition performs assignment '{expr_txt}' using '=' instead of equality comparison '=='.",
+                        corrective_action=f"Replace '=' with '==' if you intended to compare.",
+                    )
+                )
+
+    for bin_expr in find_nodes(root, "binary_expression"):
+        op_node = bin_expr.child_by_field_name("operator")
+        right = bin_expr.child_by_field_name("right")
+        if op_node and right and node_text(op_node, source_bytes).strip() == "/":
+            if node_text(right, source_bytes).strip() == "0":
+                sl, el = line_span(bin_expr)
+                findings.append(
+                    FindingDraft(
+                        category_code="LOGICAL_ERROR",
+                        epistemic_layer=EpistemicLayer.STATIC_FINDING,
+                        source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
+                        rule_code="CPP_DIV_BY_ZERO",
+                        confidence=0.95,
+                        evidence_level=SubmissionMistake.EvidenceLevel.HIGH,
+                        start_line=sl,
+                        end_line=el,
+                        evidence_payload={"expression": node_text(bin_expr, source_bytes).strip()},
+                        explanation="Expression divides directly by literal 0 (undefined behavior / runtime error).",
+                        corrective_action="Guard divisor against zero before dividing.",
+                    )
+                )
+
+    for fn in find_nodes(root, "function_definition"):
+        int_vars: set[str] = set()
+        for decl in find_nodes(fn, "parameter_declaration", "declaration"):
+            d_txt = node_text(decl, source_bytes).strip()
+            if re.match(r"^(?:const\s+)?(?:int|long)\b", d_txt):
+                for ch in decl.children:
+                    if ch.type == "identifier":
+                        int_vars.add(node_text(ch, source_bytes))
+                    elif ch.type == "init_declarator":
+                        dn = ch.child_by_field_name("declarator")
+                        if dn and dn.type == "identifier":
+                            int_vars.add(node_text(dn, source_bytes))
+        body = fn.child_by_field_name("body")
+        if body is None:
+            continue
+        for decl in find_nodes(body, "declaration"):
+            d_txt = node_text(decl, source_bytes).strip()
+            if re.match(r"^(?:double|float)\b", d_txt) and "(double)" not in d_txt and "static_cast<double>" not in d_txt:
+                for div_expr in find_nodes(decl, "binary_expression"):
+                    op_n = div_expr.child_by_field_name("operator")
+                    l_n = div_expr.child_by_field_name("left")
+                    r_n = div_expr.child_by_field_name("right")
+                    if op_n and l_n and r_n and node_text(op_n, source_bytes).strip() == "/":
+                        lt = node_text(l_n, source_bytes).strip()
+                        rt = node_text(r_n, source_bytes).strip()
+                        if (lt in int_vars or lt.isdigit()) and (rt in int_vars or rt.isdigit()):
+                            sl, el = line_span(div_expr)
+                            findings.append(
+                                FindingDraft(
+                                    category_code="LOGICAL_ERROR",
+                                    epistemic_layer=EpistemicLayer.INFERRED_ROOT_CAUSE,
+                                    source_tool=SubmissionMistake.SourceTool.DSA_RULE_ENGINE,
+                                    rule_code="CPP_INTEGER_DIVISION_LOSS",
+                                    confidence=0.80,
+                                    evidence_level=SubmissionMistake.EvidenceLevel.MEDIUM,
+                                    start_line=sl,
+                                    end_line=el,
+                                    evidence_payload={"expression": node_text(div_expr, source_bytes).strip()},
+                                    explanation=f"Integer division '{lt} / {rt}' truncates fractional precision before storing into floating-point variable.",
+                                    corrective_action=f"Cast an operand first: static_cast<double>({lt}) / {rt}.",
+                                )
+                            )
+                            break
 
     return findings
 
