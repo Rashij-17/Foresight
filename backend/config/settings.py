@@ -56,7 +56,26 @@ if not SECRET_KEY:
             "DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is False or DJANGO_ENV is production."
         )
 
-ALLOWED_HOSTS = _get_csv("DJANGO_ALLOWED_HOSTS", ["localhost", "127.0.0.1"])
+def _normalize_host(raw: str) -> str:
+    h = raw.strip()
+    for prefix in ("https://", "http://"):
+        if h.startswith(prefix):
+            h = h[len(prefix):]
+    return h.split("/", 1)[0].strip()
+
+
+def _normalize_origin(raw: str) -> str:
+    return raw.strip().rstrip("/")
+
+
+ALLOWED_HOSTS = [
+    _normalize_host(h)
+    for h in _get_csv("DJANGO_ALLOWED_HOSTS", ["localhost", "127.0.0.1"])
+    if _normalize_host(h)
+]
+_render_external_host = _normalize_host(os.getenv("RENDER_EXTERNAL_HOSTNAME", ""))
+if _render_external_host and _render_external_host not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_render_external_host)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -208,13 +227,21 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = _get_int("DATA_UPLOAD_MAX_MEMORY_SIZE", default=6 
 FILE_UPLOAD_MAX_MEMORY_SIZE = _get_int("FILE_UPLOAD_MAX_MEMORY_SIZE", default=2 * 1024 * 1024)
 DATA_UPLOAD_MAX_NUMBER_FIELDS = _get_int("DATA_UPLOAD_MAX_NUMBER_FIELDS", default=1000)
 
-CORS_ALLOWED_ORIGINS = _get_csv(
-    "CORS_ALLOWED_ORIGINS",
-    ["http://localhost:5173", "http://127.0.0.1:5173"],
-)
+CORS_ALLOWED_ORIGINS = [
+    _normalize_origin(o)
+    for o in _get_csv(
+        "CORS_ALLOWED_ORIGINS",
+        ["http://localhost:5173", "http://127.0.0.1:5173"],
+    )
+    if _normalize_origin(o)
+]
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = (*default_headers, "x-foresight-auth-transport")
-CSRF_TRUSTED_ORIGINS = _get_csv("CSRF_TRUSTED_ORIGINS", CORS_ALLOWED_ORIGINS)
+CSRF_TRUSTED_ORIGINS = [
+    _normalize_origin(o)
+    for o in _get_csv("CSRF_TRUSTED_ORIGINS", CORS_ALLOWED_ORIGINS)
+    if _normalize_origin(o)
+]
 
 # Trusted reverse proxy & HTTPS handling (safe behind Render TLS termination proxy).
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
