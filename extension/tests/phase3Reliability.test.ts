@@ -189,6 +189,32 @@ describe("Phase 3 Extension Reliability Matrix (25 Scenarios)", () => {
     expect(await promise).toBeNull();
   });
 
+  it("captures modern LeetCode console-result Compile Error and lang-selector-button after fresh transition", () => {
+    document.body.innerHTML = `
+      <div data-e2e-locator="question-title">Sort Integers by The Number of 1 Bits</div>
+      <button data-e2e-locator="lang-selector-button">C++</button>
+      <textarea data-cy="code-area">class Solution { int f() { } };</textarea>
+      <div data-e2e-locator="console-result"><span>Compile Error</span></div>
+    `;
+    const adapter = new LeetCodeAdapter();
+    expect(adapter.readSelectedLanguage(document)).toBe("C++");
+
+    // Stale verdict before pending transition must be ignored
+    adapter.capturePriorVerdictSignature(document);
+    const el = adapter.getVerdictContainer(document)!;
+    expect(el).not.toBeNull();
+    expect(adapter.parseVerdict(el)).toBeNull();
+
+    // After transitioning through Judging -> Compile Error, capture succeeds!
+    el.innerHTML = "<span>Judging...</span>";
+    expect(adapter.parseVerdict(el)).toBeNull();
+    el.innerHTML = "<span>Compile Error</span>";
+    const observed = adapter.parseVerdict(el);
+    expect(observed?.raw_verdict).toBe("Compilation Error");
+    const snap = captureCodeSnapshot(adapter, document)!;
+    expect(normalizeCapturePayload(snap, observed!).verdict).toBe("CE");
+  });
+
   it("rejects oversized source code explicitly (>100 KB) instead of silently truncating", () => {
     const huge = "x".repeat(100 * 1024 + 10);
     document.body.innerHTML = `<textarea data-cy="code-area">${huge}</textarea>`;

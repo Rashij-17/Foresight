@@ -70,6 +70,7 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
   private lastBridgeCode = "";
   private lastBridgeLanguage = "";
   private priorVerdictSignature = "";
+  private sawPendingOrCleared = false;
 
   matchesDocument(_doc: Document, url: string): boolean {
     try {
@@ -187,12 +188,14 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
     const el = this.getVerdictContainer(doc);
     const subMatch = window.location.pathname.match(SUB_ID_REGEX);
     this.priorVerdictSignature = `${subMatch?.[1] ?? ""}|${(el?.textContent ?? "").trim().slice(0, 120)}`;
+    this.sawPendingOrCleared = false;
   }
 
   resetTransientState(): void {
     this.lastBridgeCode = "";
     this.lastBridgeLanguage = "";
     this.priorVerdictSignature = "";
+    this.sawPendingOrCleared = false;
   }
 
   readEditorCode(doc: Document): string {
@@ -231,6 +234,7 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
       return this.lastBridgeLanguage;
     }
     const langBtn =
+      doc.querySelector('[data-e2e-locator="lang-selector-button"]') ||
       doc.querySelector('[data-cy="lang-select"]') ||
       doc.querySelector('button[id^="headlessui-listbox-button"]') ||
       doc.querySelector('button[aria-haspopup="listbox"]');
@@ -284,21 +288,28 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
   }
 
   getVerdictContainer(doc: Document): HTMLElement | null {
-    // Strictly require a real submission-result container. Never fall back to
-    // console-result (Run Code) or document.body (stale page text false positives).
-    return (
+    // Prefer dedicated submission-result container; fall back to console-result
+    // (modern LeetCode renders Compile Error / right-pane results here after Submit).
+    // Never fall back to document.body (prevents matching problem description prose).
+    const container =
       (doc.querySelector('[data-e2e-locator="submission-result"]') as HTMLElement | null) ||
       (doc.querySelector('[data-e2e-locator="submission-detail"] [data-e2e-locator="submission-result"]') as HTMLElement | null) ||
       (doc.querySelector('[data-cy="submission-result"]') as HTMLElement | null) ||
-      null
-    );
+      (doc.querySelector('[data-e2e-locator="console-result"]') as HTMLElement | null) ||
+      null;
+    if (!container && this.priorVerdictSignature) {
+      this.sawPendingOrCleared = true;
+    }
+    return container;
   }
 
   parseVerdict(container: HTMLElement): ObservedVerdict | null {
     const resultEl =
-      container.getAttribute?.("data-e2e-locator") === "submission-result"
+      container.getAttribute?.("data-e2e-locator") === "submission-result" ||
+      container.getAttribute?.("data-e2e-locator") === "console-result"
         ? container
         : (document.querySelector('[data-e2e-locator="submission-result"]') as HTMLElement | null) ||
+          (document.querySelector('[data-e2e-locator="console-result"]') as HTMLElement | null) ||
           container;
 
     // Collect context from parent panel to capture Runtime / Memory / Passed Tests alongside verdict label
@@ -311,8 +322,14 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
     const subMatch = window.location.pathname.match(SUB_ID_REGEX);
     const sig = `${subMatch?.[1] ?? ""}|${headText.slice(0, 120)}`;
 
-    // Avoid immediately re-capturing a stale verdict already visible before clicking Submit
-    if (this.priorVerdictSignature && sig === this.priorVerdictSignature) {
+    if (!headText || /\b(Pending|Judging|Running|Evaluating|Queued|In Queue)\b/i.test(headText)) {
+      this.sawPendingOrCleared = true;
+      return null;
+    }
+
+    // Avoid immediately re-capturing a stale verdict already visible before clicking Submit,
+    // while still capturing a fresh verdict after it clears or transitions through Judging.
+    if (this.priorVerdictSignature && sig === this.priorVerdictSignature && !this.sawPendingOrCleared) {
       return null;
     }
 
