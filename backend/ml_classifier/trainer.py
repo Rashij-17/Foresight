@@ -1,0 +1,248 @@
+"""
+Consent-gated, group-validated scikit-learn mistake classifier trainer (Phase 12).
+
+Enforces:
+1. Strict opt-in consent (`UserProfile.allow_ml_training_consent == True`).
+2. GroupKFold splitting grouped by `problem_id` to prevent cross-split leakage.
+3. Evaluation gate against a deterministic majority baseline before promotion.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from accounts.models import UserProfile
+from analysis.models import SubmissionAnalysis, SubmissionMistake
+
+from .features import FEATURE_NAMES, extract_submission_features
+from .models import MLModelRun
+
+ARTIFACT_DIR = Path(__file__).resolve().parent / "artifacts"
+MIN_SAMPLES = 6
+MIN_DISTINCT_PROBLEMS = 3
+
+
+class ConsentRequiredError(Exception):
+    """Raised when ML training is attempted without explicit user consent."""
+
+
+class InsufficientTrainingDataError(Exception):
+    """Raised when fewer than MIN_SAMPLES or MIN_DISTINCT_PROBLEMS labeled records exist."""
+
+
+def is_sklearn_available() -> bool:
+    try:
+        import sklearn  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def has_ml_consent(user) -> bool:
+    consent = (
+        UserProfile.objects.filter(user=user)
+        .values_list("allow_ml_training_consent", flat=True)
+        .first()
+    )
+    return bool(consent)
+
+
+def collect_labeled_dataset(user) -> tuple[list[list[float]], list[str], list[int]]:
+    """
+    Collect static features, confirmed/reclassified labels, and problem_id groups
+    exclusively from the consenting user's own reviewed SubmissionMistake rows.
+    """
+    qs = (
+        SubmissionMistake.objects.filter(
+            submission__user=user,
+            user_feedback_status__in=["confirmed", "reclassified"],
+        )
+        .select_related("submission__problem", "category", "reclassified_category")
+        .order_by("id")
+    )
+
+    # Deduplicate to 1 primary label per submission for clean classification
+    seen_sub_ids: set[int] = set()
+    rows: list[SubmissionMistake] = []
+    for f in qs:
+        if f.submission_id not in seen_sub_ids:
+            seen_sub_ids.add(f.submission_id)
+            rows.append(f)
+
+    analyses_by_sub = {
+        a.submission_id: a
+        for a in SubmissionAnalysis.objects.filter(submission_id__in=seen_sub_ids)
+    }
+
+    X: list[list[float]] = []
+    y: list[str] = []
+    groups: list[int] = []
+
+    for f in rows:
+        label = (
+            f.reclassified_category.code
+            if f.user_feedback_status == "reclassified" and f.reclassified_category_id
+            else f.category.code
+        )
+        X.append(
+            extract_submission_features(
+                f.submission,
+                analyses_by_sub.get(f.submission_id),
+            )
+        )
+        y.append(label)
+        groups.append(f.submission.problem_id)
+
+    return X, y, groups
+
+
+def train_user_classifier(
+    user,
+    *,
+    algorithm: str = "logistic_regression",
+) -> MLModelRun:
+    if not has_ml_consent(user):
+        raise ConsentRequiredError(
+            "Explicit ML training consent is required. Enable it in Settings first."
+        )
+
+    if not is_sklearn_available():
+        raise RuntimeError("scikit-learn is not installed in the backend environment.")
+
+    X, y, groups = collect_labeled_dataset(user)
+    distinct_problems = len(set(groups))
+    distinct_classes = len(set(y))
+
+    if len(X) < MIN_SAMPLES or distinct_problems < MIN_DISTINCT_PROBLEMS or distinct_classes < 2:
+        raise InsufficientTrainingDataError(
+            f"Need at least {MIN_SAMPLES} confirmed/reclassified findings across "
+            f"{MIN_DISTINCT_PROBLEMS} distinct problems and 2 categories "
+            f"(found {len(X)} findings, {distinct_problems} problems, {distinct_classes} categories)."
+        )
+
+    import joblib
+    import numpy as np
+    from sklearn.dummy import DummyClassifier
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.metrics import accuracy_score, f1_score
+    from sklearn.model_selection import GroupKFold
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.svm import LinearSVC
+    from sklearn.tree import DecisionTreeClassifier
+
+    estimators: dict[str, Any] = {
+        "logistic_regression": Pipeline(
+            [("scaler", StandardScaler()), ("clf", LogisticRegression(max_iter=500, random_state=42))]
+        ),
+        "decision_tree": DecisionTreeClassifier(max_depth=5, random_state=42),
+        "random_forest": RandomForestClassifier(n_estimators=60, max_depth=6, random_state=42),
+        "linear_svc": Pipeline(
+            [("scaler", StandardScaler()), ("clf", LinearSVC(max_iter=1000, random_state=42))]
+        ),
+    }
+    if algorithm not in estimators:
+        algorithm = "logistic_regression"
+
+    X_arr = np.asarray(X, dtype=float)
+    y_arr = np.asarray(y)
+    g_arr = np.asarray(groups)
+
+    n_splits = min(5, distinct_problems)
+    gkf = GroupKFold(n_splits=n_splits)
+
+    y_true_all: list[str] = []
+    y_pred_all: list[str] = []
+    y_base_all: list[str] = []
+
+    for train_idx, test_idx in gkf.split(X_arr, y_arr, g_arr):
+        y_train = y_arr[train_idx]
+        if len(set(y_train)) < 2:
+            # Skip degenerate fold containing only 1 class
+            continue
+        model = estimators[algorithm]
+        model.fit(X_arr[train_idx], y_train)
+        preds = model.predict(X_arr[test_idx])
+
+        baseline = DummyClassifier(strategy="most_frequent")
+        baseline.fit(X_arr[train_idx], y_train)
+        base_preds = baseline.predict(X_arr[test_idx])
+
+        y_true_all.extend(y_arr[test_idx].tolist())
+        y_pred_all.extend(preds.tolist())
+        y_base_all.extend(base_preds.tolist())
+
+    if not y_true_all:
+        raise InsufficientTrainingDataError(
+            "Unable to form a valid GroupKFold split with at least 2 classes per training fold."
+        )
+
+    macro_f1 = round(float(f1_score(y_true_all, y_pred_all, average="macro", zero_division=0)), 4)
+    acc = round(float(accuracy_score(y_true_all, y_pred_all)), 4)
+    baseline_f1 = round(float(f1_score(y_true_all, y_base_all, average="macro", zero_division=0)), 4)
+    promoted = macro_f1 > baseline_f1
+
+    artifact_path = ""
+    if promoted:
+        ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
+        final_model = estimators[algorithm]
+        final_model.fit(X_arr, y_arr)
+        target_file = ARTIFACT_DIR / f"user_{user.id}_{algorithm}.joblib"
+        joblib.dump({"model": final_model, "features": FEATURE_NAMES}, target_file)
+        artifact_path = str(target_file)
+
+    return MLModelRun.objects.create(
+        user=user,
+        algorithm=algorithm,
+        sample_count=len(X),
+        distinct_problems_count=distinct_problems,
+        class_count=distinct_classes,
+        consented_only=True,
+        cv_scheme=f"GroupKFold({n_splits})",
+        macro_f1=macro_f1,
+        accuracy=acc,
+        baseline_macro_f1=baseline_f1,
+        promoted=promoted,
+        metrics_json={
+            "feature_count": len(FEATURE_NAMES),
+            "evaluated_samples": len(y_true_all),
+            "delta_macro_f1": round(macro_f1 - baseline_f1, 4),
+        },
+        artifact_path=artifact_path,
+    )
+
+
+def predict_submission_category(user, submission) -> dict[str, Any] | None:
+    """Return advisory ML category prediction if a promoted model artifact exists."""
+    latest = (
+        MLModelRun.objects.filter(user=user, promoted=True)
+        .exclude(artifact_path="")
+        .first()
+    )
+    if not latest:
+        return None
+    artifact = Path(latest.artifact_path)
+    if not artifact.exists():
+        return None
+
+    import joblib
+
+    bundle = joblib.load(artifact)
+    model = bundle["model"]
+    analysis = SubmissionAnalysis.objects.filter(submission=submission).first()
+    feats = [extract_submission_features(submission, analysis)]
+    pred = str(model.predict(feats)[0])
+    confidence: float | None = None
+    if hasattr(model, "predict_proba"):
+        probs = model.predict_proba(feats)[0]
+        confidence = round(float(max(probs)), 3)
+
+    return {
+        "predicted_category": pred,
+        "confidence": confidence,
+        "algorithm": latest.algorithm,
+        "model_run_id": latest.id,
+        "epistemic_note": "Advisory ML hypothesis (never overrides confirmed verdicts or static rules).",
+    }

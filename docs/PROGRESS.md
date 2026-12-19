@@ -1,6 +1,6 @@
 # Foresight — Progress Log
 
-**Current Phase:** Phase 11 — Optional Local AI Mentor (Ollama + Template Fallback) (**Complete**) → Ready for **Phase 12: Custom Trained ML Mistake Classifier (Scikit-learn)**
+**Current Phase:** Phase 12 — Local ML Mistake Classifier (Consent-Gated) (**Complete**) → Ready for **Phase 13: Predictive Mistake Prevention (Contest-Gated)**
 
 ---
 
@@ -20,8 +20,8 @@
 | **Phase 9** | Intelligent Revision Scheduler | **Done** | `revision` app (SM-2 intervals `1→3→7→14→30`, 3 auto triggers, FSRS-ready columns) + `RevisionQueueSection` UI; 46 backend + 11 frontend tests passing |
 | **Phase 10** | Custom Deterministic Foresight Intelligence Agent | **Done** | `agent` app (`AgentRun`, `AgentContext`, `ToolRegistry`, `DecisionPolicy`, 10-step orchestrator) + `AgentRunsPanel` UI; **Full Zero-Cost MVP complete**; 51 backend + 12 frontend tests passing |
 | **Phase 11** | Optional Local AI Mentor (Ollama `Qwen2.5-Coder`) | **Done** | `mentor` app (`MentorSession`, `TemplateFallbackProvider`, `OllamaMentorProvider`, contest lockout `403`, progressive levels 1–3) + `MentorPanel` UI; 54 backend + 13 frontend tests passing |
-| **Phase 12** | Custom Trained ML Mistake Classification Model | Next | Module N |
-| **Phase 13** | Predictive Mistake Prevention (Contest-Gated) | Post-MVP | Module K |
+| **Phase 12** | Custom Trained ML Mistake Classification Model | **Done** | `ml_classifier` app (`MLModelRun`, `GroupKFold` by `problem_id`, strict `allow_ml_training_consent` gate, baseline F1 promotion gate, joblib artifacts) |
+| **Phase 13** | Predictive Mistake Prevention (Contest-Gated) | Next | Module K |
 | **Phase 14** | Additional Platform Adapters & Python/Java Analysis | Post-MVP | Modules B & D |
 | **Phase 15** | User-Authorized Browser Extension | **Done** | MV3 `Foresight Sync` v0.2.0 (`LeetCodeAdapter` + read-only `MAIN`-world Monaco bridge, contest lockout, offline retry queue, matte-black editorial popup/toast/badge); 6 extension tests passing, live-verified on LeetCode |
 | **Phase 16** | Evaluation Benchmark, Security Audit, Deployment & Portfolio Docs | Post-MVP | Section 12 |
@@ -29,6 +29,11 @@
 ---
 
 ## Log Entries
+
+- **2026-12-19 (Phase 12 — Local ML Mistake Classifier):** Implemented consent-gated, group-validated scikit-learn mistake classification (Module N):
+  - Added `ml_classifier` Django app (`MLModelRun`, `ml_classifier.0001_initial`), strict static + metadata feature extractor (`NULL` vs `0` missingness indicator flags), and trainer supporting `LogisticRegression`, `DecisionTreeClassifier`, `RandomForestClassifier`, and `LinearSVC`.
+  - Enforced strict opt-in consent (`allow_ml_training_consent == True` → HTTP `403` otherwise), `GroupKFold` splitting by `problem_id` to prevent cross-split leakage, and automatic promotion gating (`macro_f1 > DummyClassifier baseline`) with gitignored local `joblib` artifacts.
+  - Exposed `GET /api/ml/status/`, `POST /api/ml/train/`, and `POST /api/ml/predict/`, and bumped `/api/health/` to `phase: 12`.
 
 - **2026-12-19 (Phase 11 — Optional Local AI Mentor):** Implemented provider-independent Socratic AI Mentor (Module M):
   - Added `mentor` Django app (`MentorSession`, `mentor.0001_initial`), `BaseMentorProvider`, always-available `$0` `TemplateFallbackProvider`, and local-only `OllamaMentorProvider` (`http://127.0.0.1:11434`, default `qwen2.5-coder:1.5b`, `num_ctx: 2048` calibrated for CPU-only 16 GB RAM).

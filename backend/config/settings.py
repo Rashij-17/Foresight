@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     "revision",
     "agent",
     "mentor",
+    "ml_classifier",
 ]
 
 MIDDLEWARE = [
