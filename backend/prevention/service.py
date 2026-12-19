@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from analysis.engine.multi_lang import run_java_static_pipeline, run_python_static_pipeline
 from analysis.models import MistakeFingerprint
 from analysis.services import run_cpp_static_pipeline
 from knowledge.taxonomy import normalize_tags_to_concept_slugs
@@ -52,9 +53,14 @@ def check_pre_submit_risk(
     detected_categories: dict[str, list[dict[str, Any]]] = {}
     tools_used: list[str] = []
     static_count = 0
-    if language == "cpp" and code.strip():
+    if language in {"cpp", "python", "java"} and code.strip():
         try:
-            pipeline_res = run_cpp_static_pipeline(code, verdict="WA")
+            if language == "python":
+                pipeline_res = run_python_static_pipeline(code, verdict="WA")
+            elif language == "java":
+                pipeline_res = run_java_static_pipeline(code, verdict="WA")
+            else:
+                pipeline_res = run_cpp_static_pipeline(code, verdict="WA")
             tools_used = list(getattr(pipeline_res, "tools_used", []) or [])
             findings = getattr(pipeline_res, "findings", None) or (
                 pipeline_res.get("findings", []) if isinstance(pipeline_res, dict) else []

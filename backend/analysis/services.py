@@ -6,6 +6,7 @@ from submissions.models import Submission
 
 from .engine.cpp_rules import compute_ast_metrics, estimate_cpp_complexity, run_cpp_dsa_rules
 from .engine.external_analyzers import run_clang_sa, run_cppcheck
+from .engine.multi_lang import run_java_static_pipeline, run_python_static_pipeline
 from .engine.parser import UntrustedCodeValidationError, parse_cpp_ast
 from .engine.types import ComplexityEstimate, FindingDraft, StaticAnalysisResult
 from .fingerprinting import recompute_fingerprint_lifecycle, update_memory_for_submission
@@ -117,9 +118,13 @@ def analyze_submission(
                     corrective_action="Attach or upload your C++ source file in Submissions to diagnose code-level issues.",
                 )
             )
-    elif submission.language != Submission.Language.CPP:
+    elif submission.language not in {
+        Submission.Language.CPP,
+        Submission.Language.PYTHON,
+        Submission.Language.JAVA,
+    }:
         tool_warnings.append(
-            f"Static analyzer currently targets C++; '{submission.language}' support is scheduled for Phase 14."
+            f"Static analyzer supports C++, Python, and Java; '{submission.language}' is metadata-only."
         )
         if submission.verdict in VERDICT_CATEGORY_MAP:
             drafts.append(
@@ -130,17 +135,28 @@ def analyze_submission(
                     rule_code="LANGUAGE_NOT_YET_SUPPORTED",
                     confidence=0.25,
                     evidence_level=SubmissionMistake.EvidenceLevel.INSUFFICIENT,
-                    explanation=f"Automated AST analysis currently supports C++ only (submission language: {submission.language}).",
+                    explanation=f"Automated AST analysis supports C++, Python, and Java (submission language: {submission.language}).",
                     corrective_action="Manually record or confirm the mistake category in Mistake Intelligence.",
                 )
             )
     else:
         try:
-            result = run_cpp_static_pipeline(
-                submission.source_code,
-                verdict=submission.verdict,
-                run_external=run_external,
-            )
+            if submission.language == Submission.Language.PYTHON:
+                result = run_python_static_pipeline(
+                    submission.source_code,
+                    verdict=submission.verdict,
+                )
+            elif submission.language == Submission.Language.JAVA:
+                result = run_java_static_pipeline(
+                    submission.source_code,
+                    verdict=submission.verdict,
+                )
+            else:
+                result = run_cpp_static_pipeline(
+                    submission.source_code,
+                    verdict=submission.verdict,
+                    run_external=run_external,
+                )
             tools_used = result.tools_used
             tool_warnings = result.tool_warnings
             ast_metrics = result.ast_metrics
