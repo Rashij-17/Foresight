@@ -1340,4 +1340,99 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
       expect(screen.getByText("25%")).toBeInTheDocument();
     });
   });
+
+  it("renders Phase 11 Socratic AI Mentor with honest template fallback indicator", async () => {
+    localStorage.setItem("foresight_access_token", "fake-access");
+    localStorage.setItem("foresight_refresh_token", "fake-refresh");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me/")) {
+        return Promise.resolve(
+          jsonResponse({
+            user: {
+              id: 1,
+              username: "rashij",
+              email: "rashijohari17@gmail.com",
+              onboarding_completed: true,
+              date_joined: "2026-12-17T18:00:00Z",
+            },
+            profile: SAMPLE_PROFILE,
+          })
+        );
+      }
+      if (url.includes("/api/health/")) {
+        return Promise.resolve(
+          jsonResponse({
+            status: "ok",
+            service: "foresight-api",
+            database: "ok",
+            phase: 11,
+            ai_mode: "deterministic_core",
+          })
+        );
+      }
+      if (url.includes("/api/submissions/analytics/")) {
+        return Promise.resolve(jsonResponse(EMPTY_ANALYTICS));
+      }
+      if (url.includes("/api/mentor/status/")) {
+        return Promise.resolve(
+          jsonResponse({
+            ollama_available: false,
+            active_provider: "template_fallback",
+            default_model: "qwen2.5-coder:1.5b",
+            recommended_models: [],
+            sessions_count: 0,
+          })
+        );
+      }
+      if (url.includes("/api/mentor/sessions/")) {
+        return Promise.resolve(jsonResponse({ count: 0, results: [] }));
+      }
+      if (url.includes("/api/mentor/ask/") && init?.method === "POST") {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              id: 5,
+              submission_id: null,
+              problem_title: null,
+              fingerprint_id: null,
+              hint_level: 2,
+              provider: "template_fallback",
+              model_name: "deterministic-template-v1",
+              is_fallback: true,
+              user_question: "Why WA on edge test?",
+              guidance_text: "Level 2 — Check empty input and n=1 bounds.",
+              evidence_used: ["Recurring pattern: Off-by-one loop bound (3x)"],
+              created_at: "2026-12-19T12:00:00Z",
+            },
+            201
+          )
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("Phase 11")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Practice" }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Socratic AI Mentor")).toBeInTheDocument();
+      expect(screen.getByText(/Template fallback \(\$0\)/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("radio", { name: /Level 2/i }));
+    fireEvent.change(
+      screen.getByPlaceholderText(/Ask about your recurring mistake/i),
+      { target: { value: "Why WA on edge test?" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Ask mentor/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Check empty input and n=1 bounds/i)).toBeInTheDocument();
+      expect(screen.getByText(/Off-by-one loop bound/i)).toBeInTheDocument();
+    });
+  });
 });

@@ -1,6 +1,6 @@
 # Foresight — Progress Log
 
-**Current Phase:** Phase 10 — Custom Deterministic Foresight Intelligence Agent (**Complete — Full Zero-Cost MVP!**) → Ready for **Phase 11: Optional Local AI Mentor (Ollama)**
+**Current Phase:** Phase 11 — Optional Local AI Mentor (Ollama + Template Fallback) (**Complete**) → Ready for **Phase 12: Custom Trained ML Mistake Classifier (Scikit-learn)**
 
 ---
 
@@ -19,8 +19,8 @@
 | **Phase 8** | Personalized Recommendation Engine (Zero-LLM) | **Done** | `recommendations` app (24 metadata-only starter problems, prerequisite DAG boost, cosine similarity, Gaussian difficulty fit, heapq diversification, feedback API) + `RecommendationsSection` UI; 43 backend + 10 frontend tests passing |
 | **Phase 9** | Intelligent Revision Scheduler | **Done** | `revision` app (SM-2 intervals `1→3→7→14→30`, 3 auto triggers, FSRS-ready columns) + `RevisionQueueSection` UI; 46 backend + 11 frontend tests passing |
 | **Phase 10** | Custom Deterministic Foresight Intelligence Agent | **Done** | `agent` app (`AgentRun`, `AgentContext`, `ToolRegistry`, `DecisionPolicy`, 10-step orchestrator) + `AgentRunsPanel` UI; **Full Zero-Cost MVP complete**; 51 backend + 12 frontend tests passing |
-| **Phase 11** | Optional Local AI Mentor (Ollama `Qwen2.5-Coder`) | Next | Module M |
-| **Phase 12** | Custom Trained ML Mistake Classification Model | Post-MVP | Module N |
+| **Phase 11** | Optional Local AI Mentor (Ollama `Qwen2.5-Coder`) | **Done** | `mentor` app (`MentorSession`, `TemplateFallbackProvider`, `OllamaMentorProvider`, contest lockout `403`, progressive levels 1–3) + `MentorPanel` UI; 54 backend + 13 frontend tests passing |
+| **Phase 12** | Custom Trained ML Mistake Classification Model | Next | Module N |
 | **Phase 13** | Predictive Mistake Prevention (Contest-Gated) | Post-MVP | Module K |
 | **Phase 14** | Additional Platform Adapters & Python/Java Analysis | Post-MVP | Modules B & D |
 | **Phase 15** | User-Authorized Browser Extension | **Done** | MV3 `Foresight Sync` v0.2.0 (`LeetCodeAdapter` + read-only `MAIN`-world Monaco bridge, contest lockout, offline retry queue, matte-black editorial popup/toast/badge); 6 extension tests passing, live-verified on LeetCode |
@@ -29,6 +29,11 @@
 ---
 
 ## Log Entries
+
+- **2026-12-19 (Phase 11 — Optional Local AI Mentor):** Implemented provider-independent Socratic AI Mentor (Module M):
+  - Added `mentor` Django app (`MentorSession`, `mentor.0001_initial`), `BaseMentorProvider`, always-available `$0` `TemplateFallbackProvider`, and local-only `OllamaMentorProvider` (`http://127.0.0.1:11434`, default `qwen2.5-coder:1.5b`, `num_ctx: 2048` calibrated for CPU-only 16 GB RAM).
+  - Enforced evidence grounding, anti-spoiler progressive hint levels (`1`: conceptual nudge, `2`: invariant/edge case, `3`: structural fix checklist), and live contest lockout (`HTTP 403` when `is_contest_submission=True`).
+  - Exposed `GET /api/mentor/status/`, `POST /api/mentor/ask/`, and `GET /api/mentor/sessions/`, bumped `/api/health/` to `phase: 11`, and added `MentorPanel` inside `PracticeView` (`54` backend `pytest` tests and `13` frontend `vitest` tests passing).
 
 - **2026-12-19 (Phase 15 — Foresight Sync Extension v0.2.0 & Live LeetCode Sync):** Completed the user-authorized MV3 Chrome extension with matte-black editorial UI and live LeetCode support:
   - Built `extension/src/adapters/leetcodeAdapter.ts` and standalone read-only `MAIN`-world `extension/src/content/leetcodeBridge.ts` to capture full Monaco editor buffers strictly on explicit `Submit` clicks or `Ctrl/Cmd+Enter` (zero keylogging, zero cookies/passwords).

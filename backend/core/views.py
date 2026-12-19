@@ -33,7 +33,7 @@ def health_check(request: Request) -> Response:
             "status": "ok" if db_status == "ok" else "degraded",
             "service": "foresight-api",
             "database": db_status,
-            "phase": 10,
+            "phase": 11,
             "ai_mode": "deterministic_core",
         },
         status=http_status,

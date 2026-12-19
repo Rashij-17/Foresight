@@ -6,6 +6,7 @@ import type { MistakeFingerprintItem } from "../types/analysis";
 import type { ConceptMasteryItem } from "../types/knowledge";
 import type { SyncCaptureResponse } from "../types/submissions";
 import { getCategoryCoach } from "./mistakeCoachMeta";
+import { MentorPanel } from "./MentorPanel";
 import { PracticeWorkspacePanel } from "./PracticeWorkspacePanel";
 import { RecommendationsSection } from "./RecommendationsSection";
 import { RevisionQueueSection } from "./RevisionQueueSection";
@@ -130,6 +131,9 @@ export function PracticeView({ onOpenSubmissions, onOpenKnowledgeMap }: Practice
 
       {/* SM-2 Spaced Repetition Revision Queue (Phase 9) */}
       <RevisionQueueSection />
+
+      {/* Optional Local Socratic AI Mentor (Phase 11) */}
+      <MentorPanel />
 
       {/* Active Revision Queue + Weak Topics Split */}
       <section className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-10">
