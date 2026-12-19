@@ -11,16 +11,43 @@ htmlcov/
 
 # Environment & Local Secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!**/.env.example
 
-# Django & Local Databases
+# Keys, Certificates & Credential Files
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+credentials.json
+*-credentials.json
+service-account*.json
+*.secrets.json
+
+# Django & Local Databases / Backups / Artifacts
 db.sqlite3
+*.sqlite
 *.sqlite3
 *.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
+*.db
+*.bak
+*.dump
+*.sql
+*.sql.gz
+*.joblib
+*.pkl
 media/
 staticfiles/
 backend/ml_classifier/artifacts/
+
+# Logs
+*.log
+logs/
+npm-debug.log*
 
 # Node / Frontend / Extensions
 frontend/node_modules/
@@ -31,8 +58,8 @@ extension/dist/
 companion/*/node_modules/
 companion/*/dist/
 companion/*/out/
+foresight-sync-*-prod/
 *.tsbuildinfo
-npm-debug.log*
 
 # IDE & OS
 .vscode/

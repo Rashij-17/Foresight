@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 48" width="800" height="48" role="img" aria-label="Track your submissions. Understand your mistakes. Discover recurring patterns. Practice smarter. Code better.">
+  <defs>
+    <style>
+      .line {
+        font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 18px;
+        font-weight: 500;
+        fill: #FFC3A0;
+        letter-spacing: 0.4px;
+      }
+      
+      .p0 { opacity: 0; animation: cycle0 15s linear infinite; }
+      @keyframes cycle0 {
+        0%, 0% { opacity: 0; transform: translateY(6px); }
+        2%, 17% { opacity: 1; transform: translateY(0px); }
+        19%, 100% { opacity: 0; transform: translateY(-6px); }
+      }
+      .p1 { opacity: 0; animation: cycle1 15s linear infinite; }
+      @keyframes cycle1 {
+        0%, 20% { opacity: 0; transform: translateY(6px); }
+        22%, 37% { opacity: 1; transform: translateY(0px); }
+        39%, 100% { opacity: 0; transform: translateY(-6px); }
+      }
+      .p2 { opacity: 0; animation: cycle2 15s linear infinite; }
+      @keyframes cycle2 {
+        0%, 40% { opacity: 0; transform: translateY(6px); }
+        42%, 57% { opacity: 1; transform: translateY(0px); }
+        59%, 100% { opacity: 0; transform: translateY(-6px); }
+      }
+      .p3 { opacity: 0; animation: cycle3 15s linear infinite; }
+      @keyframes cycle3 {
+        0%, 60% { opacity: 0; transform: translateY(6px); }
+        62%, 77% { opacity: 1; transform: translateY(0px); }
+        79%, 100% { opacity: 0; transform: translateY(-6px); }
+      }
+      .p4 { opacity: 0; animation: cycle4 15s linear infinite; }
+      @keyframes cycle4 {
+        0%, 80% { opacity: 0; transform: translateY(6px); }
+        82%, 97% { opacity: 1; transform: translateY(0px); }
+        99%, 100% { opacity: 0; transform: translateY(-6px); }
+      }
+    </style>
+  </defs>
+  <rect width="800" height="48" rx="10" fill="#151514" stroke="#30302E" stroke-width="1"/>
+  <text x="400" y="30" text-anchor="middle" class="line p0">> Track your submissions.<tspan fill="#FF7753" dx="4">_</tspan></text>
+  <text x="400" y="30" text-anchor="middle" class="line p1">> Understand your mistakes.<tspan fill="#FF7753" dx="4">_</tspan></text>
+  <text x="400" y="30" text-anchor="middle" class="line p2">> Discover recurring patterns.<tspan fill="#FF7753" dx="4">_</tspan></text>
+  <text x="400" y="30" text-anchor="middle" class="line p3">> Practice smarter.<tspan fill="#FF7753" dx="4">_</tspan></text>
+  <text x="400" y="30" text-anchor="middle" class="line p4">> Code better.<tspan fill="#FF7753" dx="4">_</tspan></text>
+</svg>

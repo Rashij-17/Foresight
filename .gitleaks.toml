@@ -1,0 +1,36 @@
+# Preventive Gitleaks configuration for Foresight.
+# Extends Gitleaks defaults and allowlists only verified non-secret fixtures/hashes.
+title = "Foresight Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Allowlist npm lockfile sha512 integrity hashes and verified synthetic fixtures"
+paths = [
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)\.env\.example$''',
+]
+
+[[allowlists]]
+description = "Synthetic redaction unit test fixture verifying SensitiveDataFilter"
+paths = [
+  '''^backend/core/tests/test_phase2_deployment\.py$''',
+]
+regexes = [
+  '''Sup3rSecretPass''',
+  '''eyJhbGciOiJIUzI1NiJ9\.abc\.def''',
+  '''ep-demo-pooler\.us-east-2\.aws\.neon\.tech''',
+  '''apiKey=ABC123''',
+  '''apiSig=SIG999''',
+]
+
+[[allowlists]]
+description = "Documentation placeholder Postgres connection strings"
+paths = [
+  '''^DEPLOYMENT_GUIDE\.md$''',
+  '''^ENVIRONMENT_VARIABLES\.md$''',
+]
+regexes = [
+  '''postgresql://\.\.\.''',
+]

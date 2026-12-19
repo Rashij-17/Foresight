@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 320" width="1040" height="320" role="img" aria-label="Illustrative visualization of Foresight analyzing a submission and generating a recommendation">
+  <defs>
+    <linearGradient id="scanBeam" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FF7753" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#FF7753" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#FF7753" stop-opacity="0"/>
+    </linearGradient>
+    <style>
+      .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 13.5px; }
+      .dim { fill: #7D7974; }
+      .ivory { fill: #F6F2EA; }
+      .peach { fill: #FFC3A0; }
+      .orange { fill: #FF7753; }
+      .sage { fill: #AFC999; }
+      .amber { fill: #EBBE7D; }
+      .coral { fill: #FF9076; }
+      .scan { animation: sweep 5.2s ease-in-out infinite; }
+      @keyframes sweep {
+        0%, 100% { transform: translateY(0px); opacity: 0.0; }
+        12% { opacity: 0.9; }
+        50% { transform: translateY(156px); opacity: 0.95; }
+        65% { opacity: 0; }
+      }
+      .t1 { animation: show 8s linear infinite; }
+      .t2 { animation: show2 8s linear infinite; }
+      .t3 { animation: show3 8s linear infinite; }
+      .t4 { animation: show4 8s linear infinite; }
+      .t5 { animation: show5 8s linear infinite; }
+      .t6 { animation: show6 8s linear infinite; }
+      @keyframes show  { 0%,5%{opacity:0} 9%,92%{opacity:1} 98%,100%{opacity:0} }
+      @keyframes show2 { 0%,14%{opacity:0} 18%,92%{opacity:1} 98%,100%{opacity:0} }
+      @keyframes show3 { 0%,24%{opacity:0} 28%,92%{opacity:1} 98%,100%{opacity:0} }
+      @keyframes show4 { 0%,38%{opacity:0} 42%,92%{opacity:1} 98%,100%{opacity:0} }
+      @keyframes show5 { 0%,50%{opacity:0} 54%,92%{opacity:1} 98%,100%{opacity:0} }
+      @keyframes show6 { 0%,62%{opacity:0} 66%,92%{opacity:1} 98%,100%{opacity:0} }
+      .blink { animation: bl 1s steps(1,end) infinite; }
+      @keyframes bl { 0%,49%{opacity:1} 50%,100%{opacity:0} }
+    </style>
+  </defs>
+
+  <rect width="1040" height="320" rx="14" fill="#121211" stroke="#30302E" stroke-width="1.2"/>
+  <!-- Window chrome -->
+  <rect x="0" y="0" width="1040" height="38" rx="14" fill="#1B1A19"/>
+  <rect x="0" y="24" width="1040" height="14" fill="#1B1A19"/>
+  <line x1="0" y1="38" x2="1040" y2="38" stroke="#30302E" stroke-width="1"/>
+  <circle cx="22" cy="19" r="5" fill="#FF7753" opacity="0.8"/>
+  <circle cx="39" cy="19" r="5" fill="#EBBE7D" opacity="0.65"/>
+  <circle cx="56" cy="19" r="5" fill="#AFC999" opacity="0.65"/>
+  <text x="520" y="23" text-anchor="middle" class="mono dim" font-size="11.5">foresight · analysis pipeline (illustrative visualization)</text>
+
+  <!-- Vertical divider -->
+  <line x1="560" y1="38" x2="560" y2="320" stroke="#30302E" stroke-width="1"/>
+
+  <!-- Left panel: Terminal flow -->
+  <g transform="translate(26, 72)">
+    <text x="0" y="0" class="mono ivory">$ <tspan class="peach">foresight analyze</tspan></text>
+    <rect x="164" y="-12" width="7" height="14" fill="#FF7753" class="blink"/>
+
+    <text x="0" y="38" class="mono t1"><tspan class="dim">&gt;</tspan> <tspan class="ivory">Submission captured</tspan> <tspan class="dim">(C++ · LeetCode)</tspan></text>
+    <text x="0" y="68" class="mono t2"><tspan class="dim">&gt;</tspan> <tspan class="ivory">Verdict:</tspan> <tspan class="amber">Time Limit Exceeded</tspan></text>
+    <text x="0" y="98" class="mono t3"><tspan class="dim">&gt;</tspan> <tspan class="ivory">Parsing Tree-sitter AST...</tspan> <tspan class="sage">done</tspan></text>
+    <text x="0" y="128" class="mono t4"><tspan class="dim">&gt;</tspan> <tspan class="coral">Potential complexity issue detected</tspan></text>
+    <text x="0" y="158" class="mono t5"><tspan class="dim">&gt;</tspan> <tspan class="peach">Recurring pattern identified</tspan> <tspan class="dim">(nested loop)</tspan></text>
+    <text x="0" y="188" class="mono t6"><tspan class="dim">&gt;</tspan> <tspan class="sage">Practice recommendation generated</tspan></text>
+
+    <text x="0" y="226" class="mono dim" font-size="10.2">* Illustrative preview — runs via web UI &amp; API (no CLI).</text>
+  </g>
+
+  <!-- Right panel: Scanning beam across real C++ loop pattern -->
+  <g transform="translate(588, 72)">
+    <text x="0" y="-6" class="mono dim" font-size="11">CAPTURED CODE · LINE 5–10</text>
+
+    <rect x="-6" y="12" width="430" height="170" rx="8" fill="#0F0E0E" stroke="#2A2928" stroke-width="1"/>
+    <g class="scan">
+      <rect x="-5" y="14" width="428" height="22" fill="url(#scanBeam)"/>
+      <line x1="-5" y1="25" x2="423" y2="25" stroke="#FF7753" stroke-width="1.2" stroke-opacity="0.85"/>
+    </g>
+
+    <text x="8" y="42" class="mono" xml:space="preserve"><tspan class="dim">05 </tspan><tspan class="peach">int</tspan> <tspan class="ivory">count = 0;</tspan></text>
+    <text x="8" y="68" class="mono" xml:space="preserve"><tspan class="dim">06 </tspan><tspan class="orange">for</tspan><tspan class="ivory"> (int i = 0; i &lt; n; i++) {</tspan></text>
+    <rect x="6" y="80" width="406" height="24" rx="4" fill="#FF9076" fill-opacity="0.12"/>
+    <text x="8" y="96" class="mono" xml:space="preserve"><tspan class="dim">07   </tspan><tspan class="orange">for</tspan><tspan class="ivory"> (int j = i; j &lt; n; j++) {</tspan></text>
+    <text x="8" y="122" class="mono" xml:space="preserve"><tspan class="dim">08     </tspan><tspan class="ivory">sum += nums[j];</tspan></text>
+    <text x="8" y="148" class="mono" xml:space="preserve"><tspan class="dim">09     </tspan><tspan class="ivory">if (sum == k) count++;</tspan></text>
+    <text x="8" y="170" class="mono" xml:space="preserve"><tspan class="dim">10   </tspan><tspan class="ivory">} }</tspan></text>
+
+    <rect x="-6" y="196" width="430" height="36" rx="8" fill="#1B1A19" stroke="#30302E" stroke-width="1"/>
+    <circle cx="12" cy="214" r="4" fill="#FF7753"/>
+    <text x="26" y="218" class="mono ivory" font-size="12">Consider <tspan class="sage">prefix sum + hash map</tspan> → <tspan class="peach">O(n)</tspan></text>
+  </g>
+</svg>

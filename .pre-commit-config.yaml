@@ -1,0 +1,11 @@
+# Optional local pre-commit secret scanning for Foresight.
+# Enable locally with:
+#   pip install pre-commit
+#   pre-commit install
+# Requires either local `gitleaks` or the pre-commit Go environment.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.2
+    hooks:
+      - id: gitleaks
+        args: ["--config=.gitleaks.toml", "--redact"]
