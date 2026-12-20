@@ -182,7 +182,7 @@ So you solve 300 problems, still miss `i < n` under interview pressure, still mu
 | Java `String ==` reference equality & loop `String +=` | **Supported** | Comment/literal-stripped Java method-scoped scan |
 | Problem-specific missing edge cases (spec-dependent logic) | **Honest Abstention** | Reported as `UNKNOWN_INSUFFICIENT_EVIDENCE` (never fabricated) |
 
-> See the complete rule-by-rule table in [DETECTION_COVERAGE.md](DETECTION_COVERAGE.md).
+> See the complete rule-by-rule table in [DETECTION_COVERAGE.md](docs/architecture/DETECTION_COVERAGE.md).
 
 <br />
 
@@ -233,7 +233,7 @@ So you solve 300 problems, still miss `i < n` under interview pressure, still mu
 7. **Practice & revise** — Work through **Practice**, clear due cards in the **SM-2 Revision Queue**, and request progressive hints from **Mentor**.
 8. **Install as an app (PWA)** — Click the install icon in your desktop address bar, **Install app** on Android Chrome, or **Share → Add to Home Screen** on iOS Safari.
 
-> Need detailed walkthroughs or troubleshooting? Read the full **[User Guide](docs/USER_GUIDE.md)** and **[Extension Install Guide](EXTENSION_INSTALL_GUIDE.md)**.
+> Need detailed walkthroughs or troubleshooting? Read the full **[User Guide](docs/USER_GUIDE.md)** and **[Extension Install Guide](docs/guides/EXTENSION_INSTALL_GUIDE.md)**.
 
 <br />
 
@@ -286,7 +286,7 @@ flowchart LR
 
 ### Verified Analysis Engine Evaluation
 
-From [INTELLIGENCE_FINAL_REPORT.md](INTELLIGENCE_FINAL_REPORT.md) *(synthetic evaluation — real-world live user submission accuracy has not yet been benchmarked)*:
+From [INTELLIGENCE_FINAL_REPORT.md](docs/reports/INTELLIGENCE_FINAL_REPORT.md) *(synthetic evaluation — real-world live user submission accuracy has not yet been benchmarked)*:
 
 | Dataset | Clean `AC` False Positive Rate | Detectable Structural Recall | Abstention (Ambiguous `WA`) | Avg / P95 Latency |
 | :--- | :---: | :---: | :---: | :---: |
@@ -348,7 +348,7 @@ cd frontend && npm test
 cd extension && npm test
 ```
 
-> Full step-by-step instructions (including Windows/macOS/Linux commands, optional Ollama, and production builds): **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** · **[DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)** · **[ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md)** · **[HOSTING_COST_ANALYSIS.md](HOSTING_COST_ANALYSIS.md)**.
+> Full step-by-step instructions (including Windows/macOS/Linux commands, optional Ollama, and production builds): **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** · **[DEPLOYMENT_GUIDE.md](docs/guides/DEPLOYMENT_GUIDE.md)** · **[ENVIRONMENT_VARIABLES.md](docs/guides/ENVIRONMENT_VARIABLES.md)** · **[HOSTING_COST_ANALYSIS.md](docs/guides/HOSTING_COST_ANALYSIS.md)**.
 
 <br />
 
@@ -397,7 +397,7 @@ Foresight/
 - **Optional encrypted API keys:** If you opt in to Codeforces `includeSources=true`, keys are encrypted at rest with Fernet (`FIELD_ENCRYPTION_KEY`) and redacted from logs/errors.
 - **Strict isolation:** All user submissions, fingerprints, knowledge states, ML models, and extension offline queues are scoped strictly per authenticated user.
 - **First-party auth & redaction:** Web sessions use `HttpOnly` refresh cookies with single-flight renewal. Service worker skips `/api/*` so private responses are never cached.
-- **Audit status:** See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) — `0` real secrets found across 359 tracked files, 22 build outputs, extension ZIPs, and 36 commits.
+- **Audit status:** See [SECURITY_AUDIT.md](docs/reports/SECURITY_AUDIT.md) — `0` real secrets found across 359 tracked files, 22 build outputs, extension ZIPs, and 36 commits.
 
 ---
 
@@ -507,15 +507,16 @@ No `LICENSE` file is currently included in this repository. All rights remain re
 | :--- | :--- |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Step-by-step non-developer user guide |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Complete local setup & test instructions |
-| [EXTENSION_INSTALL_GUIDE.md](EXTENSION_INSTALL_GUIDE.md) | Foresight Sync MV3 install & troubleshooting |
-| [ANALYSIS_ENGINE.md](ANALYSIS_ENGINE.md) | Static analysis engine architecture |
-| [DETECTION_COVERAGE.md](DETECTION_COVERAGE.md) | Rule-by-rule mistake coverage matrix |
-| [RECOMMENDATION_ENGINE.md](RECOMMENDATION_ENGINE.md) | Scoring formulas, knowledge map & SM-2 scheduler |
-| [INTELLIGENCE_FINAL_REPORT.md](INTELLIGENCE_FINAL_REPORT.md) | Final benchmark, FPR & performance report |
-| [SECURITY_AUDIT.md](SECURITY_AUDIT.md) | Redacted secret-exposure & repo security audit |
-| [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) | Neon + Render + Vercel deployment walkthrough |
-| [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) | Complete configuration variable reference |
-| [HOSTING_COST_ANALYSIS.md](HOSTING_COST_ANALYSIS.md) | Free-tier limits & measured RAM/latency headroom |
+| [docs/guides/EXTENSION_INSTALL_GUIDE.md](docs/guides/EXTENSION_INSTALL_GUIDE.md) | Foresight Sync MV3 install & troubleshooting |
+| [docs/architecture/ANALYSIS_ENGINE.md](docs/architecture/ANALYSIS_ENGINE.md) | Static analysis engine architecture |
+| [docs/architecture/DETECTION_COVERAGE.md](docs/architecture/DETECTION_COVERAGE.md) | Rule-by-rule mistake coverage matrix |
+| [docs/architecture/ENGINE_RECOMMENDATION_GUIDE.md](docs/architecture/ENGINE_RECOMMENDATION_GUIDE.md) | Scoring formulas, knowledge map & SM-2 scheduler |
+| [docs/reports/INTELLIGENCE_FINAL_REPORT.md](docs/reports/INTELLIGENCE_FINAL_REPORT.md) | Final benchmark, FPR & performance report |
+| [docs/reports/SECURITY_AUDIT.md](docs/reports/SECURITY_AUDIT.md) | Redacted secret-exposure & repo security audit |
+| [docs/guides/DEPLOYMENT_GUIDE.md](docs/guides/DEPLOYMENT_GUIDE.md) | Neon + Render + Vercel deployment walkthrough |
+| [docs/guides/ENVIRONMENT_VARIABLES.md](docs/guides/ENVIRONMENT_VARIABLES.md) | Complete configuration variable reference |
+| [docs/guides/HOSTING_COST_ANALYSIS.md](docs/guides/HOSTING_COST_ANALYSIS.md) | Free-tier limits & measured RAM/latency headroom |
+| [docs/README.md](docs/README.md) | Complete index of all guides, phase reports & benchmarks |
 | [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md) | Modular monolith design spec |
 | [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md) | Schema, ER design & invariants |
 | [docs/MISTAKE_TAXONOMY.md](docs/MISTAKE_TAXONOMY.md) | Six-layer epistemic standard & taxonomy |

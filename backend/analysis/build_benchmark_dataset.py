@@ -17,7 +17,7 @@ import json
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-OUT_PATH = REPO_ROOT / "BENCHMARK_DATASET.json"
+OUT_PATH = REPO_ROOT / "docs" / "benchmarks" / "BENCHMARK_DATASET.json"
 
 
 def _entry(

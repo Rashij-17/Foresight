@@ -61,6 +61,9 @@ companion/*/out/
 foresight-sync-*-prod/
 *.tsbuildinfo
 
+# Video production (large rendered MP4/WAV/recordings & isolated demo DB)
+video-production/
+
 # IDE & OS
 .vscode/
 .idea/

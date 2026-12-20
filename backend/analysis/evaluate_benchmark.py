@@ -18,7 +18,7 @@ from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BACKEND_DIR.parent
-DATASET_PATH = REPO_ROOT / "BENCHMARK_DATASET.json"
+DATASET_PATH = REPO_ROOT / "docs" / "benchmarks" / "BENCHMARK_DATASET.json"
 
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
