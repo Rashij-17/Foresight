@@ -38,10 +38,12 @@ export function OnboardingWizard({
   );
   const [learningGoal, setLearningGoal] = useState<LearningGoal>(initialProfile.learning_goal);
   const [interviewGoal, setInterviewGoal] = useState<InterviewGoal>(initialProfile.interview_goal);
-  const [dailyMinutes, setDailyMinutes] = useState<number>(
-    initialProfile.daily_practice_target_minutes
+  const [dailyMinutes, setDailyMinutes] = useState<string>(
+    String(initialProfile.daily_practice_target_minutes)
   );
-  const [dailyProblems, setDailyProblems] = useState<number>(initialProfile.daily_problem_target);
+  const [dailyProblems, setDailyProblems] = useState<string>(
+    String(initialProfile.daily_problem_target)
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,9 +53,26 @@ export function OnboardingWizard({
     );
   }
 
+  function sanitizeIntInput(raw: string): string {
+    if (raw === "") return "";
+    return raw.replace(/^0+(?=\d)/, "");
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+
+    const parsedMinutes = Number.parseInt(dailyMinutes, 10);
+    const parsedProblems = Number.parseInt(dailyProblems, 10);
+    if (!Number.isInteger(parsedMinutes) || parsedMinutes < 5 || parsedMinutes > 600) {
+      setError("Daily practice target must be a whole number between 5 and 600 minutes.");
+      return;
+    }
+    if (!Number.isInteger(parsedProblems) || parsedProblems < 1 || parsedProblems > 50) {
+      setError("Daily problem target must be a whole number between 1 and 50 problems.");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -62,8 +81,8 @@ export function OnboardingWizard({
         experience_level: experienceLevel,
         learning_goal: learningGoal,
         interview_goal: interviewGoal,
-        daily_practice_target_minutes: dailyMinutes,
-        daily_problem_target: dailyProblems,
+        daily_practice_target_minutes: parsedMinutes,
+        daily_problem_target: parsedProblems,
       });
       onComplete(updated);
     } catch (err) {
@@ -214,10 +233,12 @@ export function OnboardingWizard({
               <input
                 id="onboard-minutes"
                 type="number"
+                inputMode="numeric"
+                required
                 min={5}
                 max={600}
                 value={dailyMinutes}
-                onChange={(e) => setDailyMinutes(Number(e.target.value))}
+                onChange={(e) => setDailyMinutes(sanitizeIntInput(e.target.value))}
                 className="aurora-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
@@ -229,10 +250,12 @@ export function OnboardingWizard({
               <input
                 id="onboard-problems"
                 type="number"
+                inputMode="numeric"
+                required
                 min={1}
                 max={50}
                 value={dailyProblems}
-                onChange={(e) => setDailyProblems(Number(e.target.value))}
+                onChange={(e) => setDailyProblems(sanitizeIntInput(e.target.value))}
                 className="aurora-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>

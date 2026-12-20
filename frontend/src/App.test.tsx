@@ -1426,4 +1426,61 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
       expect(screen.getByText(/Off-by-one loop bound/i)).toBeInTheDocument();
     });
   });
+
+  it("allows clearing numeric target inputs without a sticky leading zero and strips 0120 to 120", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonResponse({
+        user: {
+          id: 1,
+          username: "rashij",
+          email: "rashijohari17@gmail.com",
+          onboarding_completed: false,
+          date_joined: "2026-12-17T18:00:00Z",
+        },
+        profile: SAMPLE_PROFILE,
+        tokens: { access: "acc-token", refresh: "ref-token" },
+      })
+    );
+
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText("Username or Email"), {
+      target: { value: "rashij" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "StrongPass!2026" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+
+    const minutesInput = (await screen.findByLabelText(
+      "Daily Practice Target (minutes)"
+    )) as HTMLInputElement;
+
+    fireEvent.change(minutesInput, { target: { value: "" } });
+    expect(minutesInput.value).toBe("");
+
+    fireEvent.change(minutesInput, { target: { value: "0120" } });
+    expect(minutesInput.value).toBe("120");
+  });
+
+  it("serves the Foresight Sync extension download and installation instructions", async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Extension" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Foresight Sync Browser Extension")).toBeInTheDocument();
+    });
+
+    const downloadLink = screen.getByRole("link", { name: /Download Extension/i });
+    expect(downloadLink).toHaveAttribute("href", "/downloads/foresight-sync-v0.2.0-prod.zip");
+    expect(downloadLink).toHaveAttribute("download", "foresight-sync-v0.3.0.zip");
+    expect(screen.getByText("Installation Instructions")).toBeInTheDocument();
+    expect(screen.getAllByText("chrome://extensions").length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /Back to Sign In/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
+    });
+  });
 });

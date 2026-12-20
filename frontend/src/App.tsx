@@ -11,6 +11,7 @@ import {
 import { fetchApiHealth, type HealthResponse } from "./api/health";
 import { AuthScreen } from "./components/AuthScreen";
 import { BrandLoadingScreen } from "./components/BrandLoadingScreen";
+import { ExtensionDownloadSection } from "./components/ExtensionDownloadSection";
 import { InstallPrompt } from "./components/InstallPrompt";
 import { OfflineBanner } from "./components/OfflineBanner";
 import { OnboardingWizard } from "./components/OnboardingWizard";
@@ -48,6 +49,7 @@ const PATH_TO_NAV: Record<string, NavSectionId> = {
   "/revision": "revision",
   "/mentor": "mentor",
   "/integrations": "integrations",
+  "/extension": "integrations",
   "/settings": "settings",
 };
 
@@ -80,6 +82,10 @@ const TOP_NAV: Array<{ id: NavSectionId; label: string }> = [
 
 export function App() {
   const [activeNav, setActiveNav] = useState<NavSectionId>(readInitialNav);
+  const [showExtensionPage, setShowExtensionPage] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.location.pathname.replace(/\/+$/, "") === "/extension";
+  });
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [motionPaused, setMotionPaused] = useState<boolean>(() => {
     if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
@@ -197,6 +203,7 @@ export function App() {
   useEffect(() => {
     const onPopState = () => {
       setActiveNav(readInitialNav());
+      setShowExtensionPage(window.location.pathname.replace(/\/+$/, "") === "/extension");
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -236,10 +243,30 @@ export function App() {
     return <BrandLoadingScreen />;
   }
 
+  if ((!user || !profile) && showExtensionPage) {
+    return (
+      <ExtensionDownloadSection
+        standalone
+        onBack={() => {
+          setShowExtensionPage(false);
+          if (typeof window !== "undefined") {
+            window.history.pushState({}, "", "/");
+          }
+        }}
+      />
+    );
+  }
+
   if (!user || !profile) {
     return (
       <AuthScreen
         motionPaused={motionPaused}
+        onOpenExtension={() => {
+          setShowExtensionPage(true);
+          if (typeof window !== "undefined") {
+            window.history.pushState({}, "", "/extension");
+          }
+        }}
         onAuthenticated={(session) => {
           setUser(session.user);
           setProfile(session.profile);

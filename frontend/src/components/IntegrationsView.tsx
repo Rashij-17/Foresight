@@ -17,6 +17,7 @@ import {
   syncPlatformAccount,
 } from "../api/platforms";
 import { importCsvFile, importCsvText } from "../api/submissions";
+import { ExtensionDownloadSection } from "./ExtensionDownloadSection";
 import type {
   BatchImportSummary,
   PlatformAccount,
@@ -210,6 +211,9 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
           </span>
         </div>
       )}
+
+      {/* Browser Extension Download & Setup */}
+      <ExtensionDownloadSection />
 
       {/* Connect Platform Handle */}
       <section className="aurora-card p-6 space-y-4">

@@ -1,15 +1,20 @@
 import { useState, type FormEvent } from "react";
-import { AlertCircle, ShieldCheck } from "lucide-react";
+import { AlertCircle, Download, ShieldCheck } from "lucide-react";
 import { loginUser, registerUser } from "../api/auth";
 import type { AuthSessionPayload } from "../types/auth";
 import { CopperArtwork } from "./CopperArtwork";
 
 interface AuthScreenProps {
   onAuthenticated: (session: AuthSessionPayload) => void;
+  onOpenExtension?: () => void;
   motionPaused?: boolean;
 }
 
-export function AuthScreen({ onAuthenticated, motionPaused = false }: AuthScreenProps) {
+export function AuthScreen({
+  onAuthenticated,
+  onOpenExtension,
+  motionPaused = false,
+}: AuthScreenProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -71,7 +76,19 @@ export function AuthScreen({ onAuthenticated, motionPaused = false }: AuthScreen
           />
           <span className="fs-wordmark">foresight</span>
         </span>
-        <span className="fs-eyebrow hidden sm:inline">Coding mistake intelligence</span>
+        <div className="flex items-center gap-4">
+          <span className="fs-eyebrow hidden sm:inline">Coding mistake intelligence</span>
+          {onOpenExtension && (
+            <button
+              type="button"
+              onClick={onOpenExtension}
+              className="aurora-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+            >
+              <Download className="w-3.5 h-3.5" style={{ color: "var(--accent-primary)" }} aria-hidden="true" />
+              <span>Extension</span>
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Main split content */}
