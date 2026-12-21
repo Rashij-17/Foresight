@@ -44,11 +44,11 @@ const GRAPH_STATUS_META: Record<
   },
 };
 
-const CANVAS_W = 1040;
+const CANVAS_W = 1080;
 const CANVAS_H = 560;
-const NODE_W = 178;
+const NODE_W = 200;
 const NODE_H = 66;
-const COL_CENTERS = [120, 385, 650, 915];
+const COL_CENTERS = [122, 400, 678, 956];
 
 interface PositionedNode {
   concept: ConceptMasteryItem;
@@ -279,11 +279,15 @@ export function KnowledgeSkillGraph({
                 const left = cx - NODE_W / 2;
                 const top = cy - NODE_H / 2;
 
+                const nodeStatusLabel =
+                  concept.diagnostic_status === "CONCEPTUAL_WEAKNESS" && !isHistoricalOnly
+                    ? "Study"
+                    : meta.short;
                 const subtext = isHistoricalOnly
                   ? `${uniqueSolved} solved · Hist`
                   : histOnlySolved > 0
-                    ? `${meta.short} · ${uniqueSolved} solved`
-                    : `${meta.short} • ${concept.accepted_count}/${concept.distinct_problems_count} AC`;
+                    ? `${nodeStatusLabel} · ${uniqueSolved} solved`
+                    : `${nodeStatusLabel} · ${concept.accepted_count}/${concept.distinct_problems_count} AC`;
 
                 return (
                   <g
@@ -370,21 +374,21 @@ export function KnowledgeSkillGraph({
 
                     {/* Human-Friendly Topic Label + Plain Subtext */}
                     <text
-                      x={49}
+                      x={48}
                       y={27}
                       fill="#F6F2EA"
                       fontSize="11.5"
                       fontWeight="500"
                       fontFamily="Geist, Inter, sans-serif"
                     >
-                      {concept.name.length > 20 ? `${concept.name.slice(0, 18)}…` : concept.name}
+                      {concept.name.length > 21 ? `${concept.name.slice(0, 19)}…` : concept.name}
                     </text>
 
                     <text
-                      x={49}
+                      x={48}
                       y={46}
                       fill={meta.stroke}
-                      fontSize="10"
+                      fontSize="9.2"
                       fontWeight="500"
                       fontFamily="Geist Mono, monospace"
                     >
