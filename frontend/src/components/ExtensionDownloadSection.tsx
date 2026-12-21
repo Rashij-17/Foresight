@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 const EXTENSION_DOWNLOAD_URL = "/downloads/foresight-sync-v0.2.0-prod.zip";
-const EXTENSION_DOWNLOAD_FILENAME = "foresight-sync-v0.3.0.zip";
+const EXTENSION_DOWNLOAD_FILENAME = "foresight-sync-v0.3.1.zip";
 const BACKEND_URL = "https://foresight-8st1.onrender.com";
 
 const INSTALL_STEPS: Array<{ title: string; detail: string; code?: string }> = [
@@ -37,9 +37,9 @@ const INSTALL_STEPS: Array<{ title: string; detail: string; code?: string }> = [
     code: BACKEND_URL,
   },
   {
-    title: "Start capturing LeetCode & Codeforces",
+    title: "Capture new attempts & import LeetCode history",
     detail:
-      "Submit on LeetCode (Run Code is ignored automatically). On Codeforces, new submissions capture automatically, and past submission pages include a 1-click Sync code to Foresight ↗ button.",
+      "Open a signed-in leetcode.com tab and click Import LeetCode History ↗ in the popup to bring over solved problems in one click (no cookies sent). New LeetCode submissions capture automatically, and Codeforces submission pages include a 1-click Sync code to Foresight ↗ button.",
   },
 ];
 
@@ -89,7 +89,7 @@ export function ExtensionDownloadSection({
                 color: "var(--accent-peach)",
               }}
             >
-              v0.3.0 · MV3
+              v0.3.1 · MV3
             </span>
           </div>
           <p className="text-xs leading-relaxed max-w-2xl" style={{ color: "var(--text-secondary)" }}>

@@ -20,6 +20,9 @@ const retryBtn = document.getElementById("retry-btn") as HTMLButtonElement;
 const openAppLink = document.getElementById("open-app-link") as HTMLAnchorElement | null;
 const pageSupportLabel = document.getElementById("page-support-label") as HTMLDivElement | null;
 const platformsSummary = document.getElementById("platforms-summary") as HTMLSpanElement | null;
+const lcHistoryBadge = document.getElementById("lc-history-badge") as HTMLSpanElement | null;
+const lcHistoryMsg = document.getElementById("lc-history-msg") as HTMLParagraphElement | null;
+const importLcBtn = document.getElementById("import-lc-btn") as HTMLButtonElement | null;
 
 const IS_PROD = import.meta.env.MODE === "production";
 const CONFIGURED_APP_URL =
@@ -115,6 +118,36 @@ function renderStatus(status: SyncStatusSummary): void {
     : "None yet";
   lastSyncedLabel.title = lastSyncedLabel.textContent;
   retryBtn.textContent = status.failedCount > 0 ? "Retry failed ↗" : "Retry ↗";
+
+  if (lcHistoryBadge && lcHistoryMsg && importLcBtn) {
+    const hi = status.historyImport;
+    if (hi && hi.status !== "idle") {
+      const badgeMap: Record<string, { label: string; color: string }> = {
+        running: { label: "Importing", color: "var(--accent-peach)" },
+        done: { label: "Imported", color: "var(--color-success)" },
+        partial: { label: "Partial", color: "var(--color-warning)" },
+        error: { label: "Error", color: "var(--color-error)" },
+      };
+      const meta = badgeMap[hi.status] ?? { label: "Idle", color: "var(--text-muted)" };
+      lcHistoryBadge.textContent = meta.label;
+      lcHistoryBadge.style.color = meta.color;
+      lcHistoryMsg.textContent = hi.message || "";
+      importLcBtn.disabled = hi.status === "running";
+      importLcBtn.textContent =
+        hi.status === "running"
+          ? "Importing..."
+          : hi.pendingRetryCount > 0
+            ? `Retry Import (${hi.pendingRetryCount} left) ↗`
+            : "Import LeetCode History ↗";
+    } else {
+      lcHistoryBadge.textContent = "Ready";
+      lcHistoryBadge.style.color = "var(--text-muted)";
+      lcHistoryMsg.textContent =
+        "Open signed-in leetcode.com tab and import solved problems in one click. No cookies sent.";
+      importLcBtn.disabled = false;
+      importLcBtn.textContent = "Import LeetCode History ↗";
+    }
+  }
 }
 
 async function refresh(): Promise<void> {
@@ -210,6 +243,39 @@ logoutBtn.addEventListener("click", () => {
       errorBox.textContent = err instanceof Error ? err.message : "Sign out failed.";
     } finally {
       logoutBtn.disabled = false;
+    }
+  })();
+});
+
+importLcBtn?.addEventListener("click", () => {
+  if (!importLcBtn) return;
+  importLcBtn.disabled = true;
+  importLcBtn.textContent = "Importing...";
+  if (lcHistoryBadge) {
+    lcHistoryBadge.textContent = "Importing";
+    lcHistoryBadge.style.color = "var(--accent-peach)";
+  }
+  const poll = setInterval(() => {
+    void refresh();
+  }, 900);
+  void (async () => {
+    try {
+      const cur = (await chrome.runtime.sendMessage({
+        type: "GET_SYNC_STATUS",
+      })) as SyncStatusSummary | undefined;
+      const msgType =
+        (cur?.historyImport?.pendingRetryCount ?? 0) > 0
+          ? "RETRY_LEETCODE_HISTORY_IMPORT"
+          : "IMPORT_LEETCODE_HISTORY";
+      const res = await chrome.runtime.sendMessage({ type: msgType });
+      if (res?.status) renderStatus(res.status);
+    } catch (err) {
+      errorBox.hidden = false;
+      errorBox.textContent =
+        err instanceof Error ? err.message : "LeetCode history import failed.";
+    } finally {
+      clearInterval(poll);
+      await refresh();
     }
   })();
 });

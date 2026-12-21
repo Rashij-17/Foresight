@@ -4,17 +4,26 @@ import {
   CheckCircle2,
   ExternalLink,
   FilePlus2,
+  History,
   KeyRound,
   Link2,
   RefreshCw,
+  RotateCcw,
+  ShieldCheck,
   Trash2,
   Upload,
 } from "lucide-react";
 import {
   connectPlatformAccount,
   deletePlatformAccount,
+  fetchLeetCodeHistoryStatus,
+  importLeetCodeHistoryFile,
+  importLeetCodeHistoryText,
   listPlatformAccounts,
+  syncLeetCodePublicRecent,
   syncPlatformAccount,
+  type LeetCodeHistoryImportSummary,
+  type LeetCodeHistoryStatusResponse,
 } from "../api/platforms";
 import { importCsvFile, importCsvText } from "../api/submissions";
 import { ExtensionDownloadSection } from "./ExtensionDownloadSection";
@@ -58,6 +67,40 @@ const SAMPLE_MULTIPLATFORM_CSV = `platform,problem_id,problem_title,difficulty,t
 leetcode,two-sum,Two Sum,1000,"arrays,hashing",cpp,AC,4,10240,57,2026-12-17T10:00:00Z
 geeksforgeeks,kadanes-algorithm-1587115620,Kadane's Algorithm,1200,"arrays,dp",cpp,WA,,,101,2026-12-17T10:15:00Z`;
 
+const SAMPLE_LEETCODE_HISTORY_JSON = JSON.stringify(
+  {
+    problems: [
+      {
+        numeric_id: "1",
+        slug: "two-sum",
+        title: "Two Sum",
+        difficulty: "Easy",
+        topicTags: ["Array", "Hash Table"],
+        status: "solved",
+        language: "cpp",
+      },
+      {
+        numeric_id: "146",
+        slug: "lru-cache",
+        title: "LRU Cache",
+        difficulty: "Medium",
+        topicTags: ["Hash Table", "Linked List"],
+        status: "solved",
+      },
+      {
+        numeric_id: "295",
+        slug: "find-median-from-data-stream",
+        title: "Find Median from Data Stream",
+        difficulty: "Hard",
+        topicTags: ["Two Pointers", "Heap (Priority Queue)"],
+        status: "solved",
+      },
+    ],
+  },
+  null,
+  2
+);
+
 interface IntegrationsViewProps {
   onAddSubmissionForPlatform?: (platform: PlatformId) => void;
 }
@@ -82,18 +125,42 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
   const [importingCsv, setImportingCsv] = useState(false);
   const [csvSummary, setCsvSummary] = useState<BatchImportSummary | null>(null);
 
+  // LeetCode historical import & sync state
+  const [lcStatus, setLcStatus] = useState<LeetCodeHistoryStatusResponse | null>(null);
+  const [lcFile, setLcFile] = useState<File | null>(null);
+  const [lcText, setLcText] = useState("");
+  const [lcFormat, setLcFormat] = useState<"json" | "csv">("json");
+  const [lcImporting, setLcImporting] = useState(false);
+  const [lcProgressPct, setLcProgressPct] = useState(0);
+  const [lcSyncingRecent, setLcSyncingRecent] = useState(false);
+  const [lcSummary, setLcSummary] = useState<LeetCodeHistoryImportSummary | null>(null);
+  const [lcLastFailedInput, setLcLastFailedInput] = useState<{
+    file: File | null;
+    text: string;
+    format: "json" | "csv";
+  } | null>(null);
+
+  const loadLcStatus = useCallback(async () => {
+    try {
+      const status = await fetchLeetCodeHistoryStatus();
+      setLcStatus(status);
+    } catch {
+      // Non-fatal; accounts list still loads
+    }
+  }, []);
+
   const loadAccounts = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await listPlatformAccounts();
+      const [data] = await Promise.all([listPlatformAccounts(), loadLcStatus()]);
       setAccounts(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load platform integrations.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadLcStatus]);
 
   useEffect(() => {
     void loadAccounts();
@@ -118,6 +185,9 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
       setApiKey("");
       setApiSecret("");
       setIncludeSourcesConsent(false);
+      if (created.platform === "leetcode") {
+        void loadLcStatus();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not connect platform handle.");
     } finally {
@@ -143,13 +213,95 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
     }
   }
 
-  async function handleDelete(id: number) {
+  async function handleDelete(acc: PlatformAccount) {
     setError(null);
     try {
-      await deletePlatformAccount(id);
-      setAccounts((prev) => prev.filter((a) => a.id !== id));
+      await deletePlatformAccount(acc.id);
+      setAccounts((prev) => prev.filter((a) => a.id !== acc.id));
+      if (acc.platform === "leetcode") {
+        void loadLcStatus();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not disconnect account.");
+    }
+  }
+
+  async function runLeetCodeHistoryImport(input: {
+    file: File | null;
+    text: string;
+    format: "json" | "csv";
+  }) {
+    if (!input.file && !input.text.trim()) return;
+    setLcImporting(true);
+    setLcProgressPct(20);
+    setError(null);
+    setLcSummary(null);
+    const timer = window.setInterval(() => {
+      setLcProgressPct((prev) => (prev < 82 ? prev + 14 : prev));
+    }, 240);
+    try {
+      const lcAcc = accounts.find((a) => a.platform === "leetcode");
+      const res = input.file
+        ? await importLeetCodeHistoryFile(input.file, { handle: lcAcc?.handle })
+        : await importLeetCodeHistoryText(input.text, input.format, {
+            handle: lcAcc?.handle,
+          });
+      setLcProgressPct(100);
+      setLcSummary(res.summary);
+      setLcLastFailedInput(null);
+      if (res.account) {
+        setAccounts((prev) => {
+          const exists = prev.some((a) => a.id === res.account!.id);
+          return exists
+            ? prev.map((a) => (a.id === res.account!.id ? res.account! : a))
+            : [...prev, res.account!];
+        });
+      }
+      if (res.summary.imported_problems_count > 0) {
+        setLcFile(null);
+        setLcText("");
+      }
+      await loadLcStatus();
+    } catch (err) {
+      setLcProgressPct(0);
+      setLcLastFailedInput(input);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "LeetCode historical import failed. Check file format and retry."
+      );
+    } finally {
+      window.clearInterval(timer);
+      setLcImporting(false);
+    }
+  }
+
+  async function handleLeetCodeImportSubmit(event: FormEvent) {
+    event.preventDefault();
+    await runLeetCodeHistoryImport({
+      file: lcFile,
+      text: lcText,
+      format: lcFormat,
+    });
+  }
+
+  async function handleLeetCodeSyncRecent(account: PlatformAccount) {
+    setLcSyncingRecent(true);
+    setError(null);
+    setLcSummary(null);
+    try {
+      const res = await syncLeetCodePublicRecent(account.id);
+      setLcSummary(res.summary);
+      setAccounts((prev) => prev.map((a) => (a.id === account.id ? res.account : a)));
+      await loadLcStatus();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Public LeetCode recent sync failed. Use the Chrome extension or upload JSON/CSV."
+      );
+    } finally {
+      setLcSyncingRecent(false);
     }
   }
 
@@ -395,11 +547,15 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
                         {acc.sync_status === "idle"
                           ? "Ready — click Sync Codeforces"
                           : acc.sync_status === "manual_only"
-                            ? "Linked (Manual / CSV Import — no official public API)"
-                            : acc.sync_status}
+                            ? "Linked (Extension / JSON / CSV Import)"
+                            : acc.sync_status === "partial"
+                              ? "Partial History"
+                              : acc.sync_status}
                       </span>
                       {acc.profile_metadata?.rating != null &&
                         ` • Rating: ${acc.profile_metadata.rating} (${acc.profile_metadata.rank ?? ""})`}
+                      {acc.profile_metadata?.leetcode_total_solved != null &&
+                        ` • LeetCode total: ${acc.profile_metadata.leetcode_total_solved} solved`}
                       {acc.last_error && ` • Error: ${acc.last_error}`}
                     </p>
                   </div>
@@ -416,6 +572,18 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
                           className={`w-3.5 h-3.5 ${syncingId === acc.id ? "animate-spin" : ""}`}
                         />
                         <span>{syncingId === acc.id ? "Syncing..." : "Sync Codeforces"}</span>
+                      </button>
+                    ) : acc.platform === "leetcode" ? (
+                      <button
+                        type="button"
+                        disabled={lcSyncingRecent}
+                        onClick={() => void handleLeetCodeSyncRecent(acc)}
+                        className="aurora-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-60"
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${lcSyncingRecent ? "animate-spin" : ""}`}
+                        />
+                        <span>{lcSyncingRecent ? "Syncing..." : "Sync Now (Recent 20)"}</span>
                       </button>
                     ) : (
                       onAddSubmissionForPlatform && (
@@ -434,7 +602,7 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
                     )}
                     <button
                       type="button"
-                      onClick={() => void handleDelete(acc.id)}
+                      onClick={() => void handleDelete(acc)}
                       aria-label={`Disconnect ${acc.handle}`}
                       className="aurora-btn-secondary p-2 text-xs"
                       style={{ color: "var(--text-secondary)" }}
@@ -447,6 +615,223 @@ export function IntegrationsView({ onAddSubmissionForPlatform }: IntegrationsVie
             })}
           </div>
         )}
+      </section>
+
+      {/* LeetCode Historical Progress Import & Sync */}
+      <section className="aurora-card p-6 space-y-5" aria-label="LeetCode Historical Progress Import">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <History className="w-4 h-4" style={{ color: "var(--accent-primary)" }} />
+              <h2 className="font-display text-sm font-semibold">
+                LeetCode Historical Progress
+              </h2>
+              <span
+                className="px-2 py-0.5 rounded-full border text-[10px] font-mono uppercase"
+                style={{
+                  borderColor: lcStatus?.connected
+                    ? lcStatus.history_completeness === "complete"
+                      ? "var(--color-success-border)"
+                      : "var(--color-warning-border)"
+                    : "var(--border-subtle)",
+                  color: lcStatus?.connected
+                    ? lcStatus.history_completeness === "complete"
+                      ? "var(--color-success)"
+                      : "var(--color-warning)"
+                    : "var(--text-muted)",
+                }}
+              >
+                {lcStatus?.connected
+                  ? lcStatus.history_completeness === "complete"
+                    ? "Connected · Synced"
+                    : lcStatus.history_completeness === "partial"
+                      ? "Connected · Partial History"
+                      : "Connected"
+                  : "Disconnected"}
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              Import your previously solved LeetCode problems into the Knowledge Map in one step.
+              Use the <strong>Foresight Sync extension</strong> (one click from a signed-in LeetCode
+              tab) or upload a bulk JSON / CSV export below.
+            </p>
+          </div>
+
+          <div
+            className="inline-flex items-center gap-1.5 text-[11px]"
+            style={{ color: "var(--text-muted)" }}
+          >
+            <ShieldCheck className="w-3.5 h-3.5" style={{ color: "var(--color-success)" }} />
+            <span>No passwords or session cookies sent</span>
+          </div>
+        </div>
+
+        {/* Live Import Metrics */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="aurora-elevated p-3">
+            <div style={{ color: "var(--text-secondary)" }}>Problems Imported</div>
+            <div className="font-display text-lg font-bold mt-0.5">
+              {lcStatus?.imported_solved_count ?? 0}
+            </div>
+          </div>
+          <div className="aurora-elevated p-3">
+            <div style={{ color: "var(--text-secondary)" }}>Topics Covered</div>
+            <div className="font-display text-lg font-bold mt-0.5">
+              {lcStatus?.imported_topics_count ?? 0}
+            </div>
+          </div>
+          <div className="aurora-elevated p-3">
+            <div style={{ color: "var(--text-secondary)" }}>Reconciled w/ Ext</div>
+            <div className="font-display text-lg font-bold mt-0.5">
+              {lcStatus?.reconciled_count ?? 0}
+            </div>
+          </div>
+          <div className="aurora-elevated p-3">
+            <div style={{ color: "var(--text-secondary)" }}>Last Synced</div>
+            <div className="font-mono text-[11px] mt-1">
+              {lcStatus?.last_synced_at
+                ? new Date(lcStatus.last_synced_at).toLocaleString()
+                : "Never"}
+            </div>
+          </div>
+        </div>
+
+        {lcStatus?.source_note && (
+          <p
+            className="aurora-elevated px-3.5 py-2.5 text-[11px] leading-relaxed"
+            style={{ color: "var(--color-warning)" }}
+          >
+            {lcStatus.source_note}
+          </p>
+        )}
+
+        {lcSummary && (
+          <div
+            className="aurora-enter rounded-xl border p-3.5 flex items-start gap-2.5 text-xs"
+            style={{
+              borderColor:
+                lcSummary.history_completeness === "complete"
+                  ? "var(--color-success-border)"
+                  : "var(--color-warning-border)",
+              backgroundColor:
+                lcSummary.history_completeness === "complete"
+                  ? "var(--color-success-soft)"
+                  : "var(--color-warning-soft)",
+              color:
+                lcSummary.history_completeness === "complete"
+                  ? "var(--color-success)"
+                  : "var(--color-warning)",
+            }}
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div>{lcSummary.message}</div>
+              <div className="text-[11px] opacity-90">
+                Created: {lcSummary.created_problems_count} • Updated:{" "}
+                {lcSummary.updated_problems_count} • Duplicates skipped:{" "}
+                {lcSummary.skipped_duplicates}
+                {lcSummary.untagged_problems_count > 0
+                  ? ` • Missing tags: ${lcSummary.untagged_problems_count}`
+                  : ""}
+                {lcSummary.missing_dates_count > 0
+                  ? ` • Missing dates: ${lcSummary.missing_dates_count}`
+                  : ""}
+                {lcSummary.error_count > 0 ? ` • Errors: ${lcSummary.error_count}` : ""}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Import Progress Bar */}
+        {lcImporting && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--text-secondary)" }}>
+              <span>Validating &amp; importing LeetCode history...</span>
+              <span className="font-mono">{lcProgressPct}%</span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-[#242322] overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{ width: `${lcProgressPct}%`, backgroundColor: "var(--accent-orange)" }}
+              />
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={(e) => void handleLeetCodeImportSubmit(e)} className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="file"
+                accept=".json,.csv,application/json,text/csv"
+                aria-label="Upload LeetCode JSON or CSV history file"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] ?? null;
+                  setLcFile(f);
+                  if (f?.name.toLowerCase().endsWith(".csv")) setLcFormat("csv");
+                  else if (f) setLcFormat("json");
+                }}
+                className="text-xs"
+              />
+              {!lcFile && (
+                <select
+                  value={lcFormat}
+                  onChange={(e) => setLcFormat(e.target.value as "json" | "csv")}
+                  aria-label="Paste format"
+                  className="aurora-input px-2.5 py-1.5 text-xs"
+                >
+                  <option value="json">JSON</option>
+                  <option value="csv">CSV</option>
+                </select>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setLcFile(null);
+                setLcFormat("json");
+                setLcText(SAMPLE_LEETCODE_HISTORY_JSON);
+              }}
+              className="aurora-btn-secondary px-3 py-1.5 text-xs font-medium"
+            >
+              Load Sample LeetCode JSON
+            </button>
+          </div>
+
+          {!lcFile && (
+            <textarea
+              rows={5}
+              value={lcText}
+              onChange={(e) => setLcText(e.target.value)}
+              placeholder='Paste LeetCode problemsetQuestionList JSON, /api/problems/all/ stat_status_pairs JSON, or CSV rows...'
+              className="aurora-input w-full p-3.5 text-xs font-mono"
+            />
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="submit"
+              disabled={lcImporting || (!lcFile && !lcText.trim())}
+              className="aurora-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs disabled:opacity-60"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{lcImporting ? "Importing..." : "Import Previous Progress"}</span>
+            </button>
+
+            {lcLastFailedInput && !lcImporting && (
+              <button
+                type="button"
+                onClick={() => void runLeetCodeHistoryImport(lcLastFailedInput)}
+                className="aurora-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
+                style={{ color: "var(--color-warning)" }}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Retry Failed Import</span>
+              </button>
+            )}
+          </div>
+        </form>
       </section>
 
       {/* CSV Bulk Import */}

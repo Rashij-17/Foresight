@@ -1,16 +1,16 @@
 {
   "manifest_version": 3,
   "name": "Foresight Sync",
-  "version": "0.2.0",
-  "description": "Opt-in, privacy-conscious coding submission capture companion for Foresight (LeetCode & Local Mock Judge).",
+  "version": "0.3.1",
+  "description": "Opt-in, privacy-conscious coding submission & historical LeetCode import companion for Foresight (LeetCode & Codeforces).",
   "permissions": ["storage", "alarms"],
   "host_permissions": [
     "http://127.0.0.1:8000/*",
     "http://localhost:8000/*",
     "http://127.0.0.1:4173/*",
     "http://localhost:4173/*",
-    "https://leetcode.com/problems/*",
-    "https://leetcode.com/contest/*/problems/*",
+    "https://leetcode.com/*",
+    "https://www.leetcode.com/*",
     "https://codeforces.com/*",
     "https://www.codeforces.com/*"
   ],
@@ -21,8 +21,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://leetcode.com/problems/*",
-        "https://leetcode.com/contest/*/problems/*"
+        "https://leetcode.com/*",
+        "https://www.leetcode.com/*"
       ],
       "js": ["leetcodeBridge.js"],
       "world": "MAIN",
@@ -32,8 +32,8 @@
       "matches": [
         "http://127.0.0.1:4173/*",
         "http://localhost:4173/*",
-        "https://leetcode.com/problems/*",
-        "https://leetcode.com/contest/*/problems/*",
+        "https://leetcode.com/*",
+        "https://www.leetcode.com/*",
         "https://codeforces.com/contest/*/submission/*",
         "https://codeforces.com/gym/*/submission/*",
         "https://codeforces.com/problemset/submission/*/*",

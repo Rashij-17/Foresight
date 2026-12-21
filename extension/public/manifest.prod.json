@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Foresight Sync",
-  "version": "0.3.0",
-  "description": "Opt-in, privacy-conscious coding submission capture companion for Foresight (LeetCode & Codeforces).",
+  "version": "0.3.1",
+  "description": "Opt-in, privacy-conscious coding submission & historical LeetCode import companion for Foresight (LeetCode & Codeforces).",
   "permissions": ["storage", "alarms"],
   "host_permissions": [
     "https://foresight-8st1.onrender.com/*",

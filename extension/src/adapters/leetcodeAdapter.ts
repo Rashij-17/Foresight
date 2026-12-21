@@ -116,11 +116,52 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
     }
 
     const tagSet = new Set<string>();
-    const tagEls = doc.querySelectorAll('a[href^="/tag/"]');
+    const tagEls = doc.querySelectorAll('a[href^="/tag/"], [data-key="topics"] a');
     tagEls.forEach((el) => {
       const label = el.textContent?.trim().toLowerCase();
       if (label && label.length <= 40) tagSet.add(label);
     });
+
+    // Fallback: inspect Next.js inline metadata JSON when Topics accordion is collapsed
+    if (tagSet.size === 0) {
+      const nextDataEl = doc.getElementById("__NEXT_DATA__");
+      const rawJson = nextDataEl?.textContent ?? "";
+      if (rawJson && rawJson.includes("topicTags")) {
+        try {
+          const parsed = JSON.parse(rawJson);
+          const stack: unknown[] = [parsed];
+          while (stack.length > 0 && tagSet.size === 0) {
+            const cur = stack.pop();
+            if (!cur || typeof cur !== "object") continue;
+            if (Array.isArray(cur)) {
+              for (const item of cur) stack.push(item);
+              continue;
+            }
+            const obj = cur as Record<string, unknown>;
+            if (Array.isArray(obj.topicTags)) {
+              for (const t of obj.topicTags) {
+                if (t && typeof t === "object") {
+                  const name = String(
+                    (t as { name?: string; slug?: string }).name ||
+                      (t as { slug?: string }).slug ||
+                      ""
+                  )
+                    .trim()
+                    .toLowerCase();
+                  if (name && name.length <= 40) tagSet.add(name);
+                }
+              }
+            } else {
+              for (const v of Object.values(obj)) {
+                if (v && typeof v === "object") stack.push(v);
+              }
+            }
+          }
+        } catch {
+          // Ignore malformed page JSON safely
+        }
+      }
+    }
 
     const canonicalUrl = externalId
       ? `https://leetcode.com/problems/${externalId}/`

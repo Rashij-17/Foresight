@@ -392,6 +392,7 @@ export async function getSyncStatus(): Promise<SyncStatusSummary> {
       "lastSyncedProblem",
       "lastError",
       "contestLockoutActive",
+      "lcHistoryImportState",
     ]),
   ]);
 
@@ -416,5 +417,6 @@ export async function getSyncStatus(): Promise<SyncStatusSummary> {
     lastSyncedProblem: (data.lastSyncedProblem as string) || null,
     lastError: (data.lastError as string) || null,
     contestLockoutActive: Boolean(data.contestLockoutActive),
+    historyImport: data.lcHistoryImportState as SyncStatusSummary["historyImport"],
   };
 }

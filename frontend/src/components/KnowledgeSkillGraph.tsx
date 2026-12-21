@@ -250,8 +250,19 @@ export function KnowledgeSkillGraph({
             {/* Interactive Topic Nodes */}
             <g>
               {positionedNodes.map(({ concept, cx, cy }) => {
-                const meta =
-                  GRAPH_STATUS_META[concept.diagnostic_status] ?? GRAPH_STATUS_META.INSUFFICIENT_DATA;
+                const isHistoricalOnly =
+                  concept.evidence_mode === "historical_only" ||
+                  (concept.proficiency_available === false &&
+                    (concept.unique_solved_count ?? 0) > 0);
+                const meta = isHistoricalOnly
+                  ? {
+                      short: "History",
+                      stroke: "#D8C7B2",
+                      glow: "rgba(216, 199, 178, 0.22)",
+                      bg: "rgba(216, 199, 178, 0.10)",
+                    }
+                  : GRAPH_STATUS_META[concept.diagnostic_status] ??
+                    GRAPH_STATUS_META.INSUFFICIENT_DATA;
                 const isSelected = selectedSlug === concept.slug;
                 const isHovered = hoveredSlug === concept.slug;
                 const matchesFilter = !statusFilter || concept.diagnostic_status === statusFilter;
@@ -261,10 +272,18 @@ export function KnowledgeSkillGraph({
                 const ringR = 14;
                 const ringCirc = 2 * Math.PI * ringR;
                 const pct = Math.min(100, Math.max(0, Math.round(concept.proficiency_score)));
-                const dashOffset = ringCirc * (1 - pct / 100);
+                const dashOffset = isHistoricalOnly ? ringCirc * 0.72 : ringCirc * (1 - pct / 100);
+                const uniqueSolved = concept.unique_solved_count ?? concept.accepted_count;
+                const histOnlySolved = concept.historical_only_solved_count ?? 0;
 
                 const left = cx - NODE_W / 2;
                 const top = cy - NODE_H / 2;
+
+                const subtext = isHistoricalOnly
+                  ? `${uniqueSolved} solved · Hist`
+                  : histOnlySolved > 0
+                    ? `${meta.short} · ${uniqueSolved} solved`
+                    : `${meta.short} • ${concept.accepted_count}/${concept.distinct_problems_count} AC`;
 
                 return (
                   <g
@@ -315,6 +334,7 @@ export function KnowledgeSkillGraph({
                       stroke={isSelected ? "#FFC3A0" : meta.stroke}
                       strokeOpacity={isSelected ? 0.9 : 0.45}
                       strokeWidth={isSelected ? 1.6 : 1.1}
+                      strokeDasharray={isHistoricalOnly ? "4 3" : undefined}
                     />
 
                     {/* Circular Progress Ring */}
@@ -331,7 +351,7 @@ export function KnowledgeSkillGraph({
                         stroke={meta.stroke}
                         strokeWidth={3}
                         strokeLinecap="round"
-                        strokeDasharray={ringCirc}
+                        strokeDasharray={isHistoricalOnly ? "3 4" : ringCirc}
                         strokeDashoffset={dashOffset}
                         transform="rotate(-90)"
                         style={{ transition: "stroke-dashoffset 400ms ease" }}
@@ -340,11 +360,11 @@ export function KnowledgeSkillGraph({
                         textAnchor="middle"
                         dominantBaseline="central"
                         fill="#F6F2EA"
-                        fontSize="9.5"
+                        fontSize={isHistoricalOnly ? "9" : "9.5"}
                         fontWeight="600"
                         fontFamily="Geist Mono, monospace"
                       >
-                        {pct}%
+                        {isHistoricalOnly ? uniqueSolved : `${pct}%`}
                       </text>
                     </g>
 
@@ -368,7 +388,7 @@ export function KnowledgeSkillGraph({
                       fontWeight="500"
                       fontFamily="Geist Mono, monospace"
                     >
-                      {meta.short} • {concept.accepted_count}/{concept.distinct_problems_count} AC
+                      {subtext}
                     </text>
                   </g>
                 );

@@ -374,6 +374,18 @@
             <button id="toggle-pause-btn" type="button" class="btn-secondary">Pause</button>
             <button id="retry-btn" type="button" class="btn-cta">Retry ↗</button>
           </div>
+
+          <div style="border-top: 1px solid var(--border-row); padding-top: 12px; display: grid; gap: 8px">
+            <div style="display: flex; align-items: center; justify-content: space-between">
+              <span class="eyebrow">LeetCode History</span>
+              <span id="lc-history-badge" class="stat-val" style="color: var(--text-muted)">Idle</span>
+            </div>
+            <p id="lc-history-msg" class="sub" style="font-size: 11px; color: var(--text-secondary)">
+              Open signed-in leetcode.com tab and import solved problems in one click. No cookies sent.
+            </p>
+            <button id="import-lc-btn" type="button" class="btn-secondary">Import LeetCode History ↗</button>
+          </div>
+
           <button id="logout-btn" type="button" class="btn-secondary">Sign out</button>
         </div>
       </main>

@@ -502,3 +502,81 @@ class ContentLifecycleManager {
 
 const manager = new ContentLifecycleManager();
 manager.start();
+
+// User-initiated historical LeetCode import bridge relay.
+// Only accepts requests from the extension's own service worker (never page scripts).
+chrome.runtime.onMessage?.addListener((message, sender, sendResponse) => {
+  if (sender?.id && chrome.runtime?.id && sender.id !== chrome.runtime.id) {
+    return false;
+  }
+  if (message?.type !== "START_LEETCODE_HISTORY_IMPORT") {
+    return false;
+  }
+  const host = window.location.hostname;
+  if (host !== "leetcode.com" && host !== "www.leetcode.com") {
+    sendResponse({
+      ok: false,
+      reason: "WRONG_ORIGIN",
+      message: "Open a leetcode.com tab to import your solved history.",
+    });
+    return false;
+  }
+
+  const requestId = `lc-hist-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  let settled = false;
+  const timeout = setTimeout(() => {
+    if (settled) return;
+    settled = true;
+    window.removeEventListener("message", onBridgeMessage);
+    sendResponse({
+      ok: false,
+      reason: "TIMEOUT",
+      message: "LeetCode history import timed out. Please refresh the LeetCode tab and retry.",
+    });
+  }, 120_000);
+
+  const onBridgeMessage = (event: MessageEvent) => {
+    if (event.source !== window) return;
+    const data = event.data as {
+      source?: string;
+      type?: string;
+      requestId?: string;
+      fetched?: number;
+      total?: number | null;
+      message?: string;
+      result?: Record<string, unknown>;
+    } | null;
+    if (data?.source !== "foresight-sync-bridge" || data?.requestId !== requestId) {
+      return;
+    }
+    if (data.type === "LEETCODE_HISTORY_PROGRESS") {
+      void chrome.runtime
+        .sendMessage({
+          type: "LEETCODE_HISTORY_PROGRESS_UPDATE",
+          fetched: data.fetched ?? 0,
+          total: data.total ?? null,
+          message: data.message ?? "Importing...",
+        })
+        .catch(() => {});
+      return;
+    }
+    if (data.type === "LEETCODE_HISTORY_RESULT") {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      window.removeEventListener("message", onBridgeMessage);
+      sendResponse(data.result ?? { ok: false, message: "Empty response from LeetCode bridge." });
+    }
+  };
+
+  window.addEventListener("message", onBridgeMessage);
+  window.postMessage(
+    {
+      source: "foresight-sync-content",
+      type: "READ_LEETCODE_HISTORY",
+      requestId,
+    },
+    window.location.origin
+  );
+  return true;
+});

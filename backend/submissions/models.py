@@ -54,6 +54,7 @@ class Submission(models.Model):
         JSON_IMPORT = "json_import", "Authorized JSON Import"
         URL_IMPORT = "url_import", "Problem URL Import"
         BROWSER_EXTENSION = "browser_extension", "Foresight Sync Extension"
+        LEETCODE_HISTORY = "leetcode_history", "LeetCode History Import"
         WORKSPACE = "workspace", "Foresight Practice Workspace"
         VSCODE_COMPANION = "vscode_companion", "VS Code Companion"
 
@@ -129,3 +130,76 @@ class Submission(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user.username} {self.problem} [{self.verdict}] #{self.attempt_sequence}"
+
+
+class HistoricalProblemProgress(models.Model):
+    """
+    Historical solved/attempted problem coverage record decoupled from detailed
+    Submission attempts so missing timestamps, attempt counts, and verdicts are
+    NEVER fabricated or allowed to distort accuracy / first-attempt metrics.
+    """
+
+    class Status(models.TextChoices):
+        SOLVED = "solved", "Solved"
+        ATTEMPTED = "attempted", "Attempted"
+        UNKNOWN = "unknown", "Unknown"
+
+    class Source(models.TextChoices):
+        EXTENSION_HISTORY = "extension_history", "Chrome Extension History Import"
+        JSON_IMPORT = "json_import", "Bulk JSON Import"
+        CSV_IMPORT = "csv_import", "Bulk CSV Import"
+        PUBLIC_API = "public_api", "Public Recent AC API"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="historical_progress",
+    )
+    problem = models.ForeignKey(
+        Problem,
+        on_delete=models.CASCADE,
+        related_name="historical_progress",
+    )
+    platform_account = models.ForeignKey(
+        PlatformAccount,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="historical_progress",
+    )
+    platform = models.CharField(max_length=24, choices=PlatformChoice.choices)
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.SOLVED,
+    )
+    solved = models.BooleanField(default=True)
+    # Nullable honesty: SQL NULL means unknown/unavailable (never fabricated).
+    solved_at = models.DateTimeField(null=True, blank=True)
+    attempt_count = models.PositiveIntegerField(null=True, blank=True)
+    primary_language = models.CharField(max_length=32, blank=True, default="")
+    import_source = models.CharField(
+        max_length=24,
+        choices=Source.choices,
+        default=Source.JSON_IMPORT,
+    )
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "submissions_historical_progress"
+        ordering = ["-updated_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "problem"],
+                name="uniq_user_historical_problem_progress",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "platform"]),
+            models.Index(fields=["user", "solved"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id}::{self.platform}:{self.problem.external_id} [{self.status}]"

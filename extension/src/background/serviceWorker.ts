@@ -1,5 +1,5 @@
-import type { SyncStatusSummary } from "../core/types";
-import { loginToForesight, logoutFromForesight } from "./authManager";
+import type { HistoryImportProgress, SyncStatusSummary } from "../core/types";
+import { getAuthState, loginToForesight, logoutFromForesight, refreshForesightToken } from "./authManager";
 import {
   enqueueCapture,
   getSyncStatus,
@@ -9,7 +9,245 @@ import {
 
 const SYNC_ALARM_NAME = "foresightSyncRetry";
 const CLEAR_BADGE_ALARM = "foresightClearBadge";
-const PRIVILEGED_TYPES = new Set(["LOGIN", "LOGOUT", "TOGGLE_PAUSE", "RETRY_NOW"]);
+const PRIVILEGED_TYPES = new Set([
+  "LOGIN",
+  "LOGOUT",
+  "TOGGLE_PAUSE",
+  "RETRY_NOW",
+  "IMPORT_LEETCODE_HISTORY",
+  "RETRY_LEETCODE_HISTORY_IMPORT",
+]);
+const LC_HISTORY_CHUNK_SIZE = 500;
+const LC_PENDING_HISTORY_KEY = "lcPendingHistoryImport";
+const LC_HISTORY_STATE_KEY = "lcHistoryImportState";
+
+interface PendingHistoryImport {
+  ownerKey: string;
+  username: string;
+  completeness: "complete" | "partial";
+  sourceNote: string;
+  problems: Array<Record<string, unknown>>;
+}
+
+async function saveHistoryState(patch: Partial<HistoryImportProgress>): Promise<HistoryImportProgress> {
+  const existing = await chrome.storage.local.get([LC_HISTORY_STATE_KEY]);
+  const prev: HistoryImportProgress = (existing[LC_HISTORY_STATE_KEY] as HistoryImportProgress) ?? {
+    status: "idle",
+    message: "",
+    fetchedCount: 0,
+    totalCount: null,
+    pendingRetryCount: 0,
+    lastImportedAt: null,
+  };
+  const next: HistoryImportProgress = { ...prev, ...patch };
+  await chrome.storage.local.set({ [LC_HISTORY_STATE_KEY]: next });
+  return next;
+}
+
+async function uploadHistoryInChunks(pending: PendingHistoryImport): Promise<HistoryImportProgress> {
+  const auth = await getAuthState();
+  if (!auth.accessToken || !auth.ownerKey || auth.ownerKey !== pending.ownerKey) {
+    return saveHistoryState({
+      status: "error",
+      message: "Sign in to the same Foresight account to resume import.",
+      pendingRetryCount: pending.problems.length,
+    });
+  }
+
+  let token: string | null = auth.accessToken;
+  const remaining = [...pending.problems];
+  let uploadedTotal = 0;
+  let topicsTotal = 0;
+  let finalCompleteness: "complete" | "partial" = pending.completeness;
+
+  while (remaining.length > 0) {
+    const chunk = remaining.slice(0, LC_HISTORY_CHUNK_SIZE);
+    const isLast = remaining.length <= LC_HISTORY_CHUNK_SIZE;
+    await saveHistoryState({
+      status: "running",
+      message: `Uploading ${uploadedTotal + chunk.length} / ${uploadedTotal + remaining.length} to Foresight...`,
+      fetchedCount: uploadedTotal + chunk.length,
+      totalCount: uploadedTotal + remaining.length,
+    });
+
+    const postChunk = async (bearer: string) =>
+      fetch(`${auth.apiBaseUrl}/api/platforms/leetcode/import-history/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${bearer}`,
+        },
+        body: JSON.stringify({
+          handle: pending.username,
+          import_source: "extension_history",
+          completeness: pending.completeness,
+          source_note: pending.sourceNote,
+          recompute_map: isLast,
+          problems: chunk,
+        }),
+      });
+
+    let resp: Response;
+    try {
+      resp = await postChunk(token);
+      if (resp.status === 401) {
+        const refreshed = await refreshForesightToken();
+        if (!refreshed) {
+          await chrome.storage.local.set({
+            [LC_PENDING_HISTORY_KEY]: { ...pending, problems: remaining },
+          });
+          return saveHistoryState({
+            status: "error",
+            message: "Foresight session expired. Sign in and click Retry Import.",
+            pendingRetryCount: remaining.length,
+          });
+        }
+        token = refreshed;
+        resp = await postChunk(token);
+      }
+    } catch {
+      await chrome.storage.local.set({
+        [LC_PENDING_HISTORY_KEY]: { ...pending, problems: remaining },
+      });
+      return saveHistoryState({
+        status: "error",
+        message: `Network interrupted. ${remaining.length} problems saved to retry.`,
+        pendingRetryCount: remaining.length,
+      });
+    }
+
+    if (!resp.ok) {
+      const body = (await resp.json().catch(() => ({}))) as { detail?: string };
+      await chrome.storage.local.set({
+        [LC_PENDING_HISTORY_KEY]: { ...pending, problems: remaining },
+      });
+      return saveHistoryState({
+        status: "error",
+        message: body.detail || `Import failed (HTTP ${resp.status}). Retry saved.`,
+        pendingRetryCount: remaining.length,
+      });
+    }
+
+    const body = (await resp.json().catch(() => ({}))) as {
+      summary?: {
+        total_stored_solved_count?: number;
+        total_topics_covered_count?: number;
+        imported_solved_count?: number;
+        topics_covered_count?: number;
+        history_completeness?: "complete" | "partial";
+      };
+    };
+    remaining.splice(0, chunk.length);
+    uploadedTotal += chunk.length;
+    if (body.summary) {
+      topicsTotal = body.summary.total_topics_covered_count ?? body.summary.topics_covered_count ?? topicsTotal;
+      if (body.summary.history_completeness === "partial") {
+        finalCompleteness = "partial";
+      }
+    }
+  }
+
+  await chrome.storage.local.remove?.([LC_PENDING_HISTORY_KEY]);
+  const msg =
+    finalCompleteness === "complete"
+      ? `Imported ${uploadedTotal} problems across ${topicsTotal} topics.`
+      : `Imported ${uploadedTotal} problems across ${topicsTotal} topics (partial history).`;
+
+  return saveHistoryState({
+    status: finalCompleteness === "complete" ? "done" : "partial",
+    message: msg,
+    fetchedCount: uploadedTotal,
+    totalCount: uploadedTotal,
+    pendingRetryCount: 0,
+    lastImportedAt: new Date().toISOString(),
+  });
+}
+
+async function runLeetCodeHistoryImport(): Promise<HistoryImportProgress> {
+  const auth = await getAuthState();
+  if (!auth.accessToken || !auth.ownerKey) {
+    return saveHistoryState({
+      status: "error",
+      message: "Sign in to Foresight before importing LeetCode history.",
+    });
+  }
+
+  if (!chrome.tabs?.query || !chrome.tabs?.sendMessage) {
+    return saveHistoryState({
+      status: "error",
+      message: "Chrome tabs messaging API unavailable in this environment.",
+    });
+  }
+
+  const tabs = await chrome.tabs.query({
+    url: ["https://leetcode.com/*", "https://www.leetcode.com/*"],
+  });
+  const targetTab = tabs.find((t) => t.active && t.id != null) ?? tabs.find((t) => t.id != null);
+  if (!targetTab || targetTab.id == null) {
+    return saveHistoryState({
+      status: "error",
+      message: "Open leetcode.com (signed in) in a tab, then click Import History.",
+    });
+  }
+
+  await saveHistoryState({
+    status: "running",
+    message: "Reading solved problems from your LeetCode tab...",
+    fetchedCount: 0,
+    totalCount: null,
+  });
+
+  let bridgeResp: {
+    ok?: boolean;
+    message?: string;
+    username?: string;
+    completeness?: "complete" | "partial";
+    partialReason?: string;
+    problems?: Array<Record<string, unknown>>;
+  };
+
+  try {
+    bridgeResp = await chrome.tabs.sendMessage(targetTab.id, {
+      type: "START_LEETCODE_HISTORY_IMPORT",
+    });
+  } catch {
+    return saveHistoryState({
+      status: "error",
+      message: "Refresh your open leetcode.com tab so Foresight Sync can connect, then retry.",
+    });
+  }
+
+  if (!bridgeResp?.ok || !Array.isArray(bridgeResp.problems)) {
+    return saveHistoryState({
+      status: "error",
+      message: bridgeResp?.message || "Could not read history from the LeetCode tab.",
+    });
+  }
+
+  if (bridgeResp.problems.length === 0) {
+    return saveHistoryState({
+      status: "partial",
+      message: "No solved LeetCode problems were found for this account.",
+      fetchedCount: 0,
+      totalCount: 0,
+      pendingRetryCount: 0,
+      lastImportedAt: new Date().toISOString(),
+    });
+  }
+
+  return uploadHistoryInChunks({
+    ownerKey: auth.ownerKey,
+    username: bridgeResp.username || "",
+    completeness: bridgeResp.completeness === "complete" ? "complete" : "partial",
+    sourceNote:
+      bridgeResp.partialReason ||
+      (bridgeResp.completeness === "complete"
+        ? "Imported solved problem list & metadata via Foresight Sync extension."
+        : "Partial LeetCode history imported via Foresight Sync extension."),
+    problems: bridgeResp.problems,
+  });
+}
 
 function ensureSyncAlarm(): void {
   if (!chrome.alarms?.create) return;
@@ -161,6 +399,40 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const nextStatus = await getSyncStatus();
           updateBadge(nextStatus, result.synced);
           sendResponse({ ok: true, ...result, status: nextStatus });
+          return;
+        }
+        case "LEETCODE_HISTORY_PROGRESS_UPDATE": {
+          await saveHistoryState({
+            status: "running",
+            fetchedCount: Number(message.fetched ?? 0),
+            totalCount: typeof message.total === "number" ? message.total : null,
+            message: String(message.message ?? "Importing..."),
+          });
+          sendResponse({ ok: true });
+          return;
+        }
+        case "IMPORT_LEETCODE_HISTORY": {
+          const historyResult = await runLeetCodeHistoryImport();
+          const nextStatus = await getSyncStatus();
+          sendResponse({
+            ok: historyResult.status === "done" || historyResult.status === "partial",
+            historyImport: historyResult,
+            status: nextStatus,
+          });
+          return;
+        }
+        case "RETRY_LEETCODE_HISTORY_IMPORT": {
+          const stored = await chrome.storage.local.get([LC_PENDING_HISTORY_KEY]);
+          const pending = stored[LC_PENDING_HISTORY_KEY] as PendingHistoryImport | undefined;
+          const historyResult = pending
+            ? await uploadHistoryInChunks(pending)
+            : await runLeetCodeHistoryImport();
+          const nextStatus = await getSyncStatus();
+          sendResponse({
+            ok: historyResult.status === "done" || historyResult.status === "partial",
+            historyImport: historyResult,
+            status: nextStatus,
+          });
           return;
         }
         default:

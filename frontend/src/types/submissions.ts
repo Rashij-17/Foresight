@@ -27,7 +27,7 @@ export interface PlatformAccount {
   handle: string;
   include_sources_consent: boolean;
   has_api_credentials: boolean;
-  sync_status: "idle" | "syncing" | "synced" | "error" | "manual_only";
+  sync_status: "idle" | "syncing" | "synced" | "partial" | "error" | "manual_only";
   last_error: string;
   last_synced_submission_id: string;
   last_synced_at: string | null;
@@ -35,6 +35,24 @@ export interface PlatformAccount {
     rating?: number | null;
     max_rating?: number | null;
     rank?: string;
+    leetcode_total_solved?: number | null;
+    leetcode_easy_solved?: number | null;
+    leetcode_medium_solved?: number | null;
+    leetcode_hard_solved?: number | null;
+  };
+  sync_metadata?: {
+    history_completeness?: "complete" | "partial" | "none";
+    imported_problems_count?: number;
+    imported_solved_count?: number;
+    imported_topics_count?: number;
+    concept_nodes_covered_count?: number;
+    untagged_problems_count?: number;
+    missing_dates_count?: number;
+    last_import_source?: string;
+    last_history_import_at?: string;
+    failed_rows_count?: number;
+    last_import_error?: string;
+    source_note?: string;
   };
   rating_history: Array<{
     contest_id: number;

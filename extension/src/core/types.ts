@@ -60,6 +60,15 @@ export interface QueuedSubmission {
   permanentFailure?: boolean;
 }
 
+export interface HistoryImportProgress {
+  status: "idle" | "running" | "done" | "partial" | "error";
+  message: string;
+  fetchedCount: number;
+  totalCount: number | null;
+  pendingRetryCount: number;
+  lastImportedAt: string | null;
+}
+
 export interface SyncStatusSummary {
   syncEnabled: boolean;
   paused: boolean;
@@ -72,4 +81,5 @@ export interface SyncStatusSummary {
   lastSyncedProblem: string | null;
   lastError: string | null;
   contestLockoutActive: boolean;
+  historyImport?: HistoryImportProgress;
 }

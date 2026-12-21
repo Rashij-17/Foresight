@@ -1,24 +1,33 @@
-"""Documented Bayesian-smoothed proficiency estimation and weakness typology (Module H)."""
+"""Documented Bayesian-smoothed proficiency estimation, historical coverage tracking,
+platform filtering, and weakness typology (Module H)."""
 
 from __future__ import annotations
 
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import timedelta
+from typing import Any, Optional
 
 from django.db import transaction
 from django.utils import timezone
 
-from analysis.models import MistakeFingerprint, SubmissionMistake
-from submissions.models import Problem, Submission
+from analysis.models import EpistemicLayer, MistakeFingerprint, SubmissionMistake
+from recommendations.models import RecommendationItem
+from submissions.models import HistoricalProblemProgress, Problem, Submission
 
 from .models import Concept, ConceptPrerequisite, ProblemConcept, UserConceptMastery
-from .taxonomy import ensure_concepts_seeded, sync_problem_concepts
+from .taxonomy import (
+    bulk_sync_problem_concepts,
+    ensure_concepts_seeded,
+    normalize_tags_to_concept_slugs,
+    normalize_tags_to_topic_labels,
+)
 
 BASELINE_PROFICIENCY = 0.35
 PRIOR_ALPHA_0 = 2.0
 RECENCY_LAMBDA_PER_DAY = 0.015
 CONFIDENCE_RATE = 0.25
+VALID_PLATFORM_FILTERS = {"all", "leetcode", "codeforces", "codechef", "geeksforgeeks", "hackerrank", "atcoder", "other"}
 
 CONCEPTUAL_CATEGORIES = {
     "ALGORITHM_SELECTION",
@@ -42,6 +51,30 @@ SEVERITY_PENALTY_WEIGHTS = {
     "medium": 0.12,
     "low": 0.06,
 }
+
+
+def normalize_platform_filter(raw: Optional[str]) -> str:
+    clean = (raw or "all").strip().lower()
+    return clean if clean in VALID_PLATFORM_FILTERS else "all"
+
+
+def classify_difficulty_band(problem: Problem) -> str:
+    """Classify a problem into easy/medium/hard/unknown without fabricating missing values."""
+    label = (problem.difficulty_label or "").strip().lower()
+    if "easy" in label:
+        return "easy"
+    if "medium" in label:
+        return "medium"
+    if "hard" in label:
+        return "hard"
+    if problem.difficulty_numeric is not None:
+        num = int(problem.difficulty_numeric)
+        if num <= 1200:
+            return "easy"
+        if num <= 1700:
+            return "medium"
+        return "hard"
+    return "unknown"
 
 
 def compute_difficulty_weight(problem: Problem) -> tuple[float, int]:
@@ -98,12 +131,6 @@ def compute_problem_outcome_score(
         base_score = 1.0
     else:
         base_score = max(0.45, 1.0 - 0.15 * (first_ac_pos - 1))
-
-    # Deduplicate findings per (rule_code, start_line) so re-analysis/retries never double-count.
-    # Ignore optional advisory optimization suggestions & low-confidence (< 0.65) speculation so
-    # accepted/clean solutions with improvement hints never get penalized as mastery errors.
-    # Also decay penalties by 0.5x when the learner subsequently solved the problem with AC.
-    from analysis.models import EpistemicLayer
 
     deduped_mistakes: dict[tuple[str, int | None], SubmissionMistake] = {}
     for m in active_mistakes:
@@ -167,8 +194,6 @@ def classify_diagnostic_status(
     if (implementation_errors > 0 or partial_wa_count > 0) and proficiency_score < 70.0:
         return UserConceptMastery.DiagnosticStatus.IMPLEMENTATION_WEAKNESS
 
-    # If recurring mistakes remain active even at higher raw proficiency, surface weakness
-    # rather than hiding behind LIMITED_PRACTICE.
     if recurring_fp_count > 0:
         return (
             UserConceptMastery.DiagnosticStatus.CONCEPTUAL_WEAKNESS
@@ -176,11 +201,7 @@ def classify_diagnostic_status(
             else UserConceptMastery.DiagnosticStatus.IMPLEMENTATION_WEAKNESS
         )
 
-    if (
-        proficiency_score >= 70.0
-        and confidence >= 0.65
-        and recurring_fp_count == 0
-    ):
+    if proficiency_score >= 70.0 and confidence >= 0.65 and recurring_fp_count == 0:
         stale = last_practiced_at is not None and (now - last_practiced_at) > timedelta(days=30)
         if not stale:
             return UserConceptMastery.DiagnosticStatus.PROFICIENT
@@ -188,57 +209,85 @@ def classify_diagnostic_status(
     return UserConceptMastery.DiagnosticStatus.LIMITED_PRACTICE
 
 
-def recompute_user_knowledge_map(
+def _extract_fp_concept_slugs(raw_tags: list[str]) -> list[str]:
+    return normalize_tags_to_concept_slugs(raw_tags)
+
+
+def _compute_concept_states_for_user(
     user,
     *,
+    platform: str = "all",
     now=None,
-) -> list[UserConceptMastery]:
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """
-    Evaluate all 18 canonical concepts for `user` using documented Bayesian smoothing,
-    recency decay, difficulty weighting, and weakness classification.
+    Compute full concept mastery + honest historical coverage states for `user`,
+    optionally scoped to a single platform (`leetcode`, `codeforces`, etc.).
     """
     ref_now = now or timezone.now()
+    norm_platform = normalize_platform_filter(platform)
     concepts_by_slug = ensure_concepts_seeded()
+    ordered_concepts = sorted(concepts_by_slug.values(), key=lambda c: (c.difficulty_tier, c.id))
 
-    submissions = list(
-        Submission.objects.filter(user=user)
-        .select_related("problem")
-        .order_by("submitted_at", "attempt_sequence", "id")
+    subs_qs = Submission.objects.filter(user=user).select_related("problem").order_by(
+        "submitted_at", "attempt_sequence", "id"
     )
+    hist_qs = HistoricalProblemProgress.objects.filter(user=user).select_related("problem")
 
-    # Ensure ProblemConcept links are populated for every attempted problem
+    if norm_platform != "all":
+        subs_qs = subs_qs.filter(platform=norm_platform)
+        hist_qs = hist_qs.filter(platform=norm_platform)
+
+    submissions = list(subs_qs)
+    historical_records = list(hist_qs)
+
+    # Map all involved problems cleanly without N+1 queries
     seen_problems: dict[int, Problem] = {}
     for sub in submissions:
         seen_problems[sub.problem_id] = sub.problem
+    for hist in historical_records:
+        seen_problems[hist.problem_id] = hist.problem
 
-    existing_links = defaultdict(list)
-    for link in ProblemConcept.objects.filter(problem_id__in=seen_problems.keys()).select_related("concept"):
-        existing_links[link.problem_id].append(link.concept)
+    existing_links: dict[int, list[Concept]] = defaultdict(list)
+    if seen_problems:
+        for link in ProblemConcept.objects.filter(problem_id__in=seen_problems.keys()).select_related("concept"):
+            existing_links[link.problem_id].append(link.concept)
 
-    problem_to_concepts: dict[int, list[Concept]] = {}
-    for pid, prob in seen_problems.items():
-        if pid in existing_links and existing_links[pid]:
-            problem_to_concepts[pid] = existing_links[pid]
-        else:
-            problem_to_concepts[pid] = sync_problem_concepts(prob, concepts_by_slug)
+        missing_link_problems = [
+            prob for pid, prob in seen_problems.items() if not existing_links.get(pid) and (prob.raw_tags or [])
+        ]
+        if missing_link_problems:
+            bulk_sync_problem_concepts(missing_link_problems, concepts_by_slug)
+            existing_links.clear()
+            for link in ProblemConcept.objects.filter(problem_id__in=seen_problems.keys()).select_related("concept"):
+                existing_links[link.problem_id].append(link.concept)
 
-    # Group submissions by concept -> problem_id
-    concept_problems: dict[int, dict[int, list[Submission]]] = defaultdict(lambda: defaultdict(list))
+    untagged_problems_count = sum(
+        1 for prob in seen_problems.values() if not existing_links.get(prob.id)
+    )
+
+    # Group detailed submissions and historical progress by concept -> problem_id
+    concept_sub_problems: dict[int, dict[int, list[Submission]]] = defaultdict(lambda: defaultdict(list))
     for sub in submissions:
-        for concept in problem_to_concepts.get(sub.problem_id, []):
-            concept_problems[concept.id][sub.problem_id].append(sub)
+        for concept in existing_links.get(sub.problem_id, []):
+            concept_sub_problems[concept.id][sub.problem_id].append(sub)
 
-    # Preload non-dismissed findings for this user's submissions
+    concept_hist_problems: dict[int, dict[int, HistoricalProblemProgress]] = defaultdict(dict)
+    for hist in historical_records:
+        for concept in existing_links.get(hist.problem_id, []):
+            concept_hist_problems[concept.id][hist.problem_id] = hist
+
+    # Preload non-dismissed findings strictly scoped to matching submissions
     mistakes_by_problem: dict[int, list[SubmissionMistake]] = defaultdict(list)
-    all_mistakes = (
+    mistakes_qs = (
         SubmissionMistake.objects.filter(submission__user=user)
         .exclude(user_feedback_status=SubmissionMistake.FeedbackStatus.DISMISSED)
         .select_related("category", "reclassified_category", "fingerprint", "submission")
     )
-    for m in all_mistakes:
+    if norm_platform != "all":
+        mistakes_qs = mistakes_qs.filter(submission__platform=norm_platform)
+    for m in mistakes_qs:
         mistakes_by_problem[m.submission.problem_id].append(m)
 
-    # Active recurring fingerprints mapped to concept slugs
     recurring_fps = list(
         MistakeFingerprint.objects.filter(
             user=user,
@@ -246,74 +295,119 @@ def recompute_user_knowledge_map(
             lifecycle_status=MistakeFingerprint.LifecycleStatus.RECURRING,
         )
     )
+    fp_slug_sets = [set(_extract_fp_concept_slugs(fp.related_concepts or [])) for fp in recurring_fps]
 
-    results: list[UserConceptMastery] = []
-    with transaction.atomic():
-        for concept in sorted(concepts_by_slug.values(), key=lambda c: (c.difficulty_tier, c.id)):
-            prob_map = concept_problems.get(concept.id, {})
-            distinct_problems = len(prob_map)
-            confidence = round(1.0 - math.exp(-CONFIDENCE_RATE * distinct_problems), 4)
+    # Global platform totals (for UI filter badges)
+    all_user_sub_platforms = set(
+        Submission.objects.filter(user=user).values_list("platform", flat=True)
+    )
+    all_user_hist_platforms = set(
+        HistoricalProblemProgress.objects.filter(user=user).values_list("platform", flat=True)
+    )
+    available_platforms = sorted(all_user_sub_platforms.union(all_user_hist_platforms))
 
-            if distinct_problems == 0:
-                mastery, _ = UserConceptMastery.objects.update_or_create(
-                    user=user,
-                    concept=concept,
-                    defaults={
-                        "proficiency_score": round(BASELINE_PROFICIENCY * 100.0, 2),
-                        "evidence_confidence": 0.0,
-                        "diagnostic_status": UserConceptMastery.DiagnosticStatus.INSUFFICIENT_DATA,
-                        "attempts_count": 0,
-                        "distinct_problems_count": 0,
-                        "accepted_count": 0,
-                        "mistake_count": 0,
-                        "recurring_fingerprint_count": 0,
-                        "last_practiced_at": None,
-                        "score_breakdown": {
-                            "formula": "bayesian_smoothed_weighted_outcome",
-                            "alpha0": PRIOR_ALPHA_0,
-                            "baseline": BASELINE_PROFICIENCY,
-                            "weight_sum": 0.0,
-                            "weighted_success_sum": 0.0,
-                            "conceptual_errors": 0,
-                            "implementation_errors": 0,
-                            "problem_samples": [],
-                        },
-                    },
-                )
-                results.append(mastery)
-                continue
+    global_solved_ids: set[int] = set()
+    global_attempted_ids: set[int] = set()
+    global_hist_only_ids: set[int] = set()
+    detailed_ids = {s.problem_id for s in submissions}
 
-            total_attempts = 0
-            total_accepted = 0
-            weighted_sum = 0.0
-            weighted_success_sum = 0.0
-            conceptual_errors = 0
-            implementation_errors = 0
-            partial_wa_count = 0
-            total_mistakes = 0
-            last_practiced_at = None
-            problem_samples: list[dict] = []
+    for s in submissions:
+        global_attempted_ids.add(s.problem_id)
+        if s.verdict == Submission.Verdict.AC:
+            global_solved_ids.add(s.problem_id)
+    for h in historical_records:
+        global_attempted_ids.add(h.problem_id)
+        if h.solved:
+            global_solved_ids.add(h.problem_id)
+        if h.problem_id not in detailed_ids:
+            global_hist_only_ids.add(h.problem_id)
 
-            for pid, attempts in prob_map.items():
-                problem = seen_problems[pid]
-                total_attempts += len(attempts)
-                has_ac = any(s.verdict == Submission.Verdict.AC for s in attempts)
-                if has_ac:
-                    total_accepted += 1
+    concept_states: list[dict[str, Any]] = []
+    for concept in ordered_concepts:
+        sub_prob_map = concept_sub_problems.get(concept.id, {})
+        hist_prob_map = concept_hist_problems.get(concept.id, {})
+
+        all_prob_ids = set(sub_prob_map.keys()).union(hist_prob_map.keys())
+        detailed_distinct = len(sub_prob_map)
+        historical_only_ids = set(hist_prob_map.keys()) - set(sub_prob_map.keys())
+        historical_only_solved = sum(1 for pid in historical_only_ids if hist_prob_map[pid].solved)
+
+        # Evidence confidence is strictly driven by detailed attempt history (never inflated by solved-only records).
+        confidence = round(1.0 - math.exp(-CONFIDENCE_RATE * detailed_distinct), 4)
+
+        platform_breakdown: dict[str, dict[str, int]] = defaultdict(
+            lambda: {"solved": 0, "attempted": 0, "historical_only": 0, "detailed": 0}
+        )
+        difficulty_dist = {"easy": 0, "medium": 0, "hard": 0, "unknown": 0}
+        verdict_counts: Counter[str] = Counter()
+        sub_topics_counter: Counter[str] = Counter()
+
+        unique_solved = 0
+        unique_attempted = len(all_prob_ids)
+        detailed_solved = 0
+        first_attempt_total = 0
+        first_attempt_ac = 0
+        total_attempts = 0
+        total_accepted_submissions = 0
+        weighted_sum = 0.0
+        weighted_success_sum = 0.0
+        conceptual_errors = 0
+        implementation_errors = 0
+        partial_wa_count = 0
+        total_mistakes = 0
+        last_practiced_at = None
+        problem_samples: list[dict[str, Any]] = []
+
+        for pid in all_prob_ids:
+            problem = seen_problems[pid]
+            attempts = sub_prob_map.get(pid, [])
+            hist = hist_prob_map.get(pid)
+            has_detailed = bool(attempts)
+            has_ac = any(s.verdict == Submission.Verdict.AC for s in attempts)
+            is_solved = has_ac or bool(hist and hist.solved)
+
+            if is_solved:
+                unique_solved += 1
+            if has_ac:
+                detailed_solved += 1
+
+            p_entry = platform_breakdown[problem.platform]
+            p_entry["attempted"] += 1
+            if is_solved:
+                p_entry["solved"] += 1
+            if has_detailed:
+                p_entry["detailed"] += 1
+            else:
+                p_entry["historical_only"] += 1
+
+            band = classify_difficulty_band(problem)
+            difficulty_dist[band] += 1
+
+            for tlabel in normalize_tags_to_topic_labels(problem.raw_tags):
+                sub_topics_counter[tlabel] += 1
+
+            if has_detailed:
+                ordered_att = sorted(attempts, key=lambda s: (s.submitted_at, s.attempt_sequence, s.id))
+                total_attempts += len(ordered_att)
+                first_attempt_total += 1
+                if ordered_att[0].verdict == Submission.Verdict.AC:
+                    first_attempt_ac += 1
+                for s in ordered_att:
+                    verdict_counts[s.verdict] += 1
+                    if s.verdict == Submission.Verdict.AC:
+                        total_accepted_submissions += 1
 
                 if any(
                     s.verdict == Submission.Verdict.WA
                     and s.passed_test_count is not None
                     and s.passed_test_count > 0
-                    for s in attempts
+                    for s in ordered_att
                 ):
                     partial_wa_count += 1
 
-                latest_sub = max(attempts, key=lambda s: s.submitted_at)
-                if last_practiced_at is None or latest_sub.submitted_at > last_practiced_at:
-                    last_practiced_at = latest_sub.submitted_at
-
-                from analysis.models import EpistemicLayer
+                latest_dt = ordered_att[-1].submitted_at
+                if last_practiced_at is None or latest_dt > last_practiced_at:
+                    last_practiced_at = latest_dt
 
                 prob_mistakes = mistakes_by_problem.get(pid, [])
                 for m in prob_mistakes:
@@ -321,7 +415,10 @@ def recompute_user_knowledge_map(
                         continue
                     if m.epistemic_layer == EpistemicLayer.OPTIMIZATION_OPPORTUNITY:
                         continue
-                    if float(m.confidence) < 0.65 and m.user_feedback_status == SubmissionMistake.FeedbackStatus.PENDING:
+                    if (
+                        float(m.confidence) < 0.65
+                        and m.user_feedback_status == SubmissionMistake.FeedbackStatus.PENDING
+                    ):
                         continue
                     total_mistakes += 1
                     eff_code = (
@@ -334,10 +431,9 @@ def recompute_user_knowledge_map(
                     elif eff_code in IMPLEMENTATION_CATEGORIES:
                         implementation_errors += 1
 
-                s_p, penalty_p, first_ac = compute_problem_outcome_score(attempts, prob_mistakes)
+                s_p, penalty_p, first_ac = compute_problem_outcome_score(ordered_att, prob_mistakes)
                 w_p, norm_diff = compute_difficulty_weight(problem)
-                lam_p = compute_recency_decay(latest_sub.submitted_at, ref_now)
-
+                lam_p = compute_recency_decay(latest_dt, ref_now)
                 eff_weight = w_p * lam_p
                 weighted_sum += eff_weight
                 weighted_success_sum += eff_weight * s_p
@@ -347,66 +443,178 @@ def recompute_user_knowledge_map(
                         "problem_id": pid,
                         "external_id": problem.external_id,
                         "title": problem.title,
+                        "platform": problem.platform,
+                        "canonical_url": problem.canonical_url,
                         "difficulty": norm_diff,
-                        "attempts": len(attempts),
+                        "difficulty_label": problem.difficulty_label,
+                        "attempts": len(ordered_att),
                         "first_ac_attempt": first_ac or None,
                         "outcome_score": s_p,
                         "difficulty_weight": w_p,
                         "recency_decay": lam_p,
                         "mistake_penalty": penalty_p,
+                        "source_mode": "reconciled" if hist else "detailed",
+                        "last_practiced_at": latest_dt.isoformat(),
                     }
                 )
+            elif hist is not None and hist.solved_at is not None:
+                if last_practiced_at is None or hist.solved_at > last_practiced_at:
+                    last_practiced_at = hist.solved_at
 
+        # Proficiency uses ONLY detailed Submission records (never fabricates historical-only solves as 1st-attempt ACs).
+        if detailed_distinct > 0:
             proficiency = 100.0 * (
                 (PRIOR_ALPHA_0 * BASELINE_PROFICIENCY + weighted_success_sum)
                 / (PRIOR_ALPHA_0 + weighted_sum)
             )
             proficiency = round(max(0.0, min(100.0, proficiency)), 2)
+            proficiency_available = True
+            accuracy_percent = (
+                round((total_accepted_submissions / total_attempts) * 100.0, 1)
+                if total_attempts > 0
+                else None
+            )
+            first_attempt_ac_rate = (
+                round((first_attempt_ac / first_attempt_total) * 100.0, 1)
+                if first_attempt_total > 0
+                else None
+            )
+        else:
+            proficiency = round(BASELINE_PROFICIENCY * 100.0, 2)
+            proficiency_available = False
+            accuracy_percent = None
+            first_attempt_ac_rate = None
 
-            concept_name_lower = concept.slug.lower()
-            matching_recurring = 0
-            for fp in recurring_fps:
-                fp_slugs = {
-                    s for s in _extract_fp_concept_slugs(fp.related_concepts or [])
-                }
-                if concept_name_lower in fp_slugs:
+        if detailed_distinct > 0 and historical_only_ids:
+            evidence_mode = "mixed"
+        elif detailed_distinct > 0:
+            evidence_mode = "detailed"
+        elif unique_attempted > 0:
+            evidence_mode = "historical_only"
+        else:
+            evidence_mode = "none"
+
+        matching_recurring = 0
+        if norm_platform == "all":
+            matching_recurring = sum(1 for slugs in fp_slug_sets if concept.slug in slugs)
+        else:
+            # For single-platform views, only count recurring fingerprints evidenced on that platform
+            plat_fp_ids = {
+                m.fingerprint_id
+                for pid in sub_prob_map.keys()
+                for m in mistakes_by_problem.get(pid, [])
+                if m.fingerprint_id
+            }
+            for fp, slugs in zip(recurring_fps, fp_slug_sets):
+                if fp.id in plat_fp_ids and concept.slug in slugs:
                     matching_recurring += 1
 
-            status_code = classify_diagnostic_status(
-                distinct_problems=distinct_problems,
-                proficiency_score=proficiency,
-                confidence=confidence,
-                conceptual_errors=conceptual_errors,
-                implementation_errors=implementation_errors,
-                partial_wa_count=partial_wa_count,
-                recurring_fp_count=matching_recurring,
-                last_practiced_at=last_practiced_at,
-                now=ref_now,
-            )
+        status_code = classify_diagnostic_status(
+            distinct_problems=detailed_distinct,
+            proficiency_score=proficiency,
+            confidence=confidence,
+            conceptual_errors=conceptual_errors,
+            implementation_errors=implementation_errors,
+            partial_wa_count=partial_wa_count,
+            recurring_fp_count=matching_recurring,
+            last_practiced_at=last_practiced_at,
+            now=ref_now,
+        )
 
+        # Keep problem_samples sorted most recent first
+        problem_samples.sort(key=lambda item: item.get("last_practiced_at") or "", reverse=True)
+
+        breakdown = {
+            "formula": "bayesian_smoothed_weighted_outcome",
+            "alpha0": PRIOR_ALPHA_0,
+            "baseline": BASELINE_PROFICIENCY,
+            "weight_sum": round(weighted_sum, 4),
+            "weighted_success_sum": round(weighted_success_sum, 4),
+            "conceptual_errors": conceptual_errors,
+            "implementation_errors": implementation_errors,
+            "problem_samples": problem_samples[:15],
+            # Honest coverage vs proficiency separation fields:
+            "evidence_mode": evidence_mode,
+            "proficiency_available": proficiency_available,
+            "unique_solved_count": unique_solved,
+            "unique_attempted_count": unique_attempted,
+            "detailed_solved_count": detailed_solved,
+            "detailed_attempted_count": detailed_distinct,
+            "historical_only_solved_count": historical_only_solved,
+            "historical_only_count": len(historical_only_ids),
+            "accuracy_percent": accuracy_percent,
+            "first_attempt_ac_rate": first_attempt_ac_rate,
+            "has_sufficient_attempt_history": detailed_distinct >= 3,
+            "platform_breakdown": dict(platform_breakdown),
+            "difficulty_distribution": difficulty_dist,
+            "verdict_breakdown": dict(verdict_counts),
+            "normalized_topics": [
+                {"topic": t, "count": cnt}
+                for t, cnt in sub_topics_counter.most_common(12)
+            ],
+        }
+
+        concept_states.append(
+            {
+                "concept": concept,
+                "proficiency_score": proficiency,
+                "evidence_confidence": confidence,
+                "diagnostic_status": status_code,
+                "attempts_count": total_attempts,
+                "distinct_problems_count": detailed_distinct,
+                "accepted_count": detailed_solved,
+                "mistake_count": total_mistakes,
+                "recurring_fingerprint_count": matching_recurring,
+                "last_practiced_at": last_practiced_at,
+                "score_breakdown": breakdown,
+            }
+        )
+
+    metadata = {
+        "platform_filter": norm_platform,
+        "available_platforms": available_platforms,
+        "total_unique_solved": len(global_solved_ids),
+        "total_unique_attempted": len(global_attempted_ids),
+        "historical_only_problems_count": len(global_hist_only_ids),
+        "detailed_problems_count": len(detailed_ids),
+        "untagged_problems_count": untagged_problems_count,
+        "topics_with_coverage_count": sum(
+            1 for cs in concept_states if cs["score_breakdown"]["unique_attempted_count"] > 0
+        ),
+    }
+    return concept_states, metadata
+
+
+def recompute_user_knowledge_map(
+    user,
+    *,
+    now=None,
+) -> list[UserConceptMastery]:
+    """
+    Evaluate and persist all 18 canonical concepts for `user` using documented Bayesian
+    smoothing, recency decay, difficulty weighting, weakness classification, and honest
+    historical coverage tracking (combined across all platforms).
+    """
+    concept_states, _ = _compute_concept_states_for_user(user, platform="all", now=now)
+
+    results: list[UserConceptMastery] = []
+    with transaction.atomic():
+        for state in concept_states:
+            concept = state["concept"]
             mastery, _ = UserConceptMastery.objects.update_or_create(
                 user=user,
                 concept=concept,
                 defaults={
-                    "proficiency_score": proficiency,
-                    "evidence_confidence": confidence,
-                    "diagnostic_status": status_code,
-                    "attempts_count": total_attempts,
-                    "distinct_problems_count": distinct_problems,
-                    "accepted_count": total_accepted,
-                    "mistake_count": total_mistakes,
-                    "recurring_fingerprint_count": matching_recurring,
-                    "last_practiced_at": last_practiced_at,
-                    "score_breakdown": {
-                        "formula": "bayesian_smoothed_weighted_outcome",
-                        "alpha0": PRIOR_ALPHA_0,
-                        "baseline": BASELINE_PROFICIENCY,
-                        "weight_sum": round(weighted_sum, 4),
-                        "weighted_success_sum": round(weighted_success_sum, 4),
-                        "conceptual_errors": conceptual_errors,
-                        "implementation_errors": implementation_errors,
-                        "problem_samples": problem_samples[:15],
-                    },
+                    "proficiency_score": state["proficiency_score"],
+                    "evidence_confidence": state["evidence_confidence"],
+                    "diagnostic_status": state["diagnostic_status"],
+                    "attempts_count": state["attempts_count"],
+                    "distinct_problems_count": state["distinct_problems_count"],
+                    "accepted_count": state["accepted_count"],
+                    "mistake_count": state["mistake_count"],
+                    "recurring_fingerprint_count": state["recurring_fingerprint_count"],
+                    "last_practiced_at": state["last_practiced_at"],
+                    "score_breakdown": state["score_breakdown"],
                 },
             )
             results.append(mastery)
@@ -414,53 +622,285 @@ def recompute_user_knowledge_map(
     return results
 
 
-def _extract_fp_concept_slugs(raw_tags: list[str]) -> list[str]:
-    from .taxonomy import normalize_tags_to_concept_slugs
+def build_knowledge_map_payload(
+    user,
+    *,
+    platform: str = "all",
+    now=None,
+) -> dict[str, Any]:
+    """
+    Build serialized Knowledge Map response supporting `platform=all|leetcode|codeforces`.
+    Preserves all existing response keys while adding honest coverage & platform metadata.
+    """
+    norm_platform = normalize_platform_filter(platform)
+    ensure_concepts_seeded()
 
-    return normalize_tags_to_concept_slugs(raw_tags)
+    edges = ConceptPrerequisite.objects.select_related("prerequisite").all()
+    prereq_map: dict[int, list[str]] = defaultdict(list)
+    for edge in edges:
+        prereq_map[edge.concept_id].append(edge.prerequisite.slug)
 
-
-def build_concept_detail_payload(user, concept_slug: str) -> tuple[UserConceptMastery, list[dict], list[MistakeFingerprint]]:
-    """Fetch UserConceptMastery + prerequisite mastery statuses + related fingerprints."""
-    mastery = (
-        UserConceptMastery.objects.filter(user=user, concept__slug=concept_slug)
-        .select_related("concept")
-        .first()
+    concept_states, meta = _compute_concept_states_for_user(
+        user,
+        platform=norm_platform,
+        now=now,
     )
-    if mastery is None:
-        recompute_user_knowledge_map(user)
-        mastery = (
-            UserConceptMastery.objects.filter(user=user, concept__slug=concept_slug)
-            .select_related("concept")
-            .first()
+
+    if norm_platform == "all":
+        persisted_by_concept_id = {
+            m.concept_id: m
+            for m in UserConceptMastery.objects.filter(user=user).select_related("concept")
+        }
+    else:
+        persisted_by_concept_id = {}
+
+    summary = {
+        code: sum(1 for cs in concept_states if cs["diagnostic_status"] == code)
+        for code, _ in UserConceptMastery.DiagnosticStatus.choices
+    }
+
+    serialized_concepts: list[dict[str, Any]] = []
+    for cs in concept_states:
+        concept: Concept = cs["concept"]
+        persisted = persisted_by_concept_id.get(concept.id)
+        bd = cs["score_breakdown"]
+        serialized_concepts.append(
+            {
+                "id": persisted.id if persisted else concept.id,
+                "slug": concept.slug,
+                "name": concept.name,
+                "group_name": concept.group_name,
+                "difficulty_tier": concept.difficulty_tier,
+                "description": concept.description,
+                "proficiency_score": cs["proficiency_score"],
+                "proficiency_available": bd["proficiency_available"],
+                "evidence_mode": bd["evidence_mode"],
+                "evidence_confidence": cs["evidence_confidence"],
+                "diagnostic_status": cs["diagnostic_status"],
+                "attempts_count": cs["attempts_count"],
+                "distinct_problems_count": cs["distinct_problems_count"],
+                "accepted_count": cs["accepted_count"],
+                "unique_solved_count": bd["unique_solved_count"],
+                "unique_attempted_count": bd["unique_attempted_count"],
+                "historical_only_solved_count": bd["historical_only_solved_count"],
+                "accuracy_percent": bd["accuracy_percent"],
+                "first_attempt_ac_rate": bd["first_attempt_ac_rate"],
+                "has_sufficient_attempt_history": bd["has_sufficient_attempt_history"],
+                "platform_breakdown": bd["platform_breakdown"],
+                "difficulty_distribution": bd["difficulty_distribution"],
+                "verdict_breakdown": bd["verdict_breakdown"],
+                "mistake_count": cs["mistake_count"],
+                "recurring_fingerprint_count": cs["recurring_fingerprint_count"],
+                "score_breakdown": bd,
+                "last_practiced_at": cs["last_practiced_at"].isoformat() if cs["last_practiced_at"] else None,
+                "updated_at": persisted.updated_at.isoformat() if persisted else timezone.now().isoformat(),
+                "prerequisites": prereq_map.get(concept.id, []),
+            }
         )
-    if mastery is None:
+
+    return {
+        "concept_count": len(serialized_concepts),
+        "platform_filter": norm_platform,
+        "coverage_summary": meta,
+        "formula_metadata": {
+            "alpha0": PRIOR_ALPHA_0,
+            "baseline_percent": round(BASELINE_PROFICIENCY * 100.0, 1),
+            "recency_lambda_per_day": RECENCY_LAMBDA_PER_DAY,
+            "confidence_rule": "1 - exp(-0.25 * distinct_detailed_problems)",
+        },
+        "summary": summary,
+        "concepts": serialized_concepts,
+    }
+
+
+def build_concept_detail_payload(
+    user,
+    concept_slug: str,
+    *,
+    platform: str = "all",
+) -> dict[str, Any]:
+    """
+    Build rich interactive topic detail payload including associated problems
+    (reconciled across Submission + HistoricalProblemProgress), links, platform
+    badges, difficulty & verdict distributions, mistakes, prerequisites, and
+    matching recommendations.
+    """
+    norm_platform = normalize_platform_filter(platform)
+    concepts_by_slug = ensure_concepts_seeded()
+    concept = concepts_by_slug.get(concept_slug)
+    if concept is None:
         raise Concept.DoesNotExist(f"Unknown concept '{concept_slug}'")
 
-    prereq_edges = ConceptPrerequisite.objects.filter(concept=mastery.concept).select_related(
-        "prerequisite"
+    map_payload = build_knowledge_map_payload(user, platform=norm_platform)
+    concept_item = next(
+        (c for c in map_payload["concepts"] if c["slug"] == concept_slug),
+        None,
     )
-    prereq_ids = [e.prerequisite_id for e in prereq_edges]
-    prereq_masteries = {
-        m.concept_id: m
-        for m in UserConceptMastery.objects.filter(user=user, concept_id__in=prereq_ids).select_related("concept")
-    }
+    if concept_item is None:
+        raise Concept.DoesNotExist(f"Unknown concept '{concept_slug}'")
+
+    concept_by_slug_item = {c["slug"]: c for c in map_payload["concepts"]}
+    prereq_edges = ConceptPrerequisite.objects.filter(concept=concept).select_related("prerequisite")
     prerequisites = []
     for edge in prereq_edges:
-        pm = prereq_masteries.get(edge.prerequisite_id)
+        pm = concept_by_slug_item.get(edge.prerequisite.slug)
         prerequisites.append(
             {
                 "slug": edge.prerequisite.slug,
                 "name": edge.prerequisite.name,
                 "weight": edge.weight,
-                "proficiency_score": pm.proficiency_score if pm else 35.0,
-                "diagnostic_status": pm.diagnostic_status if pm else "INSUFFICIENT_DATA",
+                "proficiency_score": pm["proficiency_score"] if pm else 35.0,
+                "proficiency_available": pm["proficiency_available"] if pm else False,
+                "unique_solved_count": pm["unique_solved_count"] if pm else 0,
+                "diagnostic_status": pm["diagnostic_status"] if pm else "INSUFFICIENT_DATA",
             }
         )
 
+    linked_problem_ids = set(
+        ProblemConcept.objects.filter(concept=concept).values_list("problem_id", flat=True)
+    )
+
+    subs_qs = Submission.objects.filter(user=user, problem_id__in=linked_problem_ids).select_related("problem")
+    hist_qs = HistoricalProblemProgress.objects.filter(
+        user=user, problem_id__in=linked_problem_ids
+    ).select_related("problem")
+    if norm_platform != "all":
+        subs_qs = subs_qs.filter(platform=norm_platform)
+        hist_qs = hist_qs.filter(platform=norm_platform)
+
+    subs_by_pid: dict[int, list[Submission]] = defaultdict(list)
+    all_problems: dict[int, Problem] = {}
+    for s in subs_qs.order_by("submitted_at", "attempt_sequence", "id"):
+        subs_by_pid[s.problem_id].append(s)
+        all_problems[s.problem_id] = s.problem
+
+    hist_by_pid: dict[int, HistoricalProblemProgress] = {}
+    for h in hist_qs:
+        hist_by_pid[h.problem_id] = h
+        all_problems[h.problem_id] = h.problem
+
+    mistake_counts: Counter[int] = Counter()
+    if subs_by_pid:
+        m_qs = (
+            SubmissionMistake.objects.filter(
+                submission__user=user,
+                submission__problem_id__in=subs_by_pid.keys(),
+            )
+            .exclude(user_feedback_status=SubmissionMistake.FeedbackStatus.DISMISSED)
+            .exclude(category__is_verdict_category=True)
+            .exclude(epistemic_layer=EpistemicLayer.OPTIMIZATION_OPPORTUNITY)
+            .values_list("submission__problem_id", flat=True)
+        )
+        for pid in m_qs:
+            mistake_counts[pid] += 1
+
+    questions: list[dict[str, Any]] = []
+    for pid, problem in all_problems.items():
+        attempts = subs_by_pid.get(pid, [])
+        hist = hist_by_pid.get(pid)
+        has_detailed = bool(attempts)
+        has_ac = any(s.verdict == Submission.Verdict.AC for s in attempts)
+        solved = has_ac or bool(hist and hist.solved)
+
+        if has_detailed:
+            first_ac = next(
+                (idx for idx, s in enumerate(attempts, start=1) if s.verdict == Submission.Verdict.AC),
+                None,
+            )
+            latest_dt = attempts[-1].submitted_at
+            verdicts = [s.verdict for s in attempts]
+            language = attempts[-1].raw_language or attempts[-1].language
+            attempts_val: Optional[int] = len(attempts)
+            source_mode = "reconciled" if hist else "detailed"
+            last_practiced = latest_dt.isoformat()
+        else:
+            first_ac = None
+            verdicts = []
+            language = hist.primary_language if hist else ""
+            # Never fabricate attempt count when unavailable!
+            attempts_val = hist.attempt_count if hist else None
+            source_mode = "historical"
+            last_practiced = hist.solved_at.isoformat() if hist and hist.solved_at else None
+
+        questions.append(
+            {
+                "problem_id": pid,
+                "external_id": problem.external_id,
+                "numeric_id": problem.numeric_id,
+                "title": problem.title,
+                "platform": problem.platform,
+                "canonical_url": problem.canonical_url,
+                "difficulty_label": problem.difficulty_label,
+                "difficulty_numeric": problem.difficulty_numeric,
+                "difficulty_band": classify_difficulty_band(problem),
+                "status": "solved" if solved else "attempted",
+                "source_mode": source_mode,
+                "raw_tags": list(problem.raw_tags or []),
+                "normalized_topics": normalize_tags_to_topic_labels(problem.raw_tags),
+                "attempts_count": attempts_val,
+                "first_ac_attempt": first_ac,
+                "last_practiced_at": last_practiced,
+                "language": language,
+                "verdicts": verdicts,
+                "mistake_count": mistake_counts.get(pid, 0) if has_detailed else 0,
+            }
+        )
+
+    with_dates = sorted(
+        [q for q in questions if q["last_practiced_at"]],
+        key=lambda q: q["last_practiced_at"],
+        reverse=True,
+    )
+    without_dates = sorted(
+        [q for q in questions if not q["last_practiced_at"]],
+        key=lambda q: (0 if q["status"] == "solved" else 1, q["title"].lower()),
+    )
+    ordered_questions = with_dates + without_dates
+
     related_fps: list[MistakeFingerprint] = []
+    platform_fp_ids: Optional[set[int]] = None
+    if norm_platform != "all":
+        platform_fp_ids = set(
+            SubmissionMistake.objects.filter(
+                submission__user=user,
+                submission__platform=norm_platform,
+                fingerprint__isnull=False,
+            ).values_list("fingerprint_id", flat=True)
+        )
     for fp in MistakeFingerprint.objects.filter(user=user, is_dismissed=False).select_related("category"):
+        if platform_fp_ids is not None and fp.id not in platform_fp_ids:
+            continue
         if concept_slug in _extract_fp_concept_slugs(fp.related_concepts or []):
             related_fps.append(fp)
 
-    return mastery, prerequisites, related_fps
+    recs_qs = (
+        RecommendationItem.objects.filter(user=user, status=RecommendationItem.Status.PENDING)
+        .select_related("problem")
+        .order_by("-score", "id")[:25]
+    )
+    recommendations = []
+    for rec in recs_qs:
+        if concept_slug in (rec.target_concepts or []):
+            recommendations.append(
+                {
+                    "id": rec.id,
+                    "problem_id": rec.problem_id,
+                    "platform": rec.problem.platform,
+                    "title": rec.problem.title,
+                    "difficulty_label": rec.problem.difficulty_label,
+                    "canonical_url": rec.problem.canonical_url,
+                    "reason": rec.reason,
+                    "score": round(rec.score, 3),
+                }
+            )
+        if len(recommendations) >= 5:
+            break
+
+    data = {**concept_item}
+    data["platform_filter"] = norm_platform
+    data["prerequisite_details"] = prerequisites
+    data["related_fingerprints_qs"] = related_fps
+    data["total_questions_count"] = len(ordered_questions)
+    data["questions"] = ordered_questions[:1000]
+    data["recommendations"] = recommendations
+    return data

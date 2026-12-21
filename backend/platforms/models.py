@@ -22,6 +22,7 @@ class PlatformAccount(models.Model):
         IDLE = "idle", "Idle"
         SYNCING = "syncing", "Syncing"
         SYNCED = "synced", "Synced"
+        PARTIAL = "partial", "Partial History"
         ERROR = "error", "Error"
         MANUAL_ONLY = "manual_only", "Manual Import Only"
 
@@ -44,6 +45,7 @@ class PlatformAccount(models.Model):
     last_synced_submission_id = models.CharField(max_length=64, blank=True, default="")
     last_synced_at = models.DateTimeField(null=True, blank=True)
     profile_metadata = models.JSONField(default=dict, blank=True)
+    sync_metadata = models.JSONField(default=dict, blank=True)
     rating_history = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -71,6 +73,7 @@ class Problem(models.Model):
 
     platform = models.CharField(max_length=24, choices=PlatformChoice.choices)
     external_id = models.CharField(max_length=128, blank=True, default="")
+    numeric_id = models.CharField(max_length=32, blank=True, default="")
     title = models.CharField(max_length=255)
     canonical_url = models.URLField(max_length=500, blank=True, default="")
     difficulty_label = models.CharField(max_length=64, blank=True, default="")
