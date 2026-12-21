@@ -1,6 +1,6 @@
 # Foresight Sync — Chrome Extension Installation Guide
 
-Install **Foresight Sync (v0.3.0)** in under 2 minutes to automatically capture your **LeetCode** and **Codeforces** source code & submissions and analyze recurring programming mistakes on **[Foresight](https://foresight-nu-tawny.vercel.app)**.
+Install **Foresight Sync (v0.3.1)** in under 2 minutes to automatically capture your **LeetCode** and **Codeforces** source code & submissions and analyze recurring programming mistakes on **[Foresight](https://foresightdsa.vercel.app)**.
 
 > **Works on:** Google Chrome, Microsoft Edge, Brave, Arc, and other Chromium-based browsers (Manifest V3).  
 > **Privacy:** Only captures submissions on LeetCode and Codeforces when you are signed in and capture is active. Never collects unrelated browsing history, passwords, or third-party session cookies.
@@ -11,7 +11,7 @@ Install **Foresight Sync (v0.3.0)** in under 2 minutes to automatically capture 
 
 Download the latest packaged build (**v0.2.0**, ~41 KB) using either direct link:
 
-- **Direct download (Vercel):** [foresight-sync-v0.2.0-prod.zip](https://foresight-nu-tawny.vercel.app/downloads/foresight-sync-v0.2.0-prod.zip)
+- **Direct download (Vercel):** [foresight-sync-v0.2.0-prod.zip](https://foresightdsa.vercel.app/downloads/foresight-sync-v0.2.0-prod.zip)
 - **Direct download (GitHub):** [foresight-sync-v0.2.0-prod.zip](https://github.com/Rashij-17/Foresight/raw/main/foresight-sync-v0.2.0-prod.zip)
 
 *(Or if you received `foresight-sync-v0.2.0-prod.zip` directly, use that file.)*
@@ -42,7 +42,7 @@ Download the latest packaged build (**v0.2.0**, ~41 KB) using either direct link
 
 ## Step 4 — Sign In & Start Syncing
 
-1. First create your free account on **[https://foresight-nu-tawny.vercel.app](https://foresight-nu-tawny.vercel.app)** (if you don't already have one).
+1. First create your free account on **[https://foresightdsa.vercel.app](https://foresightdsa.vercel.app)** (if you don't already have one).
 2. Click the **Foresight coral keycap icon** in your browser toolbar.
 3. Keep the **Backend URL** set to:
    ```
@@ -53,7 +53,7 @@ Download the latest packaged build (**v0.2.0**, ~41 KB) using either direct link
 6. **Codeforces (full source code!):**
    - **New submissions:** Submit directly on any Codeforces **Submit** or **Problem** page — the extension saves your source code before reload and syncs it automatically once judging finishes on the status page.
    - **Past submissions:** Open any of your own submission pages (`codeforces.com/contest/<id>/submission/<subId>` or `.../problemset/submission/<id>/<subId>`) and click **`Sync code to Foresight ↗`** right above the code block. It attaches source code straight onto existing metadata-only rows with **no duplicates**!
-7. Within seconds, your submission and AST mistake analysis appear under **Submissions** on [Foresight](https://foresight-nu-tawny.vercel.app/submissions).
+7. Within seconds, your submission and AST mistake analysis appear under **Submissions** on [Foresight](https://foresightdsa.vercel.app/submissions).
 
 ---
 

@@ -2,13 +2,13 @@
 
 > **Track your submissions. Understand your mistakes. Discover recurring patterns.**
 
-This guide is for anyone using **[Foresight](https://foresight-nu-tawny.vercel.app)** to improve at DSA, competitive programming, or coding interviews — no developer setup required.
+This guide is for anyone using **[Foresight](https://foresightdsa.vercel.app)** to improve at DSA, competitive programming, or coding interviews — no developer setup required.
 
 ---
 
 ## Step 1 — Create Your Account
 
-1. Visit **[https://foresight-nu-tawny.vercel.app](https://foresight-nu-tawny.vercel.app)**.
+1. Visit **[https://foresightdsa.vercel.app](https://foresightdsa.vercel.app)**.
 2. Switch to **Sign up**, enter a username, email, and password (at least 8 characters), and create your account.
 3. Complete the short onboarding choices (preferred languages, experience level, and learning goal) so recommendations fit your level from day one.
 
@@ -35,7 +35,7 @@ Open **Integrations** from the top navigation bar:
 **Foresight Sync (v0.3.0)** is distributed directly as a lightweight ZIP (~45 KB) and works on **Google Chrome, Microsoft Edge, Brave, and Arc** (Manifest V3). *(There is currently no Chrome Web Store listing — use the verified download links below.)*
 
 1. **Download the ZIP:**
-   - [Vercel direct download](https://foresight-nu-tawny.vercel.app/downloads/foresight-sync-v0.2.0-prod.zip)
+   - [Vercel direct download](https://foresightdsa.vercel.app/downloads/foresight-sync-v0.2.0-prod.zip)
    - [GitHub direct download](https://github.com/Rashij-17/Foresight/raw/main/foresight-sync-v0.2.0-prod.zip)
 2. **Extract to a permanent folder** (for example, `Documents\Foresight-Extension`).
    - Do **not** delete or move the folder afterward — your browser loads the extension straight from it.
@@ -96,7 +96,7 @@ Open **Submissions** and click any attempt to inspect:
 ## Step 8 — Install Foresight as a Desktop or Mobile App (PWA)
 
 - **Chrome / Edge / Brave (Desktop):** Click the **install icon** in the right side of the address bar (or the in-app **Install Foresight** banner) to launch Foresight in its own standalone app window.
-- **Android (Chrome):** Open `https://foresight-nu-tawny.vercel.app` → menu (`⋮`) → **Install app** / **Add to Home screen**.
+- **Android (Chrome):** Open `https://foresightdsa.vercel.app` → menu (`⋮`) → **Install app** / **Add to Home screen**.
 - **iOS (Safari):** Open in Safari → **Share** button → **Add to Home Screen**.
 
 Offline behavior: The app shell loads offline with a dedicated fallback screen, while `/api/*` responses are never cached by the service worker for security and privacy.

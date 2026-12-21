@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://foresight-nu-tawny.vercel.app">
+<a href="https://foresightdsa.vercel.app">
   <img src="docs/assets/banner.svg" alt="Foresight — Your mistakes have patterns. Now you can see them." width="100%" />
 </a>
 
@@ -10,8 +10,8 @@
 
 <br /><br />
 
-[**Live Website**](https://foresight-nu-tawny.vercel.app) &nbsp;·&nbsp;
-[**Download Extension**](https://foresight-nu-tawny.vercel.app/downloads/foresight-sync-v0.2.0-prod.zip) &nbsp;·&nbsp;
+[**Live Website**](https://foresightdsa.vercel.app) &nbsp;·&nbsp;
+[**Download Extension**](https://foresightdsa.vercel.app/downloads/foresight-sync-v0.2.0-prod.zip) &nbsp;·&nbsp;
 [**User Guide**](docs/USER_GUIDE.md) &nbsp;·&nbsp;
 [**Report a Bug**](https://github.com/Rashij-17/Foresight/issues/new?labels=bug) &nbsp;·&nbsp;
 [**Request a Feature**](https://github.com/Rashij-17/Foresight/issues/new?labels=enhancement)
@@ -224,9 +224,9 @@ So you solve 300 problems, still miss `i < n` under interview pressure, still mu
   <img src="docs/assets/extension-flow.svg" alt="Extension workflow: LeetCode or Codeforces to Foresight Sync MV3 to AST Analysis to Mistake Memory to Practice and Revision" width="100%" />
 </p>
 
-1. **Create an account** — Sign up at **[foresight-nu-tawny.vercel.app](https://foresight-nu-tawny.vercel.app)** and pick your target languages, experience level, and goals.
+1. **Create an account** — Sign up at **[foresightdsa.vercel.app](https://foresightdsa.vercel.app)** and pick your target languages, experience level, and goals.
 2. **Connect coding profiles** — Open **Integrations** to connect your Codeforces handle (and optionally import CSV/JSON/source files for other judges).
-3. **Install Foresight Sync (Chrome / Edge / Brave / Arc)** — Download [`foresight-sync-v0.2.0-prod.zip`](https://foresight-nu-tawny.vercel.app/downloads/foresight-sync-v0.2.0-prod.zip), unzip to a permanent folder, open `chrome://extensions`, toggle **Developer mode ON**, click **Load unpacked**, select the folder containing `manifest.json`, pin the coral keycap icon, and sign in with Backend URL `https://foresight-8st1.onrender.com`.
+3. **Install Foresight Sync (Chrome / Edge / Brave / Arc)** — Download [`foresight-sync-v0.2.0-prod.zip`](https://foresightdsa.vercel.app/downloads/foresight-sync-v0.2.0-prod.zip), unzip to a permanent folder, open `chrome://extensions`, toggle **Developer mode ON**, click **Load unpacked**, select the folder containing `manifest.json`, pin the coral keycap icon, and sign in with Backend URL `https://foresight-8st1.onrender.com`.
 4. **Solve normally** — Click **Submit** on LeetCode or Codeforces. For past Codeforces submissions, open the submission page and click **`Sync code to Foresight ↗`**.
 5. **Inspect analysis** — Open **Submissions** and click any attempt for verdict telemetry, highlighted findings, epistemic layers, and **Compare Evolution**.
 6. **Review patterns & concepts** — Visit **Mistake Intelligence** to confirm/dismiss habits or add notes, and **Knowledge Map** to inspect weak concepts vs. prerequisites.
@@ -545,6 +545,6 @@ No `LICENSE` file is currently included in this repository. All rights remain re
 </a>
 
 <br />
-<sub><a href="https://github.com/Rashij-17">@Rashij-17</a> · <a href="https://foresight-nu-tawny.vercel.app">foresight-nu-tawny.vercel.app</a></sub>
+<sub><a href="https://github.com/Rashij-17">@Rashij-17</a> · <a href="https://foresightdsa.vercel.app">foresightdsa.vercel.app</a></sub>
 
 </div>
