@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 const EXTENSION_DOWNLOAD_URL = "/downloads/foresight-sync-v0.2.0-prod.zip";
-const EXTENSION_DOWNLOAD_FILENAME = "foresight-sync-v0.3.1.zip";
+const EXTENSION_DOWNLOAD_FILENAME = "foresight-sync-v0.3.2.zip";
 const BACKEND_URL = "https://foresight-8st1.onrender.com";
 
 const INSTALL_STEPS: Array<{ title: string; detail: string; code?: string }> = [
@@ -89,7 +89,7 @@ export function ExtensionDownloadSection({
                 color: "var(--accent-peach)",
               }}
             >
-              v0.3.1 · MV3
+              v0.3.2 · MV3
             </span>
           </div>
           <p className="text-xs leading-relaxed max-w-2xl" style={{ color: "var(--text-secondary)" }}>

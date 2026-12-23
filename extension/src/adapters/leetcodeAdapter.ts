@@ -34,21 +34,27 @@ function parseMemoryKb(text: string): number | null {
   return null;
 }
 
-function parsePassedTests(text: string): number | null {
+function parseTestcaseCounts(text: string): { passed: number | null; total: number | null } {
   const match = text.match(/(\d+)\s*\/\s*(\d+)\s*test\s*cases?\s*passed/i);
-  if (!match) return null;
+  if (!match) return { passed: null, total: null };
   const passed = Number(match[1]);
-  return Number.isFinite(passed) ? Math.trunc(passed) : null;
+  const total = Number(match[2]);
+  return {
+    passed: Number.isFinite(passed) ? Math.trunc(passed) : null,
+    total: Number.isFinite(total) ? Math.trunc(total) : null,
+  };
 }
 
+// Match verdict strictly at the start of the result header so words like "Accepted"
+// inside problem text, compiler output, or test expectations never trigger false AC.
 const KNOWN_VERDICT_PATTERNS: Array<[RegExp, string]> = [
-  [/\bAccepted/, "Accepted"],
-  [/\bAccepted\b/i, "Accepted"],
-  [/\bWrong Answer/i, "Wrong Answer"],
-  [/\bTime Limit Exceeded/i, "Time Limit Exceeded"],
-  [/\bMemory Limit Exceeded/i, "Memory Limit Exceeded"],
-  [/\bRuntime Error/i, "Runtime Error"],
-  [/\b(?:Compile Error|Compilation Error)/i, "Compilation Error"],
+  [/^Accepted(?:\s|$|\d|Runtime|Memory|\b)/i, "Accepted"],
+  [/^Wrong Answer\b/i, "Wrong Answer"],
+  [/^Time Limit Exceeded\b/i, "Time Limit Exceeded"],
+  [/^Memory Limit Exceeded\b/i, "Memory Limit Exceeded"],
+  [/^Output Limit Exceeded\b/i, "Wrong Answer"],
+  [/^Runtime Error\b/i, "Runtime Error"],
+  [/^(?:Compile Error|Compilation Error)/i, "Compilation Error"],
 ];
 
 function extractVerdictLabel(text: string): string | null {
@@ -73,6 +79,7 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
   private lastBridgeCode = "";
   private lastBridgeLanguage = "";
   private priorVerdictSignature = "";
+  private priorSubmissionId = "";
   private sawPendingOrCleared = false;
 
   matchesDocument(_doc: Document, url: string): boolean {
@@ -231,14 +238,100 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
   capturePriorVerdictSignature(doc: Document): void {
     const el = this.getVerdictContainer(doc);
     const subMatch = window.location.pathname.match(SUB_ID_REGEX);
-    this.priorVerdictSignature = `${subMatch?.[1] ?? ""}|${(el?.textContent ?? "").trim().slice(0, 120)}`;
+    this.priorSubmissionId = subMatch?.[1] ?? "";
+    this.priorVerdictSignature = `${this.priorSubmissionId}|${(el?.textContent ?? "").trim().slice(0, 120)}`;
     this.sawPendingOrCleared = false;
+  }
+
+  getPriorSubmissionId(): string {
+    return this.priorSubmissionId;
+  }
+
+  getCurrentSubmissionId(): string {
+    const subMatch = window.location.pathname.match(SUB_ID_REGEX);
+    return subMatch?.[1] ?? "";
+  }
+
+  async checkSubmissionViaBridge(
+    submissionId: string,
+    timeoutMs = 2000
+  ): Promise<{ state: string; verdict?: ObservedVerdict } | null> {
+    if (typeof window === "undefined" || typeof window.postMessage !== "function") {
+      return null;
+    }
+    const requestId = `fs-chk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (val: { state: string; verdict?: ObservedVerdict } | null) => {
+        if (done) return;
+        done = true;
+        window.removeEventListener("message", onMessage);
+        clearTimeout(timer);
+        resolve(val);
+      };
+      const onMessage = (event: MessageEvent) => {
+        if (event.source !== window) return;
+        const data = event.data as {
+          source?: string;
+          type?: string;
+          requestId?: string;
+          result?: {
+            ok?: boolean;
+            state?: string;
+            external_submission_id?: string;
+            raw_verdict?: string;
+            passed_test_count?: number | null;
+            total_test_count?: number | null;
+            runtime_ms?: number | null;
+            memory_kb?: number | null;
+          };
+        } | null;
+        if (
+          data?.source !== "foresight-sync-bridge" ||
+          data?.type !== "SUBMISSION_STATUS_RESULT" ||
+          data?.requestId !== requestId
+        ) {
+          return;
+        }
+        const r = data.result;
+        if (!r?.ok) {
+          finish(null);
+          return;
+        }
+        if (r.state !== "SUCCESS") {
+          finish({ state: r.state || "PENDING" });
+          return;
+        }
+        finish({
+          state: "SUCCESS",
+          verdict: {
+            external_submission_id: r.external_submission_id ?? submissionId,
+            raw_verdict: r.raw_verdict || "Wrong Answer",
+            runtime_ms: r.runtime_ms ?? null,
+            memory_kb: r.memory_kb ?? null,
+            passed_test_count: r.passed_test_count ?? null,
+          },
+        });
+      };
+      const timer = setTimeout(() => finish(null), timeoutMs);
+      window.addEventListener("message", onMessage);
+      window.postMessage(
+        {
+          source: "foresight-sync-content",
+          type: "CHECK_SUBMISSION_STATUS",
+          requestId,
+          submissionId,
+        },
+        window.location.origin
+      );
+    });
   }
 
   resetTransientState(): void {
     this.lastBridgeCode = "";
     this.lastBridgeLanguage = "";
     this.priorVerdictSignature = "";
+    this.priorSubmissionId = "";
     this.sawPendingOrCleared = false;
   }
 
@@ -352,13 +445,20 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
   }
 
   parseVerdict(container: HTMLElement): ObservedVerdict | null {
-    const resultEl =
+    const dedicatedSubEl =
       container.getAttribute?.("data-e2e-locator") === "submission-result" ||
-      container.getAttribute?.("data-e2e-locator") === "console-result"
+      container.getAttribute?.("data-cy") === "submission-result"
         ? container
         : (document.querySelector('[data-e2e-locator="submission-result"]') as HTMLElement | null) ||
-          (document.querySelector('[data-e2e-locator="console-result"]') as HTMLElement | null) ||
-          container;
+          (document.querySelector('[data-cy="submission-result"]') as HTMLElement | null);
+
+    const isConsoleOnly = !dedicatedSubEl;
+    const resultEl =
+      dedicatedSubEl ||
+      (container.getAttribute?.("data-e2e-locator") === "console-result"
+        ? container
+        : (document.querySelector('[data-e2e-locator="console-result"]') as HTMLElement | null) ||
+          container);
 
     // Collect context from parent panel to capture Runtime / Memory / Passed Tests alongside verdict label
     const panelEl =
@@ -383,18 +483,37 @@ export class LeetCodeAdapter implements PlatformSyncAdapter {
       return null;
     }
 
-    const rawVerdict = extractVerdictLabel(firstLine);
+    let rawVerdict = extractVerdictLabel(firstLine);
     if (!rawVerdict) {
       return null;
     }
 
+    // CRITICAL: NEVER trust "Accepted" from `[data-e2e-locator="console-result"]`!
+    // That container retains the previous "Run Code" sample-test result even when a
+    // full Submit fails hidden test cases or constraints.
+    if (isConsoleOnly && rawVerdict === "Accepted") {
+      return null;
+    }
+
     const fullText = panelEl.textContent ?? headText;
+    const { passed, total } = parseTestcaseCounts(fullText);
+
+    // Strict all-testcases-passed gate: if total > 0 and passed < total, NEVER mark Accepted!
+    if (
+      rawVerdict === "Accepted" &&
+      total !== null &&
+      total > 0 &&
+      (passed === null || passed < total)
+    ) {
+      rawVerdict = "Wrong Answer";
+    }
+
     return {
       external_submission_id: subMatch?.[1] ?? "",
       raw_verdict: rawVerdict,
       runtime_ms: parseRuntimeMs(fullText),
       memory_kb: parseMemoryKb(fullText),
-      passed_test_count: parsePassedTests(fullText),
+      passed_test_count: passed,
     };
   }
 }

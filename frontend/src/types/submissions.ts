@@ -168,10 +168,36 @@ export interface EvolutionAttemptBrief {
 
 export interface EvolutionFindingItem {
   category_code: string;
+  category_name?: string;
   rule_code: string;
   epistemic_layer: string;
   explanation: string;
   start_line: number | null;
+}
+
+export interface ApproachAssessment {
+  status: "improved" | "regressed" | "mixed" | "same" | "baseline";
+  label: string;
+  reasons: string[];
+}
+
+export interface NextSubmissionComparison {
+  next_submission: EvolutionAttemptBrief;
+  unified_diff: string[];
+  diff_truncated?: boolean;
+  lines_added: number;
+  lines_removed: number;
+  resolved_findings: EvolutionFindingItem[];
+  persisting_findings: EvolutionFindingItem[];
+  newly_introduced_findings: EvolutionFindingItem[];
+  complexity_change: {
+    previous_time: string | null;
+    current_time: string | null;
+    previous_space: string | null;
+    current_space: string | null;
+  } | null;
+  summary_notes: string[];
+  approach_assessment: ApproachAssessment;
 }
 
 export interface SubmissionEvolutionResponse {
@@ -185,10 +211,14 @@ export interface SubmissionEvolutionResponse {
   persisting_findings: EvolutionFindingItem[];
   newly_introduced_findings: EvolutionFindingItem[];
   complexity_change: {
-    previous_time: string;
-    current_time: string;
-    previous_space: string;
-    current_space: string;
+    previous_time: string | null;
+    current_time: string | null;
+    previous_space: string | null;
+    current_space: string | null;
   } | null;
   summary_notes: string[];
+  approach_assessment?: ApproachAssessment;
+  mistake_pointers?: EvolutionFindingItem[];
+  has_next?: boolean;
+  next_comparison?: NextSubmissionComparison | null;
 }

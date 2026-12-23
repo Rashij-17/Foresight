@@ -1,5 +1,42 @@
-import { ArrowRight, CheckCircle2, GitCompareArrows, MinusCircle, PlusCircle } from "lucide-react";
-import type { SubmissionEvolutionResponse } from "../types/submissions";
+import {
+  ArrowRight,
+  CheckCircle2,
+  GitCompareArrows,
+  MinusCircle,
+  PlusCircle,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
+import type { ApproachAssessment, SubmissionEvolutionResponse } from "../types/submissions";
+
+function approachBadgeStyle(status?: ApproachAssessment["status"]) {
+  if (status === "improved") {
+    return {
+      color: "var(--color-success)",
+      borderColor: "var(--color-success-border)",
+      backgroundColor: "var(--color-success-soft)",
+    };
+  }
+  if (status === "regressed") {
+    return {
+      color: "var(--color-error)",
+      borderColor: "var(--color-error-border)",
+      backgroundColor: "var(--color-error-soft)",
+    };
+  }
+  if (status === "mixed") {
+    return {
+      color: "var(--color-warning)",
+      borderColor: "var(--color-warning-border)",
+      backgroundColor: "var(--color-warning-soft)",
+    };
+  }
+  return {
+    color: "var(--text-secondary)",
+    borderColor: "var(--border-subtle)",
+    backgroundColor: "var(--bg-elevated)",
+  };
+}
 
 interface SubmissionEvolutionPanelProps {
   evolution: SubmissionEvolutionResponse;
@@ -38,7 +75,20 @@ export function SubmissionEvolutionPanel({ evolution }: SubmissionEvolutionPanel
           </span>
         </div>
 
-        <div className="flex items-center gap-3 font-mono text-[11px]">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+          {evolution.approach_assessment && (
+            <span
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border font-semibold"
+              style={approachBadgeStyle(evolution.approach_assessment.status)}
+            >
+              {evolution.approach_assessment.status === "improved" ? (
+                <TrendingUp className="w-3 h-3" />
+              ) : evolution.approach_assessment.status === "regressed" ? (
+                <TrendingDown className="w-3 h-3" />
+              ) : null}
+              <span>{evolution.approach_assessment.label}</span>
+            </span>
+          )}
           <span style={{ color: "var(--color-success)" }}>+{evolution.lines_added} lines</span>
           <span style={{ color: "var(--color-error)" }}>-{evolution.lines_removed} lines</span>
         </div>

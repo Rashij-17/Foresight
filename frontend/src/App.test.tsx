@@ -1474,7 +1474,7 @@ describe("Foresight Phase 4 Shell, Submissions & Verdict Analytics", () => {
 
     const downloadLink = screen.getByRole("link", { name: /Download Extension/i });
     expect(downloadLink).toHaveAttribute("href", "/downloads/foresight-sync-v0.2.0-prod.zip");
-    expect(downloadLink).toHaveAttribute("download", "foresight-sync-v0.3.1.zip");
+    expect(downloadLink).toHaveAttribute("download", "foresight-sync-v0.3.2.zip");
     expect(screen.getByText("Installation Instructions")).toBeInTheDocument();
     expect(screen.getAllByText("chrome://extensions").length).toBeGreaterThanOrEqual(1);
 

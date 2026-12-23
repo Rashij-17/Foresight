@@ -12,8 +12,9 @@
 
 interface BridgeRequest {
   source: "foresight-sync-content";
-  type: "READ_MONACO_CODE" | "READ_LEETCODE_HISTORY";
+  type: "READ_MONACO_CODE" | "READ_LEETCODE_HISTORY" | "CHECK_SUBMISSION_STATUS";
   requestId: string;
+  submissionId?: string;
 }
 
 interface LeetCodeHistoryItem {
@@ -395,6 +396,84 @@ function readActiveMonacoModel(): { code: string; language: string } | null {
   }
 }
 
+async function checkLeetCodeSubmission(submissionId: string): Promise<Record<string, unknown>> {
+  const cleanId = String(submissionId || "").trim();
+  if (!/^\d+$/.test(cleanId)) {
+    return { ok: false, reason: "INVALID_ID" };
+  }
+  try {
+    const resp = await fetch(`/submissions/detail/${cleanId}/check/`, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    if (resp.status === 401 || resp.status === 403 || resp.status === 404) {
+      return { ok: false, reason: `HTTP_${resp.status}` };
+    }
+    if (!resp.ok) {
+      return { ok: false, reason: `HTTP_${resp.status}` };
+    }
+    const data = (await resp.json()) as {
+      state?: string;
+      status_msg?: string;
+      total_correct?: number | null;
+      total_testcases?: number | null;
+      status_runtime?: string;
+      status_memory?: string;
+    };
+    const state = String(data.state || "").toUpperCase();
+    if (state !== "SUCCESS") {
+      return { ok: true, state: state || "PENDING" };
+    }
+
+    const totalCorrect =
+      typeof data.total_correct === "number" && Number.isFinite(data.total_correct)
+        ? Math.trunc(data.total_correct)
+        : null;
+    const totalCases =
+      typeof data.total_testcases === "number" && Number.isFinite(data.total_testcases)
+        ? Math.trunc(data.total_testcases)
+        : null;
+
+    let rawStatus = String(data.status_msg || "").trim();
+    // Strict all-testcases-passed gate: never mark Accepted if any testcase failed!
+    if (
+      /^accepted$/i.test(rawStatus) &&
+      totalCases !== null &&
+      totalCases > 0 &&
+      (totalCorrect === null || totalCorrect < totalCases)
+    ) {
+      rawStatus = "Wrong Answer";
+    }
+    if (/output limit exceeded/i.test(rawStatus)) {
+      rawStatus = "Wrong Answer";
+    }
+
+    let runtimeMs: number | null = null;
+    const rtMatch = String(data.status_runtime || "").match(/(\d+)\s*ms/i);
+    if (rtMatch) runtimeMs = Math.trunc(Number(rtMatch[1]));
+
+    let memoryKb: number | null = null;
+    const memMb = String(data.status_memory || "").match(/([\d.]+)\s*MB/i);
+    const memKb = String(data.status_memory || "").match(/([\d.]+)\s*KB/i);
+    if (memMb) memoryKb = Math.round(Number(memMb[1]) * 1024);
+    else if (memKb) memoryKb = Math.round(Number(memKb[1]));
+
+    return {
+      ok: true,
+      state: "SUCCESS",
+      external_submission_id: cleanId,
+      raw_verdict: rawStatus || (totalCases && totalCorrect === totalCases ? "Accepted" : "Wrong Answer"),
+      passed_test_count: totalCorrect,
+      total_test_count: totalCases,
+      runtime_ms: runtimeMs,
+      memory_kb: memoryKb,
+    };
+  } catch {
+    return { ok: false, reason: "NETWORK_ERROR" };
+  }
+}
+
 window.addEventListener("message", (event: MessageEvent) => {
   if (event.source !== window) return;
   const data = event.data as Partial<BridgeRequest> | null;
@@ -428,6 +507,22 @@ window.addEventListener("message", (event: MessageEvent) => {
         {
           source: "foresight-sync-bridge",
           type: "LEETCODE_HISTORY_RESULT",
+          requestId,
+          result: res,
+        },
+        window.location.origin
+      );
+    });
+    return;
+  }
+
+  if (data.type === "CHECK_SUBMISSION_STATUS") {
+    const requestId = data.requestId;
+    void checkLeetCodeSubmission(String(data.submissionId || "")).then((res) => {
+      window.postMessage(
+        {
+          source: "foresight-sync-bridge",
+          type: "SUBMISSION_STATUS_RESULT",
           requestId,
           result: res,
         },

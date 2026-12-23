@@ -218,12 +218,14 @@ export function SubmissionsView({
     setAnalysisData(null);
     setEvolutionData(null);
     try {
-      const [detail, existingAnalysis] = await Promise.all([
+      const [detail, existingAnalysis, evo] = await Promise.all([
         getSubmissionDetail(id),
         getSubmissionAnalysis(id).catch(() => null),
+        getSubmissionEvolution(id).catch(() => null),
       ]);
       setSelectedDetail(detail);
       setAnalysisData(existingAnalysis);
+      setEvolutionData(evo);
       setAttachDraft("");
       requestAnimationFrame(() => {
         detailRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
@@ -673,35 +675,193 @@ export function SubmissionsView({
           {evolutionData && <SubmissionEvolutionPanel evolution={evolutionData} />}
 
           {selectedDetail.source_code ? (
-            <div
-              className="rounded-lg border overflow-x-auto max-h-96 p-3 text-xs font-mono"
-              style={{
-                backgroundColor: "var(--bg-code)",
-                borderColor: "var(--border-subtle)",
-              }}
-            >
-              {selectedDetail.source_code.split("\n").map((lineText, idx) => {
-                const lineNum = idx + 1;
-                const isFlagged = flaggedLines.has(lineNum);
-                return (
-                  <div
-                    key={lineNum}
-                    className={`flex gap-3 px-2.5 py-0.5 rounded-sm ${
-                      isFlagged ? "aurora-code-line-flagged" : ""
-                    }`}
-                  >
-                    <span
-                      className="select-none w-8 text-right shrink-0"
-                      style={{
-                        color: isFlagged ? "var(--accent-orange)" : "var(--text-muted)",
-                      }}
+            <div className="space-y-4">
+              <div
+                className="rounded-lg border overflow-x-auto max-h-96 p-3 text-xs font-mono"
+                style={{
+                  backgroundColor: "var(--bg-code)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                {selectedDetail.source_code.split("\n").map((lineText, idx) => {
+                  const lineNum = idx + 1;
+                  const isFlagged = flaggedLines.has(lineNum);
+                  return (
+                    <div
+                      key={lineNum}
+                      className={`flex gap-3 px-2.5 py-0.5 rounded-sm ${
+                        isFlagged ? "aurora-code-line-flagged" : ""
+                      }`}
                     >
-                      {lineNum}
+                      <span
+                        className="select-none w-8 text-right shrink-0"
+                        style={{
+                          color: isFlagged ? "var(--accent-orange)" : "var(--text-muted)",
+                        }}
+                      >
+                        {lineNum}
+                      </span>
+                      <pre className="whitespace-pre-wrap break-all">{lineText || " "}</pre>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Highlighted Solution Note: Mistake Pointers & Next-Submission Comparison */}
+              {(evolutionData?.mistake_pointers?.length ||
+                evolutionData?.next_comparison ||
+                (evolutionData?.has_previous && evolutionData.approach_assessment)) && (
+                <div
+                  role="note"
+                  aria-label="Solution Review Notes"
+                  className="rounded-xl border p-4 space-y-3 text-xs"
+                  style={{
+                    borderColor: "rgba(255, 195, 160, 0.35)",
+                    backgroundColor: "rgba(255, 119, 83, 0.06)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className="font-display text-xs font-semibold uppercase tracking-wider"
+                      style={{ color: "var(--accent-peach)" }}
+                    >
+                      Highlighted Note · Attempt #{selectedDetail.attempt_sequence} (
+                      {selectedDetail.verdict})
                     </span>
-                    <pre className="whitespace-pre-wrap break-all">{lineText || " "}</pre>
+                    {evolutionData?.next_comparison?.approach_assessment && (
+                      <span
+                        className="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold"
+                        style={{
+                          color:
+                            evolutionData.next_comparison.approach_assessment.status === "improved"
+                              ? "var(--color-success)"
+                              : evolutionData.next_comparison.approach_assessment.status ===
+                                  "regressed"
+                                ? "var(--color-error)"
+                                : "var(--color-warning)",
+                          borderColor:
+                            evolutionData.next_comparison.approach_assessment.status === "improved"
+                              ? "var(--color-success-border)"
+                              : evolutionData.next_comparison.approach_assessment.status ===
+                                  "regressed"
+                                ? "var(--color-error-border)"
+                                : "var(--color-warning-border)",
+                          backgroundColor: "rgba(16, 16, 16, 0.65)",
+                        }}
+                      >
+                        Next attempt:{" "}
+                        {evolutionData.next_comparison.approach_assessment.label}
+                      </span>
+                    )}
+                    {!evolutionData?.next_comparison &&
+                      evolutionData?.has_previous &&
+                      evolutionData.approach_assessment && (
+                        <span
+                          className="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold"
+                          style={{
+                            color:
+                              evolutionData.approach_assessment.status === "improved"
+                                ? "var(--color-success)"
+                                : evolutionData.approach_assessment.status === "regressed"
+                                  ? "var(--color-error)"
+                                  : "var(--color-warning)",
+                            borderColor:
+                              evolutionData.approach_assessment.status === "improved"
+                                ? "var(--color-success-border)"
+                                : evolutionData.approach_assessment.status === "regressed"
+                                  ? "var(--color-error-border)"
+                                  : "var(--color-warning-border)",
+                            backgroundColor: "rgba(16, 16, 16, 0.65)",
+                          }}
+                        >
+                          Vs previous: {evolutionData.approach_assessment.label}
+                        </span>
+                      )}
                   </div>
-                );
-              })}
+
+                  {/* Mistake pointers committed in this submission */}
+                  {evolutionData?.mistake_pointers &&
+                    evolutionData.mistake_pointers.length > 0 && (
+                      <div className="space-y-1">
+                        <div className="font-semibold" style={{ color: "var(--text-primary)" }}>
+                          Mistakes committed in this solution:
+                        </div>
+                        <ul className="space-y-1" style={{ color: "var(--text-secondary)" }}>
+                          {evolutionData.mistake_pointers.map((m, idx) => (
+                            <li key={idx}>
+                              •{" "}
+                              <strong style={{ color: "var(--color-warning)" }}>
+                                {m.category_name ?? m.category_code}
+                              </strong>
+                              {m.start_line ? ` (Line ${m.start_line})` : ""}: {m.explanation}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                  {/* Changes made in the next submission & approach comparison */}
+                  {evolutionData?.next_comparison && (
+                    <div
+                      className="space-y-1.5 pt-2.5 border-t"
+                      style={{ borderColor: "rgba(255, 195, 160, 0.2)" }}
+                    >
+                      <div className="font-semibold" style={{ color: "var(--text-primary)" }}>
+                        Changes in next submission (Attempt #
+                        {evolutionData.next_comparison.next_submission.attempt_sequence} ·{" "}
+                        {evolutionData.next_comparison.next_submission.verdict} · +
+                        {evolutionData.next_comparison.lines_added}/-
+                        {evolutionData.next_comparison.lines_removed} lines):
+                      </div>
+                      <ul className="space-y-1" style={{ color: "var(--text-secondary)" }}>
+                        {evolutionData.next_comparison.approach_assessment.reasons.map(
+                          (reason, idx) => (
+                            <li key={`r-${idx}`}>• {reason}</li>
+                          )
+                        )}
+                        {evolutionData.next_comparison.resolved_findings.length > 0 && (
+                          <li style={{ color: "var(--color-success)" }}>
+                            • Fixed:{" "}
+                            {evolutionData.next_comparison.resolved_findings
+                              .map((f) => f.category_name ?? f.category_code)
+                              .join(", ")}
+                          </li>
+                        )}
+                        {evolutionData.next_comparison.newly_introduced_findings.length > 0 && (
+                          <li style={{ color: "var(--color-error)" }}>
+                            • Newly introduced:{" "}
+                            {evolutionData.next_comparison.newly_introduced_findings
+                              .map((f) => f.category_name ?? f.category_code)
+                              .join(", ")}
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Comparison vs previous attempt when viewing the latest submission */}
+                  {!evolutionData?.next_comparison &&
+                    evolutionData?.has_previous &&
+                    evolutionData.approach_assessment &&
+                    evolutionData.approach_assessment.reasons.length > 0 && (
+                      <div
+                        className="space-y-1 pt-2 border-t"
+                        style={{ borderColor: "rgba(255, 195, 160, 0.2)" }}
+                      >
+                        <div className="font-semibold" style={{ color: "var(--text-primary)" }}>
+                          Comparison vs previous attempt (Attempt #
+                          {evolutionData.previous_submission?.attempt_sequence} ·{" "}
+                          {evolutionData.previous_submission?.verdict}):
+                        </div>
+                        <ul className="space-y-1" style={{ color: "var(--text-secondary)" }}>
+                          {evolutionData.approach_assessment.reasons.map((reason, idx) => (
+                            <li key={`pr-${idx}`}>• {reason}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                </div>
+              )}
             </div>
           ) : (
             <form onSubmit={(e) => void handleAttachCode(e)} className="space-y-3">

@@ -7,7 +7,7 @@ import {
 } from "../adapters/codeforcesAdapter";
 import { resolveAdapter } from "../adapters/registry";
 import { normalizeCapturePayload } from "../core/normalizer";
-import type { CodeSnapshot } from "../core/types";
+import type { CodeSnapshot, ObservedVerdict } from "../core/types";
 import { captureCodeSnapshot } from "./snapshotManager";
 import { waitForVerdict } from "./verdictObserver";
 
@@ -448,8 +448,64 @@ class ContentLifecycleManager {
           active: snapshot.is_contest_submission,
         });
 
-        // 4. Observe dedicated result container with AbortSignal cleanup.
-        const observed = await waitForVerdict(adapter, document, 65_000, controller.signal);
+        // 4. Prefer authoritative LeetCode /submissions/detail/<id>/check/ polling when a
+        // new submission ID appears; fall back to strict DOM observation (which ignores
+        // Run Code "Accepted" and verifies passed === total test cases).
+        const lcAdapter = adapter as {
+          getPriorSubmissionId?: () => string;
+          getCurrentSubmissionId?: () => string;
+          checkSubmissionViaBridge?: (
+            id: string
+          ) => Promise<{ state: string; verdict?: { external_submission_id?: string; raw_verdict: string; runtime_ms: number | null; memory_kb: number | null; passed_test_count: number | null } } | null>;
+        };
+
+        let observed: ObservedVerdict | null = null;
+        if (typeof lcAdapter.checkSubmissionViaBridge === "function") {
+          const priorSubId = lcAdapter.getPriorSubmissionId?.() ?? "";
+          const deadline = Date.now() + 70_000;
+          const domController = new AbortController();
+          const onParentAbort = () => domController.abort();
+          controller.signal.addEventListener("abort", onParentAbort, { once: true });
+          const domPromise = waitForVerdict(adapter, document, 70_000, domController.signal);
+          let domSettled = false;
+          let domVerdict: ObservedVerdict | null = null;
+          void domPromise.then((v) => {
+            domSettled = true;
+            domVerdict = v;
+          });
+
+          try {
+            while (Date.now() < deadline && !controller.signal.aborted) {
+              const curSubId = lcAdapter.getCurrentSubmissionId?.() ?? "";
+              if (curSubId && curSubId !== priorSubId) {
+                const checkRes = await lcAdapter.checkSubmissionViaBridge(curSubId);
+                if (checkRes?.state === "SUCCESS" && checkRes.verdict) {
+                  observed = checkRes.verdict;
+                  break;
+                }
+              } else if (domSettled && domVerdict) {
+                // Double-check if LeetCode just navigated to /submissions/<id>/ before trusting DOM.
+                const lateSubId = lcAdapter.getCurrentSubmissionId?.() ?? "";
+                if (lateSubId && lateSubId !== priorSubId) {
+                  const checkRes = await lcAdapter.checkSubmissionViaBridge(lateSubId);
+                  if (checkRes?.state === "SUCCESS" && checkRes.verdict) {
+                    observed = checkRes.verdict;
+                    break;
+                  }
+                } else {
+                  observed = domVerdict;
+                  break;
+                }
+              }
+              await new Promise((r) => setTimeout(r, 450));
+            }
+          } finally {
+            domController.abort();
+            controller.signal.removeEventListener("abort", onParentAbort);
+          }
+        } else {
+          observed = await waitForVerdict(adapter, document, 65_000, controller.signal);
+        }
         if (controller.signal.aborted) return;
 
         if (!observed) {

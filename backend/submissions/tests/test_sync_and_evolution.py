@@ -122,3 +122,61 @@ def test_contest_lockout_disables_assistance_in_sync_capture_and_isolates_evolut
     c2 = APIClient()
     c2.force_authenticate(user=u2)
     assert c2.get(f"/api/submissions/{body['submission']['id']}/evolution/").status_code == 403
+
+
+@pytest.mark.django_db
+def test_evolution_reports_next_comparison_and_approach_assessment():
+    user = User.objects.create_user(
+        username="evo_next",
+        email="evo_next@example.com",
+        password="StrongPassword123!",
+    )
+    client = APIClient()
+    client.force_authenticate(user=user)
+
+    r1 = client.post(
+        "/api/submissions/sync-capture/",
+        {
+            "client_submission_uuid": "evo-next-1",
+            "platform": "leetcode",
+            "external_id": "bounds-task",
+            "title": "Bounds Task",
+            "language": "cpp",
+            "verdict": "WA",
+            "passed_test_count": 12,
+            "source_code": "#include <vector>\nusing namespace std;\nint main(){ vector<int> a(5); for(int i=0;i<=a.size();i++) a[i]=i; }",
+            "submitted_at": "2026-12-23T10:00:00Z",
+        },
+        format="json",
+    )
+    r2 = client.post(
+        "/api/submissions/sync-capture/",
+        {
+            "client_submission_uuid": "evo-next-2",
+            "platform": "leetcode",
+            "external_id": "bounds-task",
+            "title": "Bounds Task",
+            "language": "cpp",
+            "verdict": "AC",
+            "passed_test_count": 50,
+            "source_code": "#include <vector>\nusing namespace std;\nint main(){ vector<int> a(5); for(size_t i=0;i<a.size();i++) a[i]=static_cast<int>(i); }",
+            "submitted_at": "2026-12-23T10:05:00Z",
+        },
+        format="json",
+    )
+    assert r1.status_code == 201 and r2.status_code == 201
+
+    id1 = r1.data["submission"]["id"]
+    id2 = r2.data["submission"]["id"]
+
+    evo1 = client.get(f"/api/submissions/{id1}/evolution/")
+    assert evo1.status_code == 200
+    assert evo1.data["has_next"] is True
+    assert evo1.data["next_comparison"]["approach_assessment"]["status"] == "improved"
+    assert evo1.data["next_comparison"]["next_submission"]["verdict"] == "AC"
+    assert len(evo1.data["mistake_pointers"]) >= 1
+
+    evo2 = client.get(f"/api/submissions/{id2}/evolution/")
+    assert evo2.status_code == 200
+    assert evo2.data["has_previous"] is True
+    assert evo2.data["approach_assessment"]["status"] == "improved"
