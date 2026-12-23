@@ -76,7 +76,11 @@ def _clear_refresh_cookie(response: Response) -> None:
 
 def _auth_payload(user, *, cookie_transport: bool = False) -> tuple[dict, str]:
     """Build consistent serialized user, profile, and JWT token pair response."""
-    profile, _ = UserProfile.objects.get_or_create(user=user)
+    # Reuse the profile already created by the post_save signal to avoid an extra DB round-trip.
+    try:
+        profile = user.profile
+    except UserProfile.DoesNotExist:
+        profile, _ = UserProfile.objects.get_or_create(user=user)
     refresh = RefreshToken.for_user(user)
     refresh_str = str(refresh)
     tokens: dict[str, str] = {"access": str(refresh.access_token)}

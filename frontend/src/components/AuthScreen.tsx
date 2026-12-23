@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AlertCircle, Download, ShieldCheck } from "lucide-react";
 import { loginUser, registerUser } from "../api/auth";
+import { fetchApiHealth } from "../api/health";
 import type { AuthSessionPayload } from "../types/auth";
 import { CopperArtwork } from "./CopperArtwork";
 
@@ -22,7 +23,16 @@ export function AuthScreen({
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [slowHint, setSlowHint] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Warm up the backend while the user types credentials so free-tier cold starts feel faster.
+  useEffect(() => {
+    if (import.meta.env.MODE === "test") return;
+    const controller = new AbortController();
+    void fetchApiHealth(controller.signal).catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -34,15 +44,23 @@ export function AuthScreen({
     }
 
     setSubmitting(true);
+    setSlowHint(false);
+    const slowTimer = window.setTimeout(() => setSlowHint(true), 3000);
     try {
       const session =
         mode === "login"
-          ? await loginUser({ identifier, password })
-          : await registerUser({ username, email, password });
+          ? await loginUser({ identifier: identifier.trim(), password })
+          : await registerUser({
+              username: username.trim(),
+              email: email.trim().toLowerCase(),
+              password,
+            });
       onAuthenticated(session);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed.");
     } finally {
+      window.clearTimeout(slowTimer);
+      setSlowHint(false);
       setSubmitting(false);
     }
   }
@@ -201,6 +219,10 @@ export function AuthScreen({
                   id="auth-identifier"
                   type="text"
                   required
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   className="fs-input w-full px-3.5 py-3 text-sm"
@@ -217,6 +239,10 @@ export function AuthScreen({
                     type="text"
                     required
                     minLength={3}
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     className="fs-input w-full px-3.5 py-3 text-sm"
@@ -230,6 +256,10 @@ export function AuthScreen({
                     id="auth-email"
                     type="email"
                     required
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="fs-input w-full px-3.5 py-3 text-sm"
@@ -247,10 +277,16 @@ export function AuthScreen({
                 type="password"
                 required
                 minLength={8}
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="fs-input w-full px-3.5 py-3 text-sm"
               />
+              {mode === "register" && (
+                <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  At least 8 characters — avoid common words or your username.
+                </p>
+              )}
             </div>
 
             {mode === "register" && (
@@ -263,6 +299,7 @@ export function AuthScreen({
                   type="password"
                   required
                   minLength={8}
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   className="fs-input w-full px-3.5 py-3 text-sm"
@@ -277,7 +314,9 @@ export function AuthScreen({
             >
               <span>
                 {submitting
-                  ? "Please wait..."
+                  ? slowHint
+                    ? "Connecting to server..."
+                    : "Please wait..."
                   : mode === "login"
                     ? "Sign In"
                     : "Create Account"}

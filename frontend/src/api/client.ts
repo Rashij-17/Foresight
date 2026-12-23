@@ -203,11 +203,34 @@ export async function apiRequest<T>(
     requestHeaders.set("Authorization", `Bearer ${memoryAccessToken}`);
   }
 
-  let response = await fetch(`${API_BASE}${path}`, {
-    ...rest,
-    credentials: "include",
-    headers: requestHeaders,
-  });
+  let response: Response;
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timeoutId =
+    controller && !rest.signal
+      ? setTimeout(() => controller.abort(), 45_000)
+      : null;
+
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...rest,
+      signal: rest.signal ?? controller?.signal,
+      credentials: "include",
+      headers: requestHeaders,
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new ApiError(
+        "The server is taking too long to respond (it may be waking up). Please try again in a few seconds.",
+        0
+      );
+    }
+    throw new ApiError(
+      "Could not reach the Foresight server. Check your internet connection or try again in a moment.",
+      0
+    );
+  } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId);
+  }
 
   if (response.status === 401 && auth && !_retried && startEpoch === authEpoch) {
     const newAccess = await refreshAccessToken();

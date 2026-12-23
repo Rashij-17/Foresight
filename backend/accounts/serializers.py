@@ -3,6 +3,7 @@
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
+from django.db.models import Q
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 
@@ -83,19 +84,24 @@ class RegisterSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, min_length=8)
 
     def validate_username(self, value: str) -> str:
-        clean = value.strip()
-        if User.objects.filter(username__iexact=clean).exists():
-            raise serializers.ValidationError("A user with this username already exists.")
-        return clean
+        return value.strip()
 
     def validate_email(self, value: str) -> str:
-        clean = value.strip().lower()
-        if User.objects.filter(email__iexact=clean).exists():
-            raise serializers.ValidationError("A user with this email already exists.")
-        return clean
+        return value.strip().lower()
 
     def validate(self, attrs: dict) -> dict:
-        candidate = User(username=attrs["username"], email=attrs["email"])
+        username = attrs["username"]
+        email = attrs["email"]
+        existing = (
+            User.objects.filter(Q(username__iexact=username) | Q(email__iexact=email))
+            .values("username", "email")
+            .first()
+        )
+        if existing:
+            if existing["username"].lower() == username.lower():
+                raise serializers.ValidationError({"username": "A user with this username already exists."})
+            raise serializers.ValidationError({"email": "A user with this email already exists."})
+        candidate = User(username=username, email=email)
         validate_password(attrs["password"], user=candidate)
         return attrs
 
@@ -117,14 +123,19 @@ class LoginSerializer(serializers.Serializer):
         identifier = attrs["identifier"].strip()
         password = attrs["password"]
 
-        username = identifier
+        if not identifier:
+            raise AuthenticationFailed("Invalid credentials.")
+
         if "@" in identifier:
             matched_user = User.objects.filter(email__iexact=identifier).first()
-            if matched_user is None:
-                raise AuthenticationFailed("Invalid credentials.")
-            username = matched_user.username
+        else:
+            # Case-insensitive lookup avoids failures caused by mobile keyboard auto-capitalization.
+            matched_user = User.objects.filter(username__iexact=identifier).first()
 
-        user = authenticate(username=username, password=password)
+        if matched_user is None:
+            raise AuthenticationFailed("Invalid credentials.")
+
+        user = authenticate(username=matched_user.username, password=password)
         if user is None or not user.is_active:
             raise AuthenticationFailed("Invalid credentials.")
 
